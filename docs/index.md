@@ -34,3 +34,4 @@ The documentation follows the four Diátaxis kinds (`docs/design_spec.md` §14.2
 - [explanations/price_impact.md](explanations/price_impact.md): do our bids move prices? (O9).
 - [orfe_report/report.md](orfe_report/report.md) and [orfe_report/summary.md](orfe_report/summary.md): the ORFE write-up and its two-page summary.
 - [project_dossier.md](project_dossier.md): the whole project in one document, from the first idea to the results, with the decisions and how they were reached.
+- [evobots_complete.md](evobots_complete.md): every document above woven into one record, part by part (built by `tools/build_complete_doc.py`).
