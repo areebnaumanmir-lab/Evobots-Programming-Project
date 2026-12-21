@@ -33,3 +33,4 @@ The documentation follows the four Diátaxis kinds (`docs/design_spec.md` §14.2
 - [explanations/how_bots_evolve.md](explanations/how_bots_evolve.md): what every bot is made of, the 70 starting traders, how children are bred, kept and judged, and R101's best family tree.
 - [explanations/price_impact.md](explanations/price_impact.md): do our bids move prices? (O9).
 - [orfe_report/report.md](orfe_report/report.md) and [orfe_report/summary.md](orfe_report/summary.md): the ORFE write-up and its two-page summary.
+- [project_dossier.md](project_dossier.md): the whole project in one document, from the first idea to the results, with the decisions and how they were reached.
