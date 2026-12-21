@@ -43,7 +43,7 @@ PAGES = (
         f"/orfe/{name}"
         for name in ("leaderboard", "scenarios", "risk", "portfolio", "battery", "impact", "search")
     ]
-    + ["/policy/credit"]
+    + ["/policy/credit", "/policy/crowding"]
 )
 
 

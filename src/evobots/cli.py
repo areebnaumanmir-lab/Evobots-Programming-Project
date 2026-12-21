@@ -118,6 +118,12 @@ def main(argv=None):
         type=datetime.date.fromisoformat,
         help="first operating day the windows use (YYYY-MM-DD; default: the first in the store)",
     )
+    run.add_argument(
+        "--last-day",
+        type=datetime.date.fromisoformat,
+        help="last operating day the windows may use (YYYY-MM-DD; default: 2025-09-21); later "
+        "days stay unseen, for out-of-sample studies such as `evobots policy crowding`",
+    )
     run.add_argument("--demo", action="store_true", help="synthetic demo data")
     run.add_argument("--runs", type=Path, default=Path("runs"))
     resume = commands.add_parser("resume", help="continue a run from its last checkpoint")
@@ -179,6 +185,22 @@ def main(argv=None):
     credit.add_argument("--run", type=Path, help="also include this run's archive elites")
     credit.add_argument("--output", type=Path, default=Path("docs/data/policy/credit.json"))
     credit.add_argument("--demo", action="store_true", help="synthetic demo data")
+    crowding = policy_commands.add_parser(
+        "crowding", help="P8: do traders picked by backtest on the same history fail together?"
+    )
+    crowding.add_argument(
+        "directory", type=Path, help="a finished run, e.g. one made with --last-day 2020-12-31"
+    )
+    crowding.add_argument("--draws", type=int, default=500, help="bootstrap resamples")
+    crowding.add_argument(
+        "--pool-multiple",
+        type=int,
+        default=50,
+        help="random traders scored per archive slot for the 'selected random' population",
+    )
+    crowding.add_argument("--seed", type=int, default=1)
+    crowding.add_argument("--output", type=Path, default=Path("docs/data/policy/crowding.json"))
+    crowding.add_argument("--demo", action="store_true", help="the run used synthetic data")
     arguments = parser.parse_args(argv)
     if arguments.command not in ("capital", "data") and not getattr(arguments, "demo", False):
         from evobots.data.bundled import install_bundled_data
@@ -323,6 +345,7 @@ def run_search(arguments):
         is_using_founders=not arguments.no_founders,
         stage=arguments.stage,
         first_day=arguments.first_day,
+        last_day=arguments.last_day,
     )
     evaluator = evaluator_for(arguments.demo, arguments.stage, arguments.first_day)
     run = Run(settings, evaluator, arguments.runs / run_id)
@@ -392,9 +415,11 @@ def run_refine(arguments):
 
 
 def run_policy(arguments):
-    """`policy credit`: run the credit-policy laboratory and write its summary JSON."""
+    """`policy credit` and `policy crowding`: run a policy study and write its summary JSON."""
     import json
 
+    if arguments.policy_command == "crowding":
+        return run_crowding(arguments)
     from evobots.policy.credit_laboratory import run_credit_laboratory
 
     evaluator = evaluator_for(arguments.demo)
@@ -414,6 +439,34 @@ def run_policy(arguments):
         f"unsecured loss ${current['unsecured']['0']['usd_per_year']:,.0f} a year "
         "for the population"
     )
+    return 0
+
+
+def run_crowding(arguments):
+    """`policy crowding`: the crowding study on a finished run."""
+    import json
+
+    from evobots.policy.crowding import run_crowding_study
+    from evobots.qd.run import Run
+
+    run = Run.resume(arguments.directory, evaluator_for(arguments.demo, arguments.directory))
+    study = run_crowding_study(run, arguments.draws, arguments.seed, arguments.pool_multiple)
+    study["computed_on"] = datetime.date.today().isoformat()
+    arguments.output.parent.mkdir(parents=True, exist_ok=True)
+    arguments.output.write_text(
+        json.dumps(study, indent=1, default=float, allow_nan=True) + "\n", encoding="utf-8"
+    )
+    test = {name: values["test"] for name, values in study["measures"].items()}
+    print(
+        f"wrote {arguments.output}: test period {study['test_period'][0]} → "
+        f"{study['test_period'][1]}"
+    )
+    for name, values in test.items():
+        print(
+            f"{name:16} correlation {values['mean_pairwise_correlation']:+.3f}  "
+            f"effective share {values['effective_strategy_share']:.2f}  "
+            f"herding {values['herding']:.2f}  co-crash {values['co_crash_share']:.0%}"
+        )
     return 0
 
 

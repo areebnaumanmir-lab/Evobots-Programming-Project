@@ -1,6 +1,6 @@
 # Proposal: a public-policy track for evobots
 
-**Status:** proposal, 2026-12-21. **P2 is built** (round 43): [policy/credit_laboratory.md](policy/credit_laboratory.md). The other modules are not built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
+**Status:** proposal, 2026-12-21. **P2 is built** (round 43): [policy/credit_laboratory.md](policy/credit_laboratory.md). **P8 is built** (round 44): [policy/crowding.md](policy/crowding.md). The other modules are not built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
 
 ---
 
@@ -126,7 +126,7 @@ The project's headline result is already a data point for this literature. On th
 
 ---
 
-## 4. The proposal: seven modules, P1–P7
+## 4. The proposal: eight modules, P1–P8
 
 Each module reuses existing code wherever possible. **Effort:** S = a round or two, M = a milestone-sized round, L = several rounds.
 
@@ -242,6 +242,20 @@ Each module reuses existing code wherever possible. **Effort:** S = a round or t
 - **Recommendation:** an explicit open licence and a documented API for MISO's public market reports. It acknowledges the permission MISO granted to this project.
 - **Effort:** S.
 - **Audience:** MISO's stakeholder process and the Organization of MISO States.
+
+### P8. Crowding: do AI traders picked on the same history fail together? (added 2026-12-21)
+**Built in round 44:** [policy/crowding.md](policy/crowding.md); the app's **Policy → Crowding** page.
+- **Question:** When firms choose trading algorithms by backtest on the same data, do the algorithms converge on the same positions and lose on the same days? Does a search that keeps diverse strategies fail together less?
+- **Method:**
+  - one run selects on data up to 2020 only (`evobots run --last-day 2020-12-31`);
+  - three populations of equal size from it: the MAP-Elites archive (diverse by design), the traders with the best backtests (what competing firms deploy), and random traders;
+  - each trader is traded through the unseen 2020–2025 period, which includes Uri, the 2022 gas spike and Elliott;
+  - measures: P&L correlation, the effective number of independent strategies, herding (same-side positions), co-crashes and simultaneous collateral breaches, with a block-bootstrap interval for profit-ranked minus diverse.
+- **Policy hook:**
+  - the FSB's 2024 report on AI and financial stability, which names herding by firms using similar models;
+  - the August 2007 quant meltdown (Khandani & Lo);
+  - P2's finding that collateral breaches cluster in storms.
+- **Effort:** M.
 
 ---
 

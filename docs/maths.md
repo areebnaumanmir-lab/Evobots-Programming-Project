@@ -387,3 +387,23 @@ Results: [policy/credit_laboratory.md](policy/credit_laboratory.md), computed by
   - Losses: L = 50 and 95, so both blocks breach.
   - Unsecured: U(0) = 26 and 71; U(60) = 0 and 11.
 - **Function:** `evobots.policy.credit_laboratory`. **Tests:** `tests/test_credit_laboratory.py::test_blocks_breaches_and_unsecured_losses_by_hand`, `::test_todays_rule_reproduces_the_simulators_collateral`, `::test_risk_based_mpd_is_point_in_time`, `::test_annual_reset_holds_from_may_to_april_and_floors_apply`, `::test_a_higher_floor_asks_more_and_leaves_less_unsecured`.
+
+## 9. Crowding among evolved traders (P8)
+
+Results: [policy/crowding.md](policy/crowding.md), computed by `evobots policy crowding` into [data/policy/crowding.json](data/policy/crowding.json).
+
+- **Populations.** One run selects on data up to its last window. Three populations of the same size N come from it:
+  - the **archive**: one elite per map cell;
+  - the **profit-ranked** traders: the highest fitness on the final training window, one per behaviour id;
+  - **random** traders.
+
+  Each trader is settled alone over the test period: the days after the last window, through 2025-09-21. Its daily P&L is π_{i,d}, and its net cleared position is n_{i,d} = DEC MWh − INC MWh.
+- **Mean pairwise correlation:** ρ̄ = (Σ_{i≠j} ρ_ij) / (N_a(N_a − 1)) over the N_a traders whose P&L varies.
+- **Independent strategies:** N_eff = (Σλ)² / Σλ², with λ the eigenvalues of the P&L correlation matrix (`assess.statistics.effective_trial_count`). It is reported as N_eff / N_a: 1 when all are uncorrelated, 1/N_a when all are identical.
+- **Herding:** H = mean_d |Σ_i sign n_{i,d}| / #{i : n_{i,d} ≠ 0}, over days with at least 5 traders holding a position. It is 1 when everyone is on the same side, and about √(2/(πk)) for k independent coin-flip sides.
+- **Co-crash:** W_i is the set of trader i's worst ⌈0.01·T⌉ days. The measure is max_d #{i : d ∈ W_i} / N_a. Independence gives about 1 %.
+- **Co-breach:** the largest share, over 2-day blocks, of active traders whose block loss exceeds $12 × max MWh × 2 (§8).
+- **Tail concentration:** C = −min_d Σ_i π_{i,d} / Σ_i (−min_d π_{i,d}). It is 1 when every trader's worst day is the same day.
+- **Inference:** the difference D = measure(profit-ranked) − measure(archive) is recomputed on stationary-bootstrap resamples of the test days. Both populations use the same resampled days, with the Politis–White mean block length on the populations' mean P&L. The 5th and 95th percentiles of D give the 90 % interval.
+- **Worked example** (the module doctest): four identical traders and one mirror image give N_eff = 25/25 = 1, so N_eff / N_a = 0.2, and herding |4 − 1| / 5 = 0.6.
+- **Function:** `evobots.policy.crowding`. **Tests:** `tests/test_crowding.py::test_identical_traders_are_fully_crowded`, `::test_independent_traders_are_not`, `::test_half_long_half_short_every_day_is_no_herding`, `::test_simultaneous_breach_counts_collateral_breaches_in_one_block`, `::test_bootstrap_separates_crowded_from_independent`.

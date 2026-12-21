@@ -30,6 +30,7 @@ evobots is a system for the discovery and evaluation of trading strategies for v
 - **The statistical verdict.** Once the number of trials is accounted for, its record is not distinguishable from selection luck at the required confidence (deflated Sharpe ratio), and the probability of backtest overfitting across the archive is 0.76. The system therefore names it as the leading candidate rather than as a deployable strategy.
 - **Scale-up.** A strategy evolved on clustered representative locations retained its performance when re-scored on all 2,642 priced locations.
 - **Collateral policy.** Applied to twenty years of hub prices, MISO's $12/MWh collateral rule for virtual bids covered about 96 % of two-day exposures, short of the 99 % clearing-house standard. About half of all positions breached it in Winter Storms Uri and Elliott (Part XV).
+- **Crowding.** Eighty trading algorithms selected by backtest on data to 2020 behaved as about one strategy in the five unseen years that followed: their daily results correlated +0.95, and all of them lost together in Winter Storm Elliott. A population kept diverse by the quality-diversity archive was about half as correlated and lost about one sixth as much (Part XV).
 - **Data.** MISO granted written permission (2026-11-06) for the use of its public trading data in the project. The system and its browser-based version run on that data.
 
 ## Scope and sources
@@ -126,10 +127,12 @@ Each part opens with an introduction. Chapters written for this account then lea
 - [Part XIV. Results and limitations](#part-xiv-results-and-limitations)
   - [Results](#results)
   - [Limitations](#limitations)
-- [Part XV. Public policy: collateral as a risk model](#part-xv-public-policy-collateral-as-a-risk-model)
+- [Part XV. Public policy: collateral and crowding](#part-xv-public-policy-collateral-and-crowding)
   - [The policy track: literature and proposed modules](#the-policy-track-literature-and-proposed-modules)
   - [The credit laboratory (P2)](#the-credit-laboratory-p2)
   - [Formulation §8: collateral as a risk model](#formulation-8-collateral-as-a-risk-model)
+  - [Crowding among selected traders (P8)](#crowding-among-selected-traders-p8)
+  - [Formulation §9: crowding measures](#formulation-9-crowding-measures)
 - [Appendices](#appendices)
   - [Appendix A. Glossary](#appendix-a-glossary)
   - [Appendix B. Chronology of iterations](#appendix-b-chronology-of-iterations)
@@ -4940,18 +4943,19 @@ It closes with the system's limitations and the quantities that remain estimated
 
 ---
 
-# Part XV. Public policy: collateral as a risk model
+# Part XV. Public policy: collateral and crowding
 
 Every result of the system depends on MISO's rules: uplift, fees, collateral, the bid deadline and eligibility. Because those rules are implemented as tested code, with the dates on which each changed, the simulator can serve as a laboratory for the rules themselves. This part gives:
-- the literature that links virtual trading to market rules, credit and consumers, and seven proposed policy modules;
+- the literature that links virtual trading to market rules, credit and consumers, and eight proposed policy modules;
 - the first module built, P2: MISO's collateral for virtual bids, backtested as a risk model against the clearing-house standard of 99 % coverage;
-- its formulation.
+- the second, P8: whether trading algorithms selected by backtest on the same history converge and fail together;
+- the formulation of both.
 
 ## The policy track: literature and proposed modules
 
-> **Source document:** `docs/policy_track_proposal.md`. The research that connects virtual trading to public policy, what the system adds to it, and the modules P1–P7.
+> **Source document:** `docs/policy_track_proposal.md`. The research that connects virtual trading to public policy, what the system adds to it, and the modules P1–P8.
 
-**Status:** proposal, 2026-12-21. **P2 is built** (round 43): [policy/credit_laboratory.md](#the-credit-laboratory-p2). The other modules are not built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
+**Status:** proposal, 2026-12-21. **P2 is built** (round 43): [policy/credit_laboratory.md](#the-credit-laboratory-p2). **P8 is built** (round 44): [policy/crowding.md](#crowding-among-selected-traders-p8). The other modules are not built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
 
 ---
 
@@ -5077,7 +5081,7 @@ The project's headline result is already a data point for this literature. On th
 
 ---
 
-### 4. The proposal: seven modules, P1–P7
+### 4. The proposal: eight modules, P1–P8
 
 Each module reuses existing code wherever possible. **Effort:** S = a round or two, M = a milestone-sized round, L = several rounds.
 
@@ -5193,6 +5197,20 @@ Each module reuses existing code wherever possible. **Effort:** S = a round or t
 - **Recommendation:** an explicit open licence and a documented API for MISO's public market reports. It acknowledges the permission MISO granted to this project.
 - **Effort:** S.
 - **Audience:** MISO's stakeholder process and the Organization of MISO States.
+
+#### P8. Crowding: do AI traders picked on the same history fail together? (added 2026-12-21)
+**Built in round 44:** [policy/crowding.md](#crowding-among-selected-traders-p8); the app's **Policy → Crowding** page.
+- **Question:** When firms choose trading algorithms by backtest on the same data, do the algorithms converge on the same positions and lose on the same days? Does a search that keeps diverse strategies fail together less?
+- **Method:**
+  - one run selects on data up to 2020 only (`evobots run --last-day 2020-12-31`);
+  - three populations of equal size from it: the MAP-Elites archive (diverse by design), the traders with the best backtests (what competing firms deploy), and random traders;
+  - each trader is traded through the unseen 2020–2025 period, which includes Uri, the 2022 gas spike and Elliott;
+  - measures: P&L correlation, the effective number of independent strategies, herding (same-side positions), co-crashes and simultaneous collateral breaches, with a block-bootstrap interval for profit-ranked minus diverse.
+- **Policy hook:**
+  - the FSB's 2024 report on AI and financial stability, which names herding by firms using similar models;
+  - the August 2007 quant meltdown (Khandani & Lo);
+  - P2's finding that collateral breaches cluster in storms.
+- **Effort:** M.
 
 ---
 
@@ -5458,6 +5476,158 @@ Results: [policy/credit_laboratory.md](#the-credit-laboratory-p2), computed by `
   - Unsecured: U(0) = 26 and 71; U(60) = 0 and 11.
 - **Function:** `evobots.policy.credit_laboratory`. **Tests:** `tests/test_credit_laboratory.py::test_blocks_breaches_and_unsecured_losses_by_hand`, `::test_todays_rule_reproduces_the_simulators_collateral`, `::test_risk_based_mpd_is_point_in_time`, `::test_annual_reset_holds_from_may_to_april_and_floors_apply`, `::test_a_higher_floor_asks_more_and_leaves_less_unsecured`.
 
+## Crowding among selected traders (P8)
+
+> **Source document:** `docs/policy/crowding.md`. Whether trading algorithms selected by backtest on the same history converge on one position and fail together: method, results over five unseen years, and limits.
+
+**Status:** built in round 44 (2026-12-21) as a new module of the policy track ([policy_track_proposal.md](#the-policy-track-literature-and-proposed-modules) §4, P8).
+- **Reproduce** (about 12 minutes):
+  - `uv run evobots run --run-id R201 --last-day 2020-12-31 --evaluations 30000 --seed 1` (9 minutes with 3 workers);
+  - then `uv run evobots policy crowding runs/R201`.
+
+  It writes [data/policy/crowding.json](data/policy/crowding.json), which the app shows under **Policy → Crowding**.
+- **Code:** `src/evobots/policy/crowding.py`. **Formulas:** [maths.md §9](#formulation-9-crowding-measures). **Tests:** `tests/test_crowding.py`.
+
+---
+
+### 1. The question
+
+When firms choose trading algorithms by backtest on the same data, do the algorithms converge on the same positions and lose on the same days? Does a search that deliberately keeps diverse strategies fail together less?
+
+**Why it matters:**
+- **Regulators name the risk.** The Financial Stability Board's 2024 report on artificial intelligence names herding among firms that use similar models as a channel through which AI could amplify market swings.
+- **It has happened.** In August 2007, quantitative funds holding similar strategies lost together as they unwound (Khandani & Lo).
+- **It compounds a known weakness.** In this market, the credit laboratory (P2, [credit_laboratory.md](#the-credit-laboratory-p2)) found that collateral breaches already cluster in storms. Traders that are alike would make that worse.
+
+---
+
+### 2. Design
+
+- **Selection.** One run (R201) evolved 30,000 traders on data up to 2020 only (`--last-day 2020-12-31`). Its last window trained on 2014-03-30 → 2019-03-29 and tested gates on the year to 2020-03-28. Nothing after that day was used.
+- **Four populations of 80 traders each:**
+  - **profit-ranked:** the 80 highest fitnesses on the final training window, one per distinct behaviour (so exact copies cannot inflate the result). This is what competing firms deploy when each picks its best backtest. Only 3 of them are also in the archive.
+  - **selected random:** the 80 best backtests on the same window among 4,000 independently generated random traders, one per behaviour. They share no ancestors, so any crowding among them comes from selection on the same history alone, not from a common lineage in the run.
+  - **diverse:** the run's MAP-Elites archive, one elite per cell of the behaviour map (net direction × selectivity), which keeps different kinds of strategy by design.
+  - **random:** 80 random traders, the benchmark of independent strategies (57 of them trade).
+- **Test period:** 2020-03-29 → 2025-09-21, unseen by the selection. It includes Uri, the 2022 gas spike and Elliott. Each trader is settled alone by the simulator, under its own account rules. The sealed year is never read.
+- **Measures** ([maths.md §9](#formulation-9-crowding-measures)):
+  - the mean pairwise correlation of daily P&L;
+  - the effective number of independent strategies;
+  - herding, the daily imbalance between net long and net short;
+  - co-crash, the most traders with one of their worst 1 % of days at once;
+  - co-breach, the most traders breaching MISO's $12 × 2-day collateral in one block;
+  - tail concentration.
+
+  Two differences get 90 % stationary-bootstrap intervals over days: profit-ranked minus diverse, and selected random minus random.
+
+---
+
+### 3. Results (obs., `docs/data/policy/crowding.json`, computed 2026-12-21)
+
+#### 3.1 Crowding in the unseen test period, 2020-03-29 → 2025-09-21
+
+| Population | Active traders | P&L correlation | Independent strategies | Herding | Worst co-crash | Worst co-breach | Tail concentration |
+|---|---|---|---|---|---|---|---|
+| Profit-ranked | 80 of 80 | +0.954 | 1.1 (1 %) | 0.98 | 100 % (2020-08-27) | 100 % (block from 2020-08-26) | 1.00 |
+| Selected random | 80 of 80 | +0.879 | 1.2 (2 %) | 0.95 | 98 % (2022-12-23) | 99 % (block from 2022-01-30) | 0.99 |
+| Diverse (archive) | 80 of 80 | +0.438 | 2.9 (4 %) | 0.52 | 92 % (2021-02-15) | 99 % (block from 2021-02-14) | 0.51 |
+| Random | 57 of 80 | +0.018 | 4.8 (8 %) | 0.31 | 39 % (2021-02-19) | 64 % (block from 2022-06-15) | 0.21 |
+
+**Correlation in the selection period** (2014-03-30 → 2019-03-29, in sample): profit-ranked +0.769, selected random +0.787, diverse +0.596, random +0.023. Herding was 0.99, 0.96, 0.46 and 0.34.
+
+#### 3.2 Differences, with 90 % bootstrap intervals (test period)
+
+| Contrast | P&L correlation | Independent-strategy share | Herding |
+|---|---|---|---|
+| Profit-ranked − diverse | +0.516 [+0.257, +0.710] | −0.023 [−0.045, −0.013] | +0.466 [+0.424, +0.509] |
+| Selected random − random | +0.861 [+0.732, +0.907] | −0.069 [−0.074, −0.060] | +0.643 [+0.625, +0.661] |
+
+#### 3.3 The shocks: share of each population that lost money, and the population's combined P&L
+
+| Event | Profit-ranked | Selected random | Diverse | Random |
+|---|---|---|---|---|
+| Winter Storm Uri (2021-02-15 → 19) | 0 %, +$7.09M | 68 %, −$0.47M | 19 %, +$4.68M | 53 %, −$0.57M |
+| 2022 gas price spike (May → September) | 0 %, +$23.45M | 6 %, +$7.98M | 9 %, +$9.73M | 53 %, −$0.74M |
+| Winter Storm Elliott (2022-12-23 → 25) | **100 %, −$33.18M** | 97 %, −$20.37M | 65 %, −$5.36M | 28 %, +$0.70M |
+
+**Side:**
+- All 80 profit-ranked traders are net INC: they sell day-ahead, betting on the day-ahead premium. 99.1 % of their trader-days with a position are INC.
+- The archive has 58 net INC traders and 22 net DEC, with 54 % of its trader-days INC.
+
+#### 3.4 Findings
+
+1. **Selection by backtest produced one strategy eighty times over.**
+   - The 80 profit-ranked traders have 80 different behaviours, but they act like 1.1 independent strategies.
+   - On 98 % of days they are on the same side, and every one of them is net INC.
+   - Every one of them had one of its worst 1 % of days on 2020-08-27, the day Hurricane Laura made landfall in Louisiana, in MISO's south. Every one breached MISO's collateral in the same block.
+2. **Selection on the same history alone is enough.**
+   - Random traders with no common ancestry, chosen by the same backtest, crowd almost as much: correlation +0.879 against +0.018, and herding 0.95 against 0.31.
+   - Both differences exclude zero by wide margins.
+   - So the crowding does not come from the run's shared lineage. It comes from every selector reading the same history and finding the same premium.
+3. **Crowding grew out of sample.** The profit-ranked traders' correlation rose from +0.77 in the selection window to +0.95 in the unseen period, and the selected random traders' from +0.79 to +0.88. A backtest understated how alike the chosen strategies would be.
+4. **The shared bet paid until it failed all at once.**
+   - The crowded populations gained through Uri and the 2022 gas spike: no profit-ranked trader lost in either.
+   - In Elliott all 80 lost together, $33.2M combined.
+   - The diverse archive lost $5.4M, with a third of its traders still winning.
+5. **Keeping diversity helps, but cannot remove a market's common factor.**
+   - The archive is about half as correlated as the profit-ranked population, herds about half as much, and its worst combined day is half the sum of its traders' worst days (tail concentration 0.51, against 1.00).
+   - Even so, 92 % of its traders crashed together in Uri.
+   - Even random traders behave like only 4.8 independent strategies. At the hubs, one spread drives almost everything.
+
+---
+
+### 4. What it means for policy
+
+These are findings about a simulated market, but they speak to questions regulators are asking:
+- **Uniform selection creates correlated exposure.** Independent firms that select algorithms the same way, on the same data, can end up as one position. Their failures then arrive together, which is the herding channel the FSB describes. Here it appears without any shared model or vendor: only a shared objective and history.
+- **Default planning should assume correlated failure.** Clearing-house standards size resources to the default of the largest one or two members ("Cover 1" and "Cover 2", CPMI-IOSCO PFMI Principle 4). When every member breaches in the same block, as the profit-ranked population did, the default of two members understates the loss.
+- **Backtests understate crowding.** A supervisor that judges each algorithm on its own backtest would miss the risk. The risk appears only across the population and out of sample.
+- **Diversity has measurable value.** A selection that keeps different kinds of strategy lost about one sixth as much in Elliott. Rules that reward diversity of positions could reduce simultaneous failure, for example margin add-ons for crowded positions or concentration limits. These options are not tested here.
+
+---
+
+### 5. Limits
+
+- **Price-takers.** Each trader is settled alone, so crowding does not move prices here.
+  - In a real market, 80 traders selling day-ahead together would push the day-ahead price down and erode the premium they share.
+  - O9 measured the impact of one trader's 5 MW, not of 80 traders at once. The losses here are therefore what crowding would cost before any feedback, not an equilibrium.
+- **One run, one seed, one selection rule.** Firms select on other criteria too, such as the Sharpe ratio, drawdown or capacity. Their selections could crowd more or less.
+- **The hubs only.** Nodal strategies have more independent factors and might crowd less.
+- **One test period.** 2020–2025 contains a few large events. Crowding measured on another period could differ.
+- **The selection period** was set by the run's window. Its last training window ends in 2019, a year before the test period begins.
+
+---
+
+### 6. Files
+- `src/evobots/policy/crowding.py`: the populations, the measures, the bootstrap and the study.
+- `src/evobots/qd/lineage.py` (`best_on_window`) and the `--last-day` option of `evobots run`.
+- `src/evobots/cli.py`: `evobots policy crowding RUN [--draws N] [--seed S] [--pool-multiple M] [--output PATH] [--demo]`.
+- `src/evobots/pages.py` (`crowding_page`): the **Policy → Crowding** page.
+- `docs/data/policy/crowding.json`: the results (summary statistics only; MISO-derived).
+- `tests/test_crowding.py`.
+
+## Formulation §9: crowding measures
+
+> **Source document:** `docs/maths.md`. Correlation, independent strategies, herding, co-crash, co-breach, tail concentration and the bootstrap of the contrasts, with a worked example.
+
+Results: [policy/crowding.md](#crowding-among-selected-traders-p8), computed by `evobots policy crowding` into [data/policy/crowding.json](data/policy/crowding.json).
+
+- **Populations.** One run selects on data up to its last window. Three populations of the same size N come from it:
+  - the **archive**: one elite per map cell;
+  - the **profit-ranked** traders: the highest fitness on the final training window, one per behaviour id;
+  - **random** traders.
+
+  Each trader is settled alone over the test period: the days after the last window, through 2025-09-21. Its daily P&L is π_{i,d}, and its net cleared position is n_{i,d} = DEC MWh − INC MWh.
+- **Mean pairwise correlation:** ρ̄ = (Σ_{i≠j} ρ_ij) / (N_a(N_a − 1)) over the N_a traders whose P&L varies.
+- **Independent strategies:** N_eff = (Σλ)² / Σλ², with λ the eigenvalues of the P&L correlation matrix (`assess.statistics.effective_trial_count`). It is reported as N_eff / N_a: 1 when all are uncorrelated, 1/N_a when all are identical.
+- **Herding:** H = mean_d |Σ_i sign n_{i,d}| / #{i : n_{i,d} ≠ 0}, over days with at least 5 traders holding a position. It is 1 when everyone is on the same side, and about √(2/(πk)) for k independent coin-flip sides.
+- **Co-crash:** W_i is the set of trader i's worst ⌈0.01·T⌉ days. The measure is max_d #{i : d ∈ W_i} / N_a. Independence gives about 1 %.
+- **Co-breach:** the largest share, over 2-day blocks, of active traders whose block loss exceeds $12 × max MWh × 2 (§8).
+- **Tail concentration:** C = −min_d Σ_i π_{i,d} / Σ_i (−min_d π_{i,d}). It is 1 when every trader's worst day is the same day.
+- **Inference:** the difference D = measure(profit-ranked) − measure(archive) is recomputed on stationary-bootstrap resamples of the test days. Both populations use the same resampled days, with the Politis–White mean block length on the populations' mean P&L. The 5th and 95th percentiles of D give the 90 % interval.
+- **Worked example** (the module doctest): four identical traders and one mirror image give N_eff = 25/25 = 1, so N_eff / N_a = 0.2, and herding |4 − 1| / 5 = 0.6.
+- **Function:** `evobots.policy.crowding`. **Tests:** `tests/test_crowding.py::test_identical_traders_are_fully_crowded`, `::test_independent_traders_are_not`, `::test_half_long_half_short_every_day_is_no_herding`, `::test_simultaneous_breach_counts_collateral_breaches_in_one_block`, `::test_bootstrap_separates_crowded_from_independent`.
+
 # Appendices
 
 - **Appendix A:** the glossary.
@@ -5543,7 +5713,7 @@ The project's dictionary: one word per idea (`docs/design_spec.md` §14.1). Code
 
 | Term | Meaning |
 |---|---|
-| policy track | the modules P1–P7 that use the simulator as a laboratory for market rules (`docs/policy_track_proposal.md`) |
+| policy track | the modules P1–P8 that use the simulator as a laboratory for market rules (`docs/policy_track_proposal.md`) |
 | exposure block | VMEW consecutive days of a trader's history, the span its collateral covers in the credit laboratory (P2) |
 | collateral breach | an exposure block whose loss exceeds the collateral the rule asked for |
 | clearing-house standard | margin covering at least 99 % of exposures (CPMI-IOSCO PFMI Principle 6; 17 CFR §39.13); the credit laboratory's yardstick, which MISO is not bound by |
@@ -5551,6 +5721,11 @@ The project's dictionary: one word per idea (`docs/design_spec.md` §14.1). Code
 | mutualised default | a default loss spread across the other market participants, as unpaid charges are in RTO markets |
 | risk-based MPD | an MPD set from a tail quantile of past block losses instead of a fixed floor (the credit laboratory's alternative rule) |
 | procyclicality | a margin rule's tendency to raise collateral right after losses, when traders can least afford it |
+| crowding | many traders holding the same positions, so they gain and lose together; a financial-stability concern when firms pick algorithms on the same data (P8) |
+| herding index | the daily imbalance between traders net long and net short, \|#DEC − #INC\| ÷ #with a position, averaged over days: 1 = everyone on the same side |
+| effective independent strategies | the participation ratio (Σλ)²/Σλ² of the eigenvalues of a population's P&L correlation matrix: how many uncorrelated strategies it behaves like |
+| co-crash | a day that is among the worst 1 % of days for many traders at once |
+| profit-ranked population | the traders with the best backtests on the same window, one per behaviour: what competing firms deploy when each picks its best backtest |
 
 ## Appendix B. Chronology of iterations
 

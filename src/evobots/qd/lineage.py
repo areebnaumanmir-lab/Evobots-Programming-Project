@@ -240,6 +240,15 @@ class LineageStore:
         ).fetchall()
         return [self.record(row[0]) for row in rows]
 
+    def best_on_window(self, window_last_day, limit):
+        """The fittest records scored on the window ending `window_last_day` (best first)."""
+        rows = self.connection.execute(
+            "SELECT trader_id FROM traders WHERE window_last_day = ? AND fitness IS NOT NULL "
+            "ORDER BY fitness DESC, trader_id LIMIT ?",
+            (window_last_day, limit),
+        ).fetchall()
+        return [self.record(row[0]) for row in rows]
+
     def count(self):
         """Number of traders recorded."""
         return self.connection.execute("SELECT COUNT(*) FROM traders").fetchone()[0]

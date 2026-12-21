@@ -1939,30 +1939,196 @@ def credit_story(data):
     return " ".join(sentences)
 
 
-def policy_page(section_name):
-    """The Policy pages: the credit-policy laboratory (P2)."""
-    titles = {
-        "credit": (
-            "Credit lab",
-            "P2: MISO's collateral for virtual bids, backtested as a risk model.",
+CROWDING_LABELS = {
+    "diverse": "Diverse (the MAP-Elites archive)",
+    "profit-ranked": "Profit-ranked (best backtests)",
+    "selected random": "Selected random (best backtests, no shared ancestors)",
+    "random": "Random",
+}
+
+
+def crowding_story(data):
+    """The "what happened" paragraph of the Crowding page, written from its numbers."""
+    test = {name: values["test"] for name, values in data["measures"].items()}
+    ranked, diverse, randoms = test["profit-ranked"], test["diverse"], test["random"]
+    difference = data["contrasts"]["profit-ranked minus diverse"]["mean_pairwise_correlation"]
+    selected = test["selected random"]
+    sentences = [
+        f"From one search that saw data only to {data['selection_data_end']}, the "
+        f"{data['population_sizes']['profit-ranked']} traders with the best backtests and the "
+        f"{data['population_sizes']['diverse']} traders of the diverse archive were traded "
+        f"through {data['test_period'][0]} → {data['test_period'][1]}, which none of them saw.",
+        f"Their daily P&L correlated {ranked['mean_pairwise_correlation']:+.2f} on average "
+        f"among the profit-ranked traders, {diverse['mean_pairwise_correlation']:+.2f} in the "
+        f"archive and {randoms['mean_pairwise_correlation']:+.2f} among random traders.",
+        f"They behaved like {ranked['effective_strategies']:.1f} independent strategies "
+        f"({ranked['effective_strategy_share']:.0%} of the active traders) against "
+        f"{diverse['effective_strategies']:.1f} ({diverse['effective_strategy_share']:.0%}) in "
+        "the archive.",
+        f"On the worst day ({ranked['co_crash_day']}), {ranked['co_crash_share']:.0%} of the "
+        "profit-ranked traders had one of their own worst 1 % of days at once; independence "
+        "would give about 1 %.",
+        f"The best backtests among independently generated random traders, which share no "
+        f"ancestors, correlated {selected['mean_pairwise_correlation']:+.2f} and herded "
+        f"{selected['herding']:.2f} (random traders: {randoms['herding']:.2f}), so selection on "
+        "the same history is enough to crowd.",
+    ]
+    if difference["low"] > 0:
+        sentences.append(
+            f"The profit-ranked traders are more correlated than the archive: the difference, "
+            f"{difference['difference']:+.3f}, has a 90 % interval of "
+            f"[{difference['low']:+.3f}, {difference['high']:+.3f}]."
         )
-    }
-    title, description = titles[section_name]
+    elif difference["high"] < 0:
+        sentences.append(
+            f"The profit-ranked traders are less correlated than the archive: the difference, "
+            f"{difference['difference']:+.3f}, has a 90 % interval of "
+            f"[{difference['low']:+.3f}, {difference['high']:+.3f}]."
+        )
+    else:
+        sentences.append(
+            f"The difference in correlation from the archive, {difference['difference']:+.3f}, "
+            f"is not distinguishable from zero (90 % interval [{difference['low']:+.3f}, "
+            f"{difference['high']:+.3f}])."
+        )
+    return " ".join(sentences)
+
+
+def crowding_page(title, description, data):
+    """The Crowding page (P8)."""
+    headers = [
+        "Population",
+        "Period",
+        "Active traders",
+        "P&L correlation",
+        "Independent strategies",
+        "Herding",
+        "Worst co-crash",
+        "Worst co-breach",
+        "Tail concentration",
+    ]
+    rows = []
+    for period, label in (("test", "test (unseen)"), ("selection", "selection window")):
+        for population in POPULATION_ORDER:
+            values = data["measures"][population][period]
+            rows.append(
+                [
+                    CROWDING_LABELS[population],
+                    label,
+                    f"{values['active_traders']} of {values['traders']}",
+                    f"{values['mean_pairwise_correlation']:+.3f}",
+                    f"{values['effective_strategies']:.1f} "
+                    f"({values['effective_strategy_share']:.0%})",
+                    f"{values['herding']:.2f}",
+                    f"{values['co_crash_share']:.0%} ({values['co_crash_day']})",
+                    f"{values['co_breach_share']:.0%} ({values['co_breach_day']})",
+                    f"{values['tail_concentration']:.2f}",
+                ]
+            )
+    event_rows = []
+    for event in data["events"]["profit-ranked"]:
+        event_rows.append(
+            [event]
+            + [
+                f"{data['events'][population][event]['share_of_traders_losing']:.0%}"
+                for population in POPULATION_ORDER
+            ]
+        )
+    sections = [
+        section("What happened", data["question"], "text", paragraphs=[crowding_story(data)]),
+        section(
+            "Crowding by population",
+            "P&L correlation: mean over pairs. Independent strategies: the participation ratio "
+            "of the correlation matrix (share of active traders). Herding: |#net long − #net "
+            "short| ÷ #with a position, averaged over days. Co-crash: the largest share of "
+            "traders in their own worst 1 % of days on one day. Co-breach: the largest share "
+            "breaching MISO's $12 × 2-day collateral in one block. Tail concentration: the "
+            "population's worst day ÷ the sum of each trader's worst day.",
+            "table",
+            headers=headers,
+            rows=rows,
+        ),
+        section(
+            "Differences (test period)",
+            "Profit-ranked minus diverse: does keeping diversity help? Selected random minus "
+            "random: does selection on the same history alone crowd? With a 90 % "
+            "stationary-bootstrap interval over days; an interval that excludes 0 is a "
+            "difference the data can tell apart.",
+            "table",
+            headers=["Contrast", "Measure", "Difference", "90 % interval", "Mean block, days"],
+            rows=[
+                [
+                    contrast,
+                    name.replace("_", " "),
+                    f"{values['difference']:+.3f}",
+                    f"[{values['low']:+.3f}, {values['high']:+.3f}]",
+                    f"{values['block_days']:.1f}",
+                ]
+                for contrast, measures in data["contrasts"].items()
+                for name, values in measures.items()
+            ],
+        ),
+        section(
+            "Shocks in the test period",
+            "Share of each population that lost money over the event.",
+            "table",
+            headers=["Event"] + [CROWDING_LABELS[name] for name in POPULATION_ORDER],
+            rows=event_rows,
+        ),
+        section(
+            "How to read it",
+            " ".join(data["anchors"]),
+            "list",
+            items=data["assumptions"]
+            + [
+                f"Run {data['run_id']} ({data['evaluations']:,} traders scored); selection "
+                f"window {data['selection_period'][0]} → {data['selection_period'][1]}; "
+                f"{data['profit_ranked_in_archive']} profit-ranked traders are also in the "
+                "archive."
+            ],
+        ),
+        section(
+            "Computed",
+            f"{data.get('computed_on')} from {data['source']} by `evobots policy crowding`. "
+            "Method: docs/policy/crowding.md.",
+            "text",
+            paragraphs=[],
+        ),
+    ]
+    return {"title": title, "description": description, "sections": sections}
+
+
+POPULATION_ORDER = ("profit-ranked", "selected random", "diverse", "random")
+
+
+POLICY_PAGES = {
+    "credit": (
+        "Credit lab",
+        "P2: MISO's collateral for virtual bids, backtested as a risk model.",
+        "Run `uv run evobots policy credit` (about a minute on the hub data).",
+    ),
+    "crowding": (
+        "Crowding",
+        "P8: do traders picked by backtest on the same history fail together?",
+        "Run a search that stops early, `uv run evobots run --run-id R201 --last-day 2020-12-31 "
+        "--evaluations 30000`, then `uv run evobots policy crowding runs/R201`.",
+    ),
+}
+
+
+def policy_page(section_name):
+    """The Policy pages: the credit-policy laboratory (P2) and crowding (P8)."""
+    title, description, how_to_compute = POLICY_PAGES[section_name]
     path = POLICY_DIRECTORY / f"{section_name}.json"
     if not path.exists():
         return {
             "title": title,
             "description": description,
-            "sections": [
-                section(
-                    "Not computed yet",
-                    "Run `uv run evobots policy credit` (about a minute on the hub data).",
-                    "text",
-                    paragraphs=[],
-                )
-            ],
+            "sections": [section("Not computed yet", how_to_compute, "text", paragraphs=[])],
         }
     data = json.loads(path.read_text(encoding="utf-8"))
+    if section_name == "crowding":
+        return crowding_page(title, description, data)
     current = next(row for row in data["rules"] if row["is_current"])
     shell = current["unsecured"]["0"]
     references = [row for row in current.get("traders", []) if row["group"] == "reference"]

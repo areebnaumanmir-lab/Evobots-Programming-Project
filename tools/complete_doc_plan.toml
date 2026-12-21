@@ -882,7 +882,7 @@ bridge = "What is still estimated, unmeasured or open."
 [[part.include]]
 source = "docs/policy_track_proposal.md"
 title = "Proposal: a public-policy track"
-bridge = "Where the project meets public policy: the literature that connects virtual trading to market rules, credit and consumers, and seven proposed modules that turn the simulator into a rules laboratory."
+bridge = "Where the project meets public policy: the literature that connects virtual trading to market rules, credit and consumers, and eight proposed modules that turn the simulator into a rules laboratory."
 
 [[part.include]]
 source = "docs/policy/credit_laboratory.md"
@@ -898,6 +898,21 @@ bridge = "The credit laboratory's formulas: exposure blocks, breaches, unsecured
 [[part.include]]
 source = "docs/rounds/round43_policy_credit_laboratory.md"
 bridge = "How P2 was built: the decisions taken, a problem found in O5's shortfall test, and the checks."
+
+[[part.include]]
+source = "docs/policy/crowding.md"
+title = "Policy track P8: crowding"
+bridge = "Do AI traders picked by backtest on the same history fail together? Four populations from one run, traded through five unseen years."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "9. Crowding among evolved traders"
+title = "Maths §9: crowding measures (P8)"
+bridge = "Correlation, independent strategies, herding, co-crash, co-breach, tail concentration and the bootstrap of the contrasts."
+
+[[part.include]]
+source = "docs/rounds/round44_policy_crowding.md"
+bridge = "How P8 was built, and why a population of unrelated traders was added as a control."
 
 [[part.include]]
 source = "docs/project_dossier.md"
