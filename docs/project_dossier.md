@@ -596,6 +596,7 @@ Every module states its model in `docs/maths.md` §7 (variables, objective, cons
   - **2015–18:** the empirical and EVT estimators pass Kupiec.
   - **2019–21:** EVT passes every test.
   - **2022–25:** every estimator fails, because breaches cluster (Christoffersen independence p < 0.01).
+  - **Expected shortfall** (the one-sided Acerbi–Székely test, its direction corrected in round 43): the empirical estimator's tail is already too light in 2019–21 (p 0.04), and GARCH-filtered HS under-forecasts the tail in every period.
   - **Cornish–Fisher** breaks down at the data's excess kurtosis.
 
   This supports the design's choice to size from a tail estimate, and shows why that estimate alone is not enough in crisis years.

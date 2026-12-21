@@ -179,6 +179,11 @@ The series is always-INC at full size, 99 % one-day VaR. Each cell gives the bre
 
 - **EVT passes every test in 2019–2021.**
 - **Every estimator fails in 2022–2025,** where breaches cluster (Christoffersen independence p < 0.01).
+- **The expected-shortfall test** (Acerbi–Székely Z₂, one-sided; its direction was corrected in round 43) finds the tail beyond VaR heavier than forecast:
+  - for the empirical estimator already in 2019–2021 (Z₂ = 0.65, p 0.04), while its breach rate still passes;
+  - for every estimator except Cornish–Fisher in 2022–2025 (p ≤ 0.001);
+  - for GARCH-filtered HS in every period (p ≤ 0.002).
+  - EVT's test uses the days with a finite forecast ES: 950 of 1,096 in 2019–2021 and 1,265 of 1,360 in 2022–2025.
 - **Cornish–Fisher breaks down** at the data's excess kurtosis.
 
 ![breaches](figures/risk_breach_rates.svg)

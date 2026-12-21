@@ -1484,7 +1484,7 @@
      "christoffersen_coverage": 0.0010924112869896295,
      "worst_loss_to_collateral": 14.810662179610071,
      "tail_test_statistic": 0.14975440771222104,
-     "tail_test_significance": 0.25049999999999994,
+     "tail_test_significance": 0.2505,
      "name": "INC at ARKANSAS.HUB",
      "group": "reference"
     },
@@ -1510,7 +1510,7 @@
      "christoffersen_coverage": 1.0815040109115962e-05,
      "worst_loss_to_collateral": 21.2951995145536,
      "tail_test_statistic": 0.22149661139671428,
-     "tail_test_significance": 0.15149999999999997,
+     "tail_test_significance": 0.1515,
      "name": "INC at INDIANA.HUB",
      "group": "reference"
     },
@@ -1536,7 +1536,7 @@
      "christoffersen_coverage": 2.5976543392323573e-05,
      "worst_loss_to_collateral": 12.075528244098773,
      "tail_test_statistic": -0.17549909643044947,
-     "tail_test_significance": 0.8280000000000001,
+     "tail_test_significance": 0.828,
      "name": "INC at MICHIGAN.HUB",
      "group": "reference"
     },
@@ -1757,7 +1757,7 @@
      "christoffersen_coverage": 0.038242800758583016,
      "worst_loss_to_collateral": 2.210060757388434,
      "tail_test_statistic": 0.5084756321614721,
-     "tail_test_significance": 0.025499999999999967,
+     "tail_test_significance": 0.0255,
      "name": "heat_dec",
      "group": "founder"
     },
@@ -1770,7 +1770,7 @@
      "christoffersen_coverage": 0.016673324544929456,
      "worst_loss_to_collateral": 8.064314937404292,
      "tail_test_statistic": -0.2570725506645254,
-     "tail_test_significance": 0.8260000000000001,
+     "tail_test_significance": 0.826,
      "name": "wind_inc",
      "group": "founder"
     }

@@ -189,6 +189,26 @@ def test_kupiec_and_estimators_on_normal_losses():
     assert risk.kupiec_significance(np.array([0] * 990 + [1] * 10), 0.01) == pytest.approx(1.0)
 
 
+def test_shortfall_test_rejects_an_under_forecast_tail_and_only_that():
+    """Z₂ > 0 with a small one-sided p-value when the tail is heavier than forecast."""
+    generator = np.random.Generator(np.random.PCG64(21))
+    days, var_value, es_value = 3000, 10.0, 14.0
+    var, es = np.full(days, var_value), np.full(days, es_value)
+
+    def losses(breach_rate, excess_mean):
+        body = generator.uniform(0.0, var_value, days)
+        is_breach = generator.random(days) < breach_rate
+        tail = var_value + generator.exponential(excess_mean, days)
+        return np.where(is_breach, tail, body)
+
+    as_forecast = risk.acerbi_szekely_test(losses(0.01, es_value - var_value), var, es)
+    heavier = risk.acerbi_szekely_test(losses(0.03, 3 * (es_value - var_value)), var, es)
+    lighter = risk.acerbi_szekely_test(np.full(days, 1.0), var, es)
+    assert heavier[0] > 1.0 and heavier[1] < 0.01
+    assert abs(as_forecast[0]) < 0.6 and as_forecast[1] > 0.05
+    assert lighter == (-1.0, 1.0)
+
+
 def test_evt_tail_on_pareto_losses():
     generator = np.random.Generator(np.random.PCG64(10))
     losses = generator.pareto(3.0, 20_000) + 1

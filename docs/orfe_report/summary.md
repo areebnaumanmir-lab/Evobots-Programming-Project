@@ -28,7 +28,7 @@ Electricity in the US Midwest is priced twice: a day ahead (DA) and in real time
 - **A two-setting algorithm from the literature** (DPDS) grew 5.8 % with a deflated Sharpe of 0.98, because so few versions of it were tried.
 - **Statistically, one year can't tell any of these strategies apart** (all are in the model confidence set).
 - **The battery:** its best realistic policy earns 75 % of the hindsight optimum, using just yesterday's prices as the forecast.
-- **Risk models:** the standard ones held up to 2021 and all failed in 2022–2025, when big losses came in clusters.
+- **Risk models:** the best one (extreme-value theory) held up to 2021. The one the project sizes by kept its rate of bad days, but from 2019 it understated how bad they were. All of them failed in 2022–2025, when big losses came in clusters.
 - **Price impact:** our own bets are too small to move prices measurably.
 
 ![log growth by strategy](figures/leaderboard_log_growth.svg)

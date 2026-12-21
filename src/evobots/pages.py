@@ -1675,7 +1675,8 @@ def orfe_page(section_name):
                 "Backtests",
                 "Breach rate (target 1 %) and p-values: Kupiec (rate), Christoffersen "
                 "(independence, coverage), Acerbi–Székely (expected shortfall). Small p-values "
-                "reject the estimator.",
+                "reject the estimator. Z₂ > 0 means the tail beyond VaR was worse than forecast; "
+                "its p-value is one-sided (small = the tail is under-forecast).",
                 "table",
                 headers=[
                     "Estimator",
@@ -1685,6 +1686,7 @@ def orfe_page(section_name):
                     "Kupiec",
                     "Independence",
                     "Coverage",
+                    "Z₂",
                     "ES test",
                 ],
                 rows=[
@@ -1696,6 +1698,7 @@ def orfe_page(section_name):
                         f"{row['kupiec']:.3f}",
                         f"{row['christoffersen_independence']:.3f}",
                         f"{row['christoffersen_coverage']:.3f}",
+                        f"{row['acerbi_szekely_statistic']:+.2f}",
                         f"{row['acerbi_szekely_significance']:.3f}",
                     ]
                     for row in data["rows"]

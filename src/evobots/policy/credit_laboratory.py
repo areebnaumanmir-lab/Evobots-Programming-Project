@@ -341,9 +341,9 @@ def trader_statistics(blocks, level=STANDARD_COVERAGE, tail_level=None):
     With `tail_level` (a risk-based rule's quantile) and a tail forecast, Acerbi and Székely's
     Z₂ test of expected shortfall is added. In this loss convention Z₂ is near 0 when the
     forecast tail is right and positive when losses beyond the collateral are worse than
-    forecast; its significance is the share of statistics simulated under the forecast that
-    are at least as large (small = the tail is under-forecast). `orfe.risk.acerbi_szekely_test`
-    returns the share at most as large, so its complement is used here.
+    forecast; its significance (`orfe.risk.acerbi_szekely_test`) is the share of statistics
+    simulated under the forecast that are at least as large (small = the tail is
+    under-forecast).
     """
     breaches = blocks.is_breach().astype(int)
     count = len(breaches)
@@ -376,7 +376,7 @@ def trader_statistics(blocks, level=STANDARD_COVERAGE, tail_level=None):
                 tail_level,
             )
             statistics["tail_test_statistic"] = statistic
-            statistics["tail_test_significance"] = 1.0 - significance
+            statistics["tail_test_significance"] = significance
     return statistics
 
 

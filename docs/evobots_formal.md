@@ -221,7 +221,7 @@ Electricity in the US Midwest is priced twice: a day ahead (DA) and in real time
 - **A two-setting algorithm from the literature** (DPDS) grew 5.8 % with a deflated Sharpe of 0.98, because so few versions of it were tried.
 - **Statistically, one year cannot tell any of these strategies apart** (all are in the model confidence set).
 - **The battery:** its best realistic policy earns 75 % of the hindsight optimum, using just yesterday's prices as the forecast.
-- **Risk models:** the standard ones held up to 2021 and all failed in 2022–2025, when big losses came in clusters.
+- **Risk models:** the best one (extreme-value theory) held up to 2021. The one the project sizes by kept its rate of bad days, but from 2019 it understated how bad they were. All of them failed in 2022–2025, when big losses came in clusters.
 - **Price impact:** the system's own bets are too small to move prices measurably.
 
 ![log growth by strategy](orfe_report/figures/leaderboard_log_growth.svg)
@@ -3480,9 +3480,9 @@ With R the (T × m) matrix of the elites' daily returns and w ≥ 0, Σw = 1:
 - **Cornish–Fisher:** z_CF = z + (z² − 1)S/6 + (z³ − 3z)K/24 − (2z³ − 5z)S²/36, with S the skewness and K the excess kurtosis. It stops being monotone in z at extreme K; the 2022–2025 failure in the results is that breakdown.
 - **Kupiec:** LR = −2 ln[(1 − p)^{T−x}p^x / ((1 − x/T)^{T−x}(x/T)^x)] ~ χ²₁, with x breaches in T days.
 - **Christoffersen independence:** a likelihood ratio of a two-state Markov chain of breaches against independence, χ²₁. Conditional coverage adds Kupiec, χ²₂.
-- **Acerbi–Székely Z₂:** Z₂ = Σ_t L_t·1{L_t > VaR_t}/(T(1 − p)·ES_t) − 1. Its significance is simulated under the estimated tail.
+- **Acerbi–Székely Z₂:** Z₂ = Σ_t L_t·1{L_t > VaR_t}/(T(1 − p)·ES_t) − 1, with losses positive. It is near 0 when VaR and ES are right, positive when the tail beyond VaR is worse than forecast, and −1 with no breach. Its significance is one-sided: the share of statistics simulated under the forecast tail (breaches at rate 1 − p, each VaR plus an exponential excess of mean ES − VaR) at least as large as the observed one, so a small value means the tail is under-forecast. Days without a finite VaR and a finite, positive ES are left out (an EVT tail with shape ≥ 1 has no finite ES). The direction was corrected in round 43; before, the lower-tail share was reported.
 - **Worked example:** 2 breaches in 100 days at p = 0.01 give Kupiec significance 0.376 (the `risk` module doctest).
-- **Function:** `evobots.orfe.risk`. **Tests:** `tests/test_orfe.py::test_kupiec_and_estimators_on_normal_losses`, `::test_evt_tail_on_pareto_losses`.
+- **Function:** `evobots.orfe.risk`. **Tests:** `tests/test_orfe.py::test_kupiec_and_estimators_on_normal_losses`, `::test_shortfall_test_rejects_an_under_forecast_tail_and_only_that`, `::test_evt_tail_on_pareto_losses`.
 
 ### 7.6 The search as an OR problem (O8)
 - **Successive halving:** at each rung keep ⌈η⁻¹·n⌉ candidates; cost = Σ_rungs n_r × fidelity_r (trader-years).
@@ -3685,6 +3685,11 @@ The series is always-INC at full size, 99 % one-day VaR. Each cell gives the bre
 
 - **EVT passes every test in 2019–2021.**
 - **Every estimator fails in 2022–2025,** where breaches cluster (Christoffersen independence p < 0.01).
+- **The expected-shortfall test** (Acerbi–Székely Z₂, one-sided; its direction was corrected in round 43) finds the tail beyond VaR heavier than forecast:
+  - for the empirical estimator already in 2019–2021 (Z₂ = 0.65, p 0.04), while its breach rate still passes;
+  - for every estimator except Cornish–Fisher in 2022–2025 (p ≤ 0.001);
+  - for GARCH-filtered HS in every period (p ≤ 0.002).
+  - EVT's test uses the days with a finite forecast ES: 950 of 1,096 in 2019–2021 and 1,265 of 1,360 in 2022–2025.
 - **Cornish–Fisher breaks down** at the data's excess kurtosis.
 
 ![breaches](orfe_report/figures/risk_breach_rates.svg)
@@ -4903,6 +4908,7 @@ It closes with the system's limitations and the quantities that remain estimated
   - **2015–18:** the empirical and EVT estimators pass Kupiec.
   - **2019–21:** EVT passes every test.
   - **2022–25:** every estimator fails, because breaches cluster (Christoffersen independence p < 0.01).
+  - **Expected shortfall** (the one-sided Acerbi–Székely test, its direction corrected in round 43): the empirical estimator's tail is already too light in 2019–21 (p 0.04), and GARCH-filtered HS under-forecasts the tail in every period.
   - **Cornish–Fisher** breaks down at the data's excess kurtosis.
 
   This supports the design's choice to size from a tail estimate, and shows why that estimate alone is not enough in crisis years.

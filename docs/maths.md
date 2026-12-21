@@ -341,9 +341,9 @@ With R the (T × m) matrix of the elites' daily returns and w ≥ 0, Σw = 1:
 - **Cornish–Fisher:** z_CF = z + (z² − 1)S/6 + (z³ − 3z)K/24 − (2z³ − 5z)S²/36, with S the skewness and K the excess kurtosis. It stops being monotone in z at extreme K; the 2022–2025 failure in the results is that breakdown.
 - **Kupiec:** LR = −2 ln[(1 − p)^{T−x}p^x / ((1 − x/T)^{T−x}(x/T)^x)] ~ χ²₁, with x breaches in T days.
 - **Christoffersen independence:** a likelihood ratio of a two-state Markov chain of breaches against independence, χ²₁. Conditional coverage adds Kupiec, χ²₂.
-- **Acerbi–Székely Z₂:** Z₂ = Σ_t L_t·1{L_t > VaR_t}/(T(1 − p)·ES_t) − 1. Its significance is simulated under the estimated tail.
+- **Acerbi–Székely Z₂:** Z₂ = Σ_t L_t·1{L_t > VaR_t}/(T(1 − p)·ES_t) − 1, with losses positive. It is near 0 when VaR and ES are right, positive when the tail beyond VaR is worse than forecast, and −1 with no breach. Its significance is one-sided: the share of statistics simulated under the forecast tail (breaches at rate 1 − p, each VaR plus an exponential excess of mean ES − VaR) at least as large as the observed one, so a small value means the tail is under-forecast. Days without a finite VaR and a finite, positive ES are left out (an EVT tail with shape ≥ 1 has no finite ES). The direction was corrected in round 43; before, the lower-tail share was reported.
 - **Worked example:** 2 breaches in 100 days at p = 0.01 give Kupiec significance 0.376 (the `risk` module doctest).
-- **Function:** `evobots.orfe.risk`. **Tests:** `tests/test_orfe.py::test_kupiec_and_estimators_on_normal_losses`, `::test_evt_tail_on_pareto_losses`.
+- **Function:** `evobots.orfe.risk`. **Tests:** `tests/test_orfe.py::test_kupiec_and_estimators_on_normal_losses`, `::test_shortfall_test_rejects_an_under_forecast_tail_and_only_that`, `::test_evt_tail_on_pareto_losses`.
 
 ### 7.6 The search as an OR problem (O8)
 - **Successive halving:** at each rung keep ⌈η⁻¹·n⌉ candidates; cost = Σ_rungs n_r × fidelity_r (trader-years).

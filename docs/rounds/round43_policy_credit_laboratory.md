@@ -29,10 +29,19 @@ Build module P2 of the public-policy track ([policy_track_proposal.md](../policy
 - **Study period:** 2006-05-01 (the first May 1 with a year of history) → 2025-09-21. The study refuses any day of the sealed year.
 - **Output:** the results file holds summary statistics only. It is listed as MISO-derived.
 
-## A problem found in passing (not changed here)
+## A problem found in passing, then fixed
 `orfe.risk.acerbi_szekely_test` returns the share of simulated Z₂ at most the observed value. In its loss convention, a tail worse than forecast gives a large Z₂, so that share is near 1. The ORFE Risk page reads "small p-values reject", which is backwards for this test. For example, the empirical estimator in 2022–2025 shows Z₂ = 1.5 with p = 1.0.
 
-The laboratory uses the complement. Fixing O5 changes a published result, so it is queued as a separate task.
+The laboratory first used the complement. The fix was then made in O5 itself:
+- **The p-value** is now the upper-tail share: small means the tail is under-forecast.
+- **Undefined days are left out.** Days whose forecast ES is infinite (an EVT tail with shape ≥ 1) or not positive had made about three-quarters of EVT's simulated statistics NaN in 2019–2021, so they are left out, and the table reports how many days each test used.
+- **Every Kupiec, Christoffersen and breach value is unchanged.**
+- **Corrected readings:**
+  - the empirical estimator's tail is already too light in 2019–2021 (p 0.04);
+  - GARCH-filtered HS under-forecasts in every period;
+  - EVT still passes every test in 2019–2021 and fails in 2022–2025;
+  - Cornish–Fisher, which the old reading rejected in 2015–2018, over-forecasts its tail (Kupiec rejects it for too few breaches).
+- **What was updated:** the report, its summary, the dossier and `maths.md` §7.5. The Risk page now also shows Z₂.
 
 ## Results in one paragraph
 Under today's rule ($12 × 2 days), 3.62 % of 364,567 trader-blocks lost more than their collateral, against the 1 % standard. 85 % of tested traders fail it, and breaches cluster: about half of all blocks breached in Uri and in Elliott. A $24 floor meets the standard on the pooled rate. A 99 % risk-based MPD meets it too, but can raise collateral 8-fold within a month. At hub scale, $1M of other capital (MISO's net-worth route) would have covered every shortfall under every rule. Details are in [policy/credit_laboratory.md](../policy/credit_laboratory.md) §3.
