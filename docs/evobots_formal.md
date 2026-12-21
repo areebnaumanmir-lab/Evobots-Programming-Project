@@ -1,0 +1,5087 @@
+# evobots: Evolutionary Search and Statistical Validation of Virtual-Bidding Strategies in the MISO Day-Ahead Electricity Market
+
+*A complete technical account of the evobots system: the problem, the market, the data, the models and methods, the implementation and the results.*
+
+## Abstract
+
+evobots is a system for the discovery and evaluation of trading strategies for virtual bidding in the day-ahead electricity market operated by the Midcontinent Independent System Operator (MISO).
+- **Representation and search.** Candidate strategies are small, strongly typed, unit-checked programs. They are evolved by quality-diversity search (MAP-Elites) over 20.5 years of point-in-time market data, from 2005-04-01 to 2025-09-21.
+- **Evaluation as a career.** Each candidate is evaluated as a trading career:
+  - it is endowed with $1.5 million of simulated capital;
+  - it sizes its positions from its own trailing tail losses;
+  - it pays the market's administrative charges and uplift;
+  - it is bound by the collateral rules of MISO's tariff;
+  - it is removed when it can no longer post collateral.
+- **Admission to deployment.** A candidate is admitted only after eight statistical gates. They test survival, skill relative to the number of trials, overfitting, cost stress, scale, an unseen year, shock periods, and a sealed final year that is opened once per run.
+- **Comparison with formal methods.** A set of operations-research and financial-engineering (ORFE) modules is evaluated under the same protocol and compared with the evolutionary results on a common leaderboard:
+  - stochastic price scenarios;
+  - a mean-CVaR linear-programming bidder and a published online bidding algorithm;
+  - portfolio optimisation over evolved strategies;
+  - battery storage by dynamic programming;
+  - value-at-risk and expected-shortfall backtesting;
+  - multiple-testing inference;
+  - search methods from simulation optimisation;
+  - a price-impact regression;
+  - a DC optimal-power-flow account of locational prices.
+
+**Principal results.**
+- **Scale.** The largest search evaluated 30,000 candidate strategies over fifteen rolling five-year windows.
+- **The best evolved strategy** achieved the highest log growth of all strategy classes on the unseen evaluation year: +0.084 under the common protocol. It passed the gates for survival (G1), doubled costs (G4), scale (G5), the unseen year (G6) and shock periods (G7).
+- **The statistical verdict.** Once the number of trials is accounted for, its record is not distinguishable from selection luck at the required confidence (deflated Sharpe ratio), and the probability of backtest overfitting across the archive is 0.76. The system therefore names it as the leading candidate rather than as a deployable strategy.
+- **Scale-up.** A strategy evolved on clustered representative locations retained its performance when re-scored on all 2,642 priced locations.
+- **Data.** MISO granted written permission (2026-11-06) for the use of its public trading data in the project. The system and its browser-based version run on that data.
+
+## Scope and sources
+
+This document combines the project's technical documentation into one account:
+- the market rules and the data records;
+- the mathematical formulation of every model, with worked examples;
+- the design rationale with its literature;
+- the evaluation framework and the operations-research modules;
+- the implementation and the results.
+
+Each part opens with an introduction. Chapters written for this account then lead into the technical documents, each identified by its source file in the repository (https://github.com/areebnaumanmir-lab/Evobots-Programming-Project). Wording in the source documents has been placed in an impersonal register; numbers, formulas and findings are unchanged.
+
+## Conventions
+
+- **(obs.)** marks a value measured, downloaded or computed within the project, with the producing script or file named. **[verify]** marks a statement not yet confirmed against a primary source.
+- **"Round n"** refers to the project's numbered design and implementation iterations. Their dates and subjects are listed in Appendix B.
+- **M0–M9** denote the implementation milestones (Part XIII), and **O0–O9** the operations-research modules (Part X).
+- **Analyses end with separate lists** of measured and assumed quantities.
+- **Section numbers such as "§7.2"** inside source documents refer to the specification, whose technical sections appear in this document under the title "Specification §n".
+
+## Contents
+
+- [Part I. Overview](#part-i-overview)
+  - [Summary of the system and its results](#summary-of-the-system-and-its-results)
+  - [Plain-language summary](#plain-language-summary)
+  - [System architecture](#system-architecture)
+- [Part II. Objective and choice of market](#part-ii-objective-and-choice-of-market)
+  - [The objective and the selection of the market](#the-objective-and-the-selection-of-the-market)
+  - [Register of the design decisions of rounds 1–16](#register-of-the-design-decisions-of-rounds-116)
+- [Part III. The market: rules and price formation](#part-iii-the-market-rules-and-price-formation)
+  - [Specification §6: the market](#specification-6-the-market)
+  - [MISO market rules for virtual trading](#miso-market-rules-for-virtual-trading)
+  - [Locational prices from optimal power flow (O0)](#locational-prices-from-optimal-power-flow-o0)
+  - [Mathematical formulation: purpose and notation](#mathematical-formulation-purpose-and-notation)
+  - [Formulation §2: the DC optimal power flow](#formulation-2-the-dc-optimal-power-flow)
+- [Part IV. Data](#part-iv-data)
+  - [History, point-in-time design and the sealed year](#history-point-in-time-design-and-the-sealed-year)
+  - [Specification §7: data](#specification-7-data)
+  - [Data sources and their terms](#data-sources-and-their-terms)
+  - [Coverage of the MISO price archive](#coverage-of-the-miso-price-archive)
+  - [Formulation §3: data series](#formulation-3-data-series)
+  - [Irregularities in the data and their treatment](#irregularities-in-the-data-and-their-treatment)
+  - [Data rights and permission](#data-rights-and-permission)
+  - [Notice accompanying the bundled data](#notice-accompanying-the-bundled-data)
+- [Part V. Inputs: the twenty-five features](#part-v-inputs-the-twenty-five-features)
+  - [Specification §8: the inputs](#specification-8-the-inputs)
+  - [Selection of the inputs](#selection-of-the-inputs)
+  - [Feature catalogue](#feature-catalogue)
+- [Part VI. Capital, the market simulator and the career model](#part-vi-capital-the-market-simulator-and-the-career-model)
+  - [Specification §13: capital and sizing](#specification-13-capital-and-sizing)
+  - [Analysis of starting capital and position sizing](#analysis-of-starting-capital-and-position-sizing)
+  - [Formulation §1: capital and sizing](#formulation-1-capital-and-sizing)
+  - [Configuration reference](#configuration-reference)
+  - [Specification §10: the career model and fitness](#specification-10-the-career-model-and-fitness)
+  - [Formulation §4: the market simulator](#formulation-4-the-market-simulator)
+  - [Formulation §5: the career model and fitness](#formulation-5-the-career-model-and-fitness)
+- [Part VII. The strategy representation](#part-vii-the-strategy-representation)
+  - [Specification §9: the strategy](#specification-9-the-strategy)
+  - [Rationale: representation, initialisation, identity and variation](#rationale-representation-initialisation-identity-and-variation)
+  - [Initialisation and evolution of strategies](#initialisation-and-evolution-of-strategies)
+- [Part VIII. The search: quality diversity over twenty years](#part-viii-the-search-quality-diversity-over-twenty-years)
+  - [Specification §11: the search](#specification-11-the-search)
+  - [Rationale: the search and the remaining design questions](#rationale-the-search-and-the-remaining-design-questions)
+  - [The search as implemented](#the-search-as-implemented)
+- [Part IX. Evaluation: the deployment gates and the sealed year](#part-ix-evaluation-the-deployment-gates-and-the-sealed-year)
+  - [Specification §12: evaluation](#specification-12-evaluation)
+  - [The report card](#the-report-card)
+  - [Formulation §6: the gates and inference](#formulation-6-the-gates-and-inference)
+- [Part X. Operations research and financial engineering](#part-x-operations-research-and-financial-engineering)
+  - [Specification §20: the operations-research modules](#specification-20-the-operations-research-modules)
+  - [Methods by area](#methods-by-area)
+  - [Formulation §7: the operations-research models](#formulation-7-the-operations-research-models)
+  - [Evaluation report](#evaluation-report)
+  - [Price impact (O9)](#price-impact-o9)
+- [Part XI. Scaling from the trading hubs to every location](#part-xi-scaling-from-the-trading-hubs-to-every-location)
+  - [Implementation and results of the scale-up](#implementation-and-results-of-the-scale-up)
+- [Part XII. Implementation and product](#part-xii-implementation-and-product)
+  - [Deliverables](#deliverables)
+  - [Specification §14: engineering standards](#specification-14-engineering-standards)
+  - [Specification §15: the application](#specification-15-the-application)
+  - [Visual design](#visual-design)
+  - [Application architecture](#application-architecture)
+  - [Procedures for common changes](#procedures-for-common-changes)
+  - [Modifying the interface](#modifying-the-interface)
+  - [Tutorial](#tutorial)
+  - [Dependencies](#dependencies)
+- [Part XIII. Methodology and verification](#part-xiii-methodology-and-verification)
+  - [Development methodology](#development-methodology)
+  - [Verification of facts, data and calibration](#verification-of-facts-data-and-calibration)
+  - [Implementation plan](#implementation-plan)
+  - [Register of the design decisions of rounds 17–28](#register-of-the-design-decisions-of-rounds-1728)
+  - [Bibliography](#bibliography)
+- [Part XIV. Results and limitations](#part-xiv-results-and-limitations)
+  - [Results](#results)
+  - [Limitations](#limitations)
+- [Appendices](#appendices)
+  - [Appendix A. Glossary](#appendix-a-glossary)
+  - [Appendix B. Chronology of iterations](#appendix-b-chronology-of-iterations)
+  - [Appendix C. Repository map and acknowledgements](#appendix-c-repository-map-and-acknowledgements)
+
+# Part I. Overview
+
+This part presents the system as a whole:
+- a summary of its scale and principal results;
+- a plain-language summary of the operations-research evaluation;
+- the architecture, with the invariants enforced by its test suite.
+
+The following parts treat each component in detail.
+
+## Summary of the system and its results
+
+> **Source document:** `docs/project_dossier.md`. The system, its scale and its principal results. Each item is developed in Parts II–XIV.
+
+**What it is.** evobots is a system that evolves small, readable trading programs ("traders" or "bots") for **virtual bidding** in **MISO**, the US Midwest's day-ahead electricity market.
+- **How a trader is judged:** like a real trading career. It starts with $1.5 million of simulated capital, sizes its own positions from its own recent tail losses, pays MISO's fees and uplift, and **dies when it runs out of money**.
+- **How it is searched for:** quality-diversity search (MAP-Elites) keeps the best trader of each *kind*, not one overall winner.
+- **How it is checked:** every candidate passes eight statistical deployment gates. These test survival, skill beyond what so many trials would give by luck, overfitting, doubled costs, scale-up, unseen years, shock periods and a sealed final year.
+- **What it hands over:** a deployable bot as a standalone Python file, or an explicit "do nothing".
+- **The ORFE track:** around the evolutionary engine sits a set of ORFE modules that use the same data, simulator and protocol, so evolution is compared head-to-head with formal optimisation:
+  - stochastic price scenarios;
+  - a mean-CVaR linear-programming bidder;
+  - a published online bidding algorithm;
+  - portfolio optimisation over evolved traders;
+  - battery storage by dynamic programming;
+  - VaR/ES backtesting;
+  - multiple-testing inference;
+  - search-as-OR (OCBA, NSGA-II, CMA-ES, successive halving);
+  - a price-impact regression;
+  - a DC optimal-power-flow explanation of locational prices.
+
+**Scale** (obs.):
+
+| Item | Value |
+|---|---|
+| Market data | every MISO day-ahead and real-time price at every priced location, **2005-04-01 → 2025-09-21** (20.5 years; 1,471–2,594 locations a year), from 3,208 files (5.3 GB raw) |
+| Other data | 70,938 office-days of National Weather Service forecasts (9 offices), Henry Hub gas, policy uncertainty (EPU), geopolitical risk (GPR), the EIA-860M generator fleet, the 3-month T-bill, 1,119 days of MISO cleared virtual bids |
+| Sealed hold-out | 2025-09-22 → 2026-09-21, stored apart; only one logged code path can open it |
+| Code | 89 Python modules, ≈ 20,200 lines in `src/`; 24 tools (≈ 4,300 lines); 38 test files (≈ 4,100 lines) |
+| Tests | 468 fast tests + 2 slow tests pass with the network blocked, including look-ahead, determinism, byte-identical resume, code/engine equivalence and offline browser tests |
+| Documentation | 53 Markdown documents (≈ 6,700 lines): 42 round docs, a decisions log, a design rationale with literature, `maths.md` (every formula with a worked example, its function and its test), an ORFE write-up |
+| Literature | ≈ 80 references, each checked against Crossref, arXiv or a named primary record by a script (`tools/check_references.py`) |
+| Largest search | run R101: **30,000 traders**, 15 rolling 5-year windows, lineages up to **generation 177** |
+
+**Headline results:**
+- **The best evolved trader**, "frosty-raven" (R101-29627, generation 173), bids INC (sells day-ahead) when yesterday's day-ahead price plus 0.41 × the policy-uncertainty index exceeds about $117/MWh.
+  - On the year the search never trained on (2024-03-28 → 2025-03-27), it grew its account by **+0.084 log growth (≈ +8.7 %)** under the common leaderboard protocol, the **highest of every strategy class**. Under its own evolved risk rules (a stricter pause rule and daily cap) the figure is +0.050 (≈ +5.1 %).
+  - It survived Winter Storm Uri (+5.3 %), the 2022 gas spike (+7.5 %), Winter Storm Elliott (−0.5 %) and COVID (+1.1 %). It stayed profitable with costs doubled, and passed 100 % of 1,000 bootstrap survival paths.
+  - In paper trading on genuinely new data (from 2026-09-22) it made **+$58,558** in its first 28 settled days.
+- **A Stage D search on ≈ 290 clustered locations** produced a trader (R104-1929) that kept its edge when re-scored on **all 2,642 locations**: +0.191 log growth on its unseen year, against +0.206 on its own 263.
+- **The system's verdict.** The stricter statistical gates say these traders' records are not yet distinguishable from luck, given the 27,167 traders tried (deflated Sharpe ratio, probability of backtest overfitting 0.76). So the strict deployable decision is "do nothing", with the best candidate named and downloadable. One year of data cannot separate any of the strategy classes (model confidence set). The clean test that remains is the sealed year, which has not been opened.
+- **Published with permission.** On 2026-11-06 MISO gave written permission to use its public trading data in the project, provided the source is acknowledged and the conditions of reproduction are explained. Every download of the app and the public website now run on real MISO data.
+
+---
+
+## Plain-language summary
+
+> **Source document:** `docs/orfe_report/summary.md`. The question, the approach, the key figures and the conclusion, without technical notation. The full evaluation is given in Part X.
+
+### The question
+Electricity in the US Midwest is priced twice: a day ahead (DA) and in real time (RT). A *virtual bid* is a purely financial bet on the gap between the two, at one place and hour. Can a computer search find a simple, readable betting rule that would have made money over 20 years of real prices? Would it have stayed alive with realistic capital and costs? And would it still work on years it never saw? If it cannot, will it say so honestly?
+
+### The approach
+- **Data:** every price MISO (the Midwest grid operator) published from April 2005 to September 2025, for 1,500–2,600 locations. Also weather forecasts, gas prices and a policy-uncertainty index, each used only as it was known on the day. One later year is sealed away for a single final test.
+- **The search:**
+  - thousands of small trading programs are bred and mutated;
+  - each is scored like a trading career: it starts with $1.5 million, sizes its bets by its own recent losses, pays fees, and dies if it runs out of money;
+  - quality-diversity search (MAP-Elites) keeps the best trader of each *kind*, from always-buying to rarely-selling, not just one winner.
+- **The judge:** before any trader is called deployable, it must pass eight gates, including:
+  - surviving thousands of reshuffled histories;
+  - showing skill beyond what luck would give after that many tries;
+  - not being an overfitted winner;
+  - making money with doubled costs, on an unseen year, through storms and on every location.
+- **The comparison:** the same rules score everything else too:
+  - simple baselines;
+  - an optimiser that solves a linear program each day;
+  - an online bidding algorithm from the research literature;
+  - portfolios of evolved traders;
+  - a battery that buys low and sells high.
+
+### The key figures
+- **The run:** 30,000 traders evolved over 15 rolling five-year windows.
+- **The best evolved trader** grew capital by 8.7 % (log growth +0.084) on the unseen year, the highest of any strategy. It bets that day-ahead prices run high after expensive days in uncertain times.
+- **But** after 27,167 tries, a result that good is what the luckiest random rule would show (deflated Sharpe 0.00). It also fails the overfitting test: the archive's in-sample winners mostly were not out-of-sample winners (PBO 0.76).
+- **A two-setting algorithm from the literature** (DPDS) grew 5.8 % with a deflated Sharpe of 0.98, because so few versions of it were tried.
+- **Statistically, one year cannot tell any of these strategies apart** (all are in the model confidence set).
+- **The battery:** its best realistic policy earns 75 % of the hindsight optimum, using just yesterday's prices as the forecast.
+- **Risk models:** the standard ones held up to 2021 and all failed in 2022–2025, when big losses came in clusters.
+- **Price impact:** the system's own bets are too small to move prices measurably.
+
+![log growth by strategy](orfe_report/figures/leaderboard_log_growth.svg)
+
+### The result
+The system's decision is **"do nothing"**. This outcome is the system working as designed:
+- **It found a rule that looks great** (profitable, storm-proof, positive on the unseen year).
+- **Then it showed why that is not evidence of a real edge.** Twenty years of data can only detect a strong edge, and every extra rule tried raises the bar.
+
+The remaining clean tests are the sealed year and paper trading on new data from 22 September 2026, which `evobots paper` runs whenever new MISO files are added.
+
+### Where to look
+- **The full write-up:** [report.md](#evaluation-report).
+- **The formulas:** [maths.md](#mathematical-formulation-purpose-and-notation).
+- **The app:** `evobots serve`. Evolution, Traders, Report, Paper trading and the ORFE pages show all of the above interactively.
+
+## System architecture
+
+> **Source document:** `docs/project_dossier.md`. The components of the system and the design rules enforced by its tests. Each component is the subject of a later part.
+
+### 6.1 Architecture
+```
+data (MISO archive, NWS, EIA, EPU, FRED, GPR)                 src/evobots/data/
+  └─ point-in-time store; visible() is the only data access      data/visible.py, data/holdout.py
+features: 25 unit-tagged inputs, at 3 granularities            src/evobots/features/
+simulator: clearing, fees with netting, collateral, sizing,    src/evobots/simulate/
+           credit limit, death; Numba engine + Python reference
+traders: typed grammar, genome, codegen (and back), founders,  src/evobots/bots/
+         PTC2, variation operators, bandit
+career: out-of-money death; optional floor, loss limit,        src/evobots/career/
+        quit hazard, CUSUM; survival analysis, optimal stopping
+search: MAP-Elites with rolling windows, lineage store,        src/evobots/qd/
+        checkpoints, byte-identical resume, Life mode
+assessment: gates G1–G8, report card, sealed final test,      src/evobots/assess/
+            Reality Check/SPA/Romano–Wolf/MCS, scale-up
+ORFE modules O0–O9 and the leaderboard                         src/evobots/orfe/
+deployment: export-bot, paper trading, data vintages           src/evobots/deploy/
+service.py (the only bridge) → app/ (FastAPI + Jinja2)        src/evobots/service.py, app/
+website: the same Python in the browser (Pyodide)              src/evobots/web.py, tools/build_website.py
+```
+
+### 6.2 Design rules enforced by tests
+- **No look-ahead.**
+  - The test alters all data on or after a decision time, and no feature at that time may change.
+  - A trader decides at 10:30 EPT on D−1 and sees DA through D−1 and final RT through D−6.
+  - Each series has a documented publication lag, decided in round 28 (D-92): T-bill, EPU and GPR are usable 2 days after the observation, gas and oil 1 business day.
+- **The sealed year.** Only `assess/final_test.py` may import the hold-out reader or name its folder, and a test scans the code for any other access. Every opening is logged before the data is read, and it happens once per run.
+- **Determinism.**
+  - A resumed run is byte-identical to an uninterrupted one.
+  - One or two workers give the same run.
+  - Any trader regenerates exactly from its parents, operator and seed.
+- **Equivalence.** On many random days, a trader's generated Python file bids exactly what the vectorised engine bids: side, limit, MW, and MW after a random position scale.
+- **Fast = reference.** The Numba settlement kernel agrees with a plain-Python reference on random inputs.
+- **Offline.**
+  - The whole suite runs with the network blocked (pytest-socket).
+  - Browser tests block non-local requests and fail on any console error.
+  - No CDN scripts or web fonts.
+- **Separation.** The app imports only `evobots.service`, and nothing outside the app imports the app. The browser never computes a result: a test rejects arithmetic in the page script.
+- **Naming.** Full words with units in names (`_usd`, `_mw`, `_fraction`; never percent in code), enforced by ruff and `tests/test_naming.py`.
+- **Documentation.**
+  - Every round doc is in the change ledger (a test checks).
+  - Doctests run in modules and in Markdown.
+  - Internal links are checked.
+
+### 6.3 The market simulator (M3, `docs/maths.md` §4)
+- **Clearing.** A bid clears if DA meets its limit. P&L = q × side × (RT − DA) − fees.
+- **Fees.** Administration fees and DA RSG are charged on the net position per node-hour. RT RSG is charged on net virtual supply summed over nodes per hour, by era. All rates are labelled estimates until MISO's Rates Factors workbook arrives.
+- **Sizing.** The trader's *own* full-size P&L feeds a two-sided trailing 99th-percentile loss over the last 365 observed days, newest D−6.
+- **Limits.**
+  - The daily cap and MISO's Virtual MWh Limit (credit share × equity ÷ (MPD × 2 days)) cut bids proportionally rather than refusing them.
+  - Bids are rounded to MISO's 0.1 MW step.
+  - Death comes when equity cannot post collateral for the smallest bid.
+- **Optional price impact** (β·q² per hub-hour) for the O9 sensitivity run.
+
+### 6.4 The search (M6, `docs/qd_explained.md`)
+- **The map.** 10 × 8 cells: net direction from all-INC to all-DEC, and selectivity from 0.1 % to 100 % of location-hours (log scale).
+- **The windows.** Rolling 5-year windows stepped by a year. Elites are re-evaluated whenever the window moves, and each elite is also scored on the next unseen year.
+- **Quick gates** (G1, G2, G4, G6) after every checkpoint. `current_bot.json` holds the best passing bot or "do nothing", always naming the nearest candidate and the gate it failed.
+- **Lineage.** Every birth record goes to SQLite: parents, operator, seed, window, fitness, niche, death. Genomes are stored for archive members and all their ancestors; everything else is regenerated on demand.
+- **Location stages** (M8):
+  - **Stage A:** the trading hubs, 4–8 by year.
+  - **Stage D:** yearly correlation-cluster representatives. Spearman correlation and average linkage, cut at 1 − ρ ≤ 0.25, give 7–85 groups a year and 287 distinct representatives over 2006–2025.
+  - **Stage C:** every location, held as yearly memory-mapped arrays (3.8 GB). Read back at the hubs, it equals Stage A on every one of 1,043,832 hub-hours.
+
+---
+
+# Part II. Objective and choice of market
+
+This part states the objective of the project and the reasoning by which the market was selected. It closes with the register of the design decisions taken during the first sixteen iterations, each with its rationale and its later review.
+
+## The objective and the selection of the market
+
+### Objective
+The project set out to construct a selection process for trading strategies that approximates real-world conditions as closely as practicable:
+- candidate strategies hold simulated capital and cease trading when they lose too much;
+- each is scored on how deployable it is;
+- a selected strategy can be handed over for deployment.
+
+The priorities, in order, were:
+1. the quality and speed of selection in producing a viable strategy;
+2. long runs over weeks, interruptible, on a computer that is not always on;
+3. realism, transparency about overfitting, and readable code;
+4. relevance to operations research and financial engineering: formal optimisation, stochastic modelling, risk measurement and statistical inference.
+
+### Markets considered
+Three markets were evaluated before one was selected (rounds 1–5):
+
+| Round | Market | Assessment |
+|---|---|---|
+| 1–2 | cryptocurrency derivatives (perpetual futures, minute bars) | the only free source of futures and swaps at minute resolution over several years; rejected because of manipulation risk, concentrated holdings and the absence of supply-chain fundamentals |
+| 3 | US energy futures (WTI crude, daily) | rejected: the market is heavily optimised by the managed-futures industry, and the free price series ends on 2024-04-05 |
+| 4 | electricity virtual bidding | selected: not covered by the surveyed literature and software |
+
+**The survey behind "not previously optimised":**
+- 11 papers (foreign exchange, US equities, simulated markets) and 24 open-source repositories (predominantly cryptocurrency and equities, with one equity-index futures repository). None trades electricity.
+- Of eight arXiv papers on electricity virtual bidding, none studies MISO (CAISO 5, PJM 2, NYISO 2, ISO-NE 1, ERCOT 1), and none applies evolutionary or quality-diversity methods. All eight papers were read in full, and 24 quotations were checked against their texts.
+
+### Selection of MISO
+MISO was preferred to CAISO (round 5) on three grounds:
+- no prior study of virtual bidding in MISO among the eight papers, against five for CAISO;
+- a single all-node price file per day;
+- keyless public archives reaching back to the market's opening on 2005-04-01.
+
+A CAISO adapter is retained as a later extension for three purposes:
+- a benchmark against published results;
+- a market that arXiv 2104.02754 finds the least efficient of those it studies;
+- a fallback should MISO withdraw its public reports.
+
+### The instrument
+- **What a virtual bid is.** A financial position in the day-ahead (DA) market at one location and hour, reversed automatically in the real-time (RT) market.
+- **The two sides.** A DEC (virtual demand) clears when its bid is at or above the DA price and earns RT − DA per MWh. An INC (virtual supply) clears when its offer is at or below the DA price and earns DA − RT.
+- **Charges.** Administrative fees and Revenue Sufficiency Guarantee (RSG) uplift, netted as MISO's rules prescribe.
+- **Measured clearing behaviour** (obs., 33 sampled days of MISO's cleared-bids report):
+  - clearing is all-or-nothing by price: the price rule predicts cleared status for 99.5 % of virtual bid-hours market-wide and 100.0 % at the trading hubs;
+  - other participants' bids clear 72.1 % of the time at hubs [70.7, 73.5];
+  - a single participant clears a median of 8 MW at a hub-hour, which supports the price-taker assumption enforced by a 5 MW cap and tested in Part X (O9).
+
+### Location universe
+Strategies select locations by their properties, never by name, so a strategy evolved on early data can act on later locations. The search proceeds in three stages:
+- **Stage A:** the trading hubs that exist on each day (four in 2005, eight from December 2017);
+- **Stage D:** yearly representatives of groups of locations whose prices move together;
+- **Stage C:** every priced location (Part XI).
+
+## Register of the design decisions of rounds 1–16
+
+> **Source document:** `docs/design_rationale.md`. Each decision taken in the design iterations, with its rationale and its later review. "Superseded" marks a decision replaced in a later iteration; the replacement carries the current rule.
+
+Round numbers are where a decision was **made** (a proposal in an earlier round is noted). "Superseded" means a later round replaced it; the later entry carries the current rule.
+
+| ID | Decision | Round | Logic (from the log) | Round-21 review |
+|---|---|---|---|---|
+| D-01 | Portfolio project in OR/FE; realistic natural selection; bots die when they lose too much; score deployability; deploy | 1 | the project objective (Q1) | kept; death rule refined in round 19 (D-66) |
+| D-02 | Multi-instrument trading (futures, options, swaps) | 1 | first scope | **superseded** in round 4 by electricity virtual bidding; "not planned unless reopened" (`docs/design_spec.md` §16) |
+| D-03 | Repo + `uv` lockfile; internet only for first install, never for market data | 1 (Q15) | reproducible, offline | kept (D-61) |
+| D-04 | Own engine; Python + NumPy, GPU optional (Q10, Q14) | 1 | readability, speed | kept |
+| D-05 | Deployment levels: L0 forward test, L1 paper-live on public data, L2 optional testnet, L3 real account out of scope | 2 | no broker needed for L0–L1 | kept. For MISO, L1 = the daily public report files (M9). MISO's sandbox ("CCE", `market_rules.md`) needs a registered participant, so L2 is out of scope, like L3 |
+| D-06 | Interruptible sessions, checkpoints every ~10 min, budgets in evaluations, deflated Sharpe on the true count | 2 | laptop not on 24/7 | kept (`docs/design_spec.md` §11.1); the bandit and neutral-skip are seeded so resume stays byte-identical (A4) |
+| D-07 | Exchange simulator with two fidelities (bar level + tick replay) | 2 | crypto realism | **superseded** in round 4: MISO's DA clearing is an auction, so one simulator with the price rule (D-24) suffices |
+| D-08 | MAP-Elites as the showcase; CVT for >2 descriptors; re-evaluation for noisy fitness; CMA-MAE later | 2 | selected as the central method | kept; re-evaluation made precise in round 20 (C2) |
+| D-09 | Crypto (Binance perpetuals), then US energy futures | 2–3 | free derivatives data | **superseded** in round 4 |
+| D-10 | `deployable/current_bot.json` refreshed at each checkpoint; "do nothing" fallback | 3 | a deployable bot at any time | kept; "best" defined in round 19 (§11.4) |
+| D-11 | Five-layer career model (margin, mandate, hazard, CUSUM, peers); hazard enters fitness as a survival probability | 3 | "when a real trader would stop" | kept as optional layers; default death = out of money since round 19 |
+| D-12 | Fitness = expected excess log-growth under the career model; QD gives visibility, not protection | 3 | punishes over-leverage by itself (zero excess growth at 2× Kelly; kelly1956 checked) | kept |
+| D-13 | Baselines incl. do nothing, minimum size, random bots | 3 | anchors against luck | kept, adapted to MISO (§12.1) |
+| D-14 | Market: electricity virtual trading | 4 | not covered by the surveyed papers and repos | kept. birge2017 (abstract): MISO arbitrage was limited by transaction costs, so the cost model matters |
+| D-15 | Bot output per (node, hour): side, limit price, MW; P&L = cleared × q × direction × (RT − DA) − fees | 4 | the market's own mechanics | kept; fees made time-varying and netted (round 18) |
+| D-16 | Map: net direction × selectivity | 4 (proposed), adopted with the spec | describes strategy kinds without using profit | kept; colours changed to greys (round 20) |
+| D-17 | Look-ahead: decide at DA close; use DA ≤ D−1, RT ≤ D−2 | 4 | point-in-time | **superseded**: RT ≤ D−6 in round 15 (final RT is ~5 days late; preliminary RT is not archived, round 18); decision time 10:30 EPT every year (round 20) |
+| D-18 | MISO primary, CAISO later | 5 | 0 of 8 papers study MISO; one all-node file per day | kept |
+| D-19 | Location universe option E (hubs → clustered → all) | recommended 5, decided 6 | start small, scale later | kept; all-location data downloaded (round 20) |
+| D-20 | Sealed 12-month hold-out 2025-09-22 → 2026-09-21, scored once per run, logged | 6 | an untouched test | kept; files stored apart since round 20 (§12.4) |
+| D-21 | History option D: evolution from 2005-04-01 | 7 | more regimes; compensates for the hold-out | kept; the archive confirms 2005-04-01 is the first day (round 20) |
+| D-22 | Consistency: inputs must cover 2005–2026 from one source; load forecasts and gas futures excluded | 7 | no data-driven regime breaks | kept |
+| D-23 | Fixed persistent universe of 387 locations | 7 (proposed) | consistency | **superseded** in round 8 (D-24). Round 7 counted CINERGY/INDIANA as one persistent hub; the round-20 data shows they are **different node sets** (DA median abs. difference $0.23/MWh over 7,344 overlapping hours) |
+| D-24 | Locations: whatever exists each day; bots choose by properties, never by name | 8 | a one-day bid strands nothing | kept |
+| D-25 | Shocks: lagged GPR + EPU + Henry Hub as inputs; event calendar for reporting only | 8 | mechanical, point-in-time indices | partly **superseded**: GPR moved to reporting in round 11 |
+| D-26 | Weather: NWS Point Forecast Matrices via IEM, fetched once, parsed table bundled; ASOS reporting only | 8 | forecasts are what a trader sees | kept (not downloaded yet) |
+| D-27 | Bundle hub prices 2005–2026 | 8 | offline use | kept; the hub table exists (round 20), bundling waits for the redistribution check |
+| D-28 | 25 point-in-time features; fixed skeleton; typed GP ≤ ~15 nodes; rolling window; no language-model reading of news | 9 | readability; hindsight leak | kept; window lengthened to 5 years (C1); the hindsight argument also rules out language-model mutation (A1) |
+| D-29 | Raw units; constants from each feature's historical range | 9 | readable formulas | kept |
+| D-30 | Weather link: location → most-correlated hub (365 days) → NWS office | 9 | regional forecasts | kept; hub → office table still to decide (M1) |
+| D-31 | `gpr` → `gas_vol_20d`; GPR reporting only; oil excluded | proposed 10, decided 11 | only energy-related threats matter to MISO | kept |
+| D-32 | `month` → `wind_cap_region`, `loc_age_days` → `solar_cap_region` (EIA-860M) | proposed 10, decided 12 | capacity changes the price formation; count stays 25 | kept |
+| D-33 | EPU kept | 11 | the only input that flagged COVID | kept |
+| D-34 | Global gas prices reporting only | 11 | US–Europe gas correlation 0.16 | kept |
+| D-35 | Career preset: an individual; prop trader and hedge fund optional | 13 | the realistic focus | kept |
+| D-36 | Individual's floor from MISO's minimum capitalization ("$500k per a filing; a blog says $1M; verify at M0") | 13 | eligibility | **resolved** in round 18: Attachment L §III.C.1 requires $500k tangible net worth (or $5M assets) for a non-FTR participant, or $200k of financial security; §III.B's $1M net worth is one route to "appropriate person" status, not a floor |
+| D-37 | Quit hazard calibrated to day-trader survival 44/24/15 % (Barber et al. 2020); CUSUM against risk-free + fixed costs; peers off | 13 | how real traders stop | kept as optional layers (round 19). barber2020 (abstract) confirms that unprofitable day traders quit more; the 44/24/15 % survival points are in the 2017 working paper (all day traders who traded ≥ 10 days, not only losers; round 27) |
+| D-38 | Starting capital $1.5M, range $250k–$5M, configurable in `CapitalSettings`, TOML, CLI, explorer | 14, kept 16 | data-based default (tail headroom) | kept; **reproduced** in round 21 (`data/claude_science_check.csv`) |
+| D-39 | Sizing rule: position_scale = min(1, 2 % × equity / p99 full-size loss) | 14 | a 1-in-100 day costs ≤ 2 % | kept |
+| D-40 | Point-in-time p99: trailing 365 days, newest D−6, 90-day warm-up; the full-sample constant renamed CALIBRATION_ONLY | 15 | removes look-ahead | kept; the estimator's outputs are **reproduced exactly** in round 21 (eight table rows, range, median, 2.16 % breach rate by year) |
+| D-41 | Liquidity cap min(5 MW, 5 % of median cleared MW); 936 MWh/day full size | 14; 936 confirmed 16 | stay a price-taker | kept; O9 tests it |
+| D-42 | `daily_risk_budget` is the leverage knob; `credit_share` = share of capital pledged as collateral (default 25 %), which sets the Virtual MWh Limit; kept for stages D and C | 14 | collateral ($22k) is small against tail losses, so mark equity daily | kept. Resolves the round-19 question on `credit_share`'s meaning (`docs/design_spec.md` §13.1) |
+| D-43 | Clearing: all-or-nothing by price, measured 99.5 % / 100 % agreement | 15 | realistic for small bids | kept |
+| D-44 | Fixed costs $50k/year (assumed); cleared-share scenarios 1.0 / 0.721 / 0.25 | 15 | round-15 correction of $0.59/MWh | kept as assumption; no fixed MISO fee found (round 18) |
+| D-45 | Relative ruin floor 2/3 by default; optional absolute floor; < 10 % headroom rejected | 16 | comparable careers at every capital | **superseded as default** in round 19: out-of-money death is the default, the floor is optional |
+| D-46 | Storm-sensitivity helper (reporting only) | 16 | Uri and Elliott dominate tails | kept |
+| D-47 | Size gene not added; tests first | 16 | it would saturate at g = 1 | kept |
+
+**What round 20's reconstruction got wrong** (corrected above):
+- **Round attributions:** the history start (round 7, not 6); option E (decided round 6, not 8); GPR to reporting (round 11, not 10); the feature swaps (round 12); fitness and current_bot.json (round 3, not 14); MAP-Elites (round 2); the map axes (round 4); the rolling window (round 9); the liquidity cap and $1.5M (round 14); the sizing rule (round 14, point-in-time in round 15); interruptible sessions (round 2); offline install (round 1).
+- **Missing decisions:** deployment levels L0–L3 (D-05); the two-fidelity simulator (D-07, superseded); multi-instrument scope (D-02, superseded); the persistent universe (D-23, superseded); the round-4 look-ahead rule (D-17, superseded); the `credit_share` meaning (D-42); the round-13 capitalization question and its round-18 answer (D-36).
+- **No conflicts** were found between the log and the current specification: every difference is a later round replacing an earlier one, recorded above.
+
+# Part III. The market: rules and price formation
+
+The profitability of a virtual bid depends on precise market rules:
+- the bid deadline and the prices visible before it;
+- the clearing rule;
+- the administrative charges and uplift, and how they net;
+- the collateral the tariff requires;
+- the conditions of eligibility.
+
+This part gives the specification of the market as modelled, and the rules as established from thirteen primary documents of MISO, its Independent Market Monitor and the Federal Energy Regulatory Commission. It closes with operations-research module O0, which derives locational marginal prices as the dual variables of a DC optimal power flow.
+
+## Specification §6: the market
+
+> **Source document:** `docs/design_spec.md`. The mechanics of virtual bidding, the measured facts, credit and eligibility, the information timeline, and the risk that MISO's public reports end.
+
+### 6.1 Mechanics
+- On day **D−1**, MISO runs the **day-ahead (DA)** market for each hour of day D and publishes an hourly price at every location: the **LMP** (locational marginal price), in $/MWh, with energy, congestion (MCC) and loss (MLC) components.
+- On day **D**, the **real-time (RT)** market re-prices against actual conditions.
+- A virtual trader takes a DA position that is automatically reversed in RT:
+
+| Position | Also called | Clears when | Profit per MWh |
+|---|---|---|---|
+| DEC | virtual demand bid | bid price ≥ DA LMP | RT − DA |
+| INC | virtual supply offer | offer price ≤ DA LMP | DA − RT |
+
+For one bid at location n, hour h, with q MW and limit price b:
+```
+cleared   = (DA[n,h] <= b) if DEC else (DA[n,h] >= b)
+direction = +1 if DEC else -1
+pnl       = cleared * q * direction * (RT[n,h] - DA[n,h]) - fees(q, cleared)
+```
+
+### 6.2 Facts measured in the design phase (obs.)
+- **Clearing is all-or-nothing.** On 33 days of MISO's cleared-bids report (2023-01 → 2025-09), the price rule predicts cleared status for **99.5 %** of single-block virtual bid-hours market-wide (95 % CI 99.4–99.6 %) and **100.0 %** at hubs. Partial fills are about 0.16 %.
+- **Other traders' clearing rates:** 48.8 % [46.1, 51.4] of bid-hours market-wide, **72.1 % [70.7, 73.5]** at hubs. A bot's own clearing rate is an **output** of its limit prices, never a parameter.
+- **Volume:** a median hour clears about 11,800 MW of DEC and 11,600 MW of INC across all locations. A single participant at a hub-hour clears a median of 8 MW. MISO's minimum bid is 0.1 MW.
+- **Cleared-bids report:** `YYYYMMDD_bids_cb.zip`, exists from 2023. Columns include `Type of Bid` (D = DEC, I = INC), `MW` (the cleared amount; 0 = not cleared), `MW1..MW9` / `PRICE1..PRICE9` (the bid curve), `LMP`, `Region` and an anonymous `Market Participant Code`. It has no location field. Its LMP is the DA **ex-ante** price (`YYYYMMDD_da_exante_lmp.csv`). About 7.9M rows on the sample days are placeholder rows with no curve and 0 MW; exclude them.
+- **Price-taker assumption:** the system's bids do not move prices. This is enforced by a cap per location-hour and stated in every report.
+- **Costs (researched in round 18; `docs/market_rules.md` §3):** a per-MWh administration fee on cleared virtuals (Schedules 17 and 24), plus the **Revenue Sufficiency Guarantee (RSG)** uplift allocation. Double them in stress tests.
+  - **Measured from MISO's documents:** which charges apply, and how they net (admin fees and day-ahead RSG on the net position per node-hour; real-time RSG on net virtual supply summed over all nodes per hour); RSG on virtual supply had three eras (none before 2008-11; high 2008-11 → 2011-03; much lower from 2011-04).
+  - **Estimated:** the rates themselves (build with labelled placeholder rates until the file arrives; decided round 20). Schedule 17 + 24 ≈ $0.090/MWh in October 2026 is from search-index quotes [verify]; the RSG rate history is missing until MISO's Rates Factors file is in `data/inbox/`.
+  - **Costs vary with time.** `fees.py` reads a cost table by month (hour for RSG) and era, never one constant. Every rate is labelled "measured" or "estimate" in every report.
+
+### 6.3 Credit and eligibility (checked in documents, round 16)
+- **Collateral** (MISO Tariff Attachment L, section IV): `collateral = daily Virtual MWh Limit × MPD × VMEW`, where VMEW = 2 days.
+  - MPD is the greater of the 50th-percentile DA−RT differential over the previous 12 months (reset each May) and **$12/MWh** (the floor, checked).
+  - Use MISO's published MPD [verify at M0].
+- At full Stage A size (936 MWh/day), collateral is only **$22,464**, while the worst day lost $492k. So the simulator must **mark equity daily**, not only collateral.
+- **Eligibility:** Attachment L **v56.0.0, effective 2024-06-03, §III.B** ("Demonstration of Appropriate Person Status"): net worth > $1M **or** total assets > $5M. This is **one of seven routes** listed in MISO's *Minimum Participation Requirements* (energy business, governmental entity, financial statements, cash deposit > $5M, corporate guaranty, irrevocable letter of credit, other). It is not a hard requirement for every trader. Minimum capitalization is a separate test in §III.C. Version 57.0.0 (filed 2025-07-14 in docket ER25-2845, effective 2025-07-15) has the same virtual-trading text (obs., round 18). No later version was found by search (round 27).
+- Real trading needs MISO market-participant registration and collateral. **Out of scope.**
+
+### 6.4 Information timeline (no look-ahead)
+
+| Time (Eastern) | Event |
+|---|---|
+| D−1, bid deadline: **10:30 EPT since 2016-11-05; 11:00 EST (noon clock time in summer) before** (round 18) | DA bids for D close. **The bot decides at 10:30 EPT on D−1 for every year** (decided round 20; never later than the real deadline) |
+| D−1, 13:30 EPT since 2016 (15:00 EST before) | DA prices for D published |
+| D | RT prices for D produced |
+| about D+5 (obs.: on 2026-09-26 the newest *final* RT file was 2026-09-21) | final RT prices for D published |
+
+- Every data column carries an `available_at` timestamp. One function, `visible(column, decision_time)`, is the **only** way features read data.
+- With the 5-day lag, on decision day D−1 the newest operating day with known P&L is **D−6** (already encoded in `sizing.py`).
+- *Preliminary* RT prices are **not archived**: only the last ~3 days exist on the server (obs., round 18, `tools/probe_rt_archive.py`). The lag stays.
+- **Look-ahead test:** change all data on or after a decision time; no feature at that decision time may change.
+
+**What a bot sees at each decision (round 19):**
+- **Past electricity prices: yes.** DA prices up to and including day D−1's (published the afternoon before the decision) and final RT prices up to D−6, through features 1–7 (§8).
+- **Futures quotes and past futures prices: no.** EIA's free gas futures stop on 2024-04-05; MISO power futures history is not free (searched in round 27: CME's pages show only current settlements and ICE publishes contract specifications; no free history found); and §7.1 requires every input for 2005–2026 from one keyless source. They stay out (decided round 20, R19-5) unless such a source is found.
+- **Outside factors:** gas (Henry Hub spot), policy uncertainty (EPU), weather forecasts, wind and solar capacity, calendar (§8). GPR, oil and the World Bank series are reporting only.
+- **Proof for the user:** the Trader page has a **"What did it see?"** panel: pick any day and it shows the exact input values the trader saw at 10:30 EPT on D−1 and the bids it made.
+
+### 6.5 Access risk
+MISO announced that its public pricing reports would stop updating from 12 December 2025, in favour of its account-based Data Exchange. Its July 2026 page said they stay available while a new timeline is reviewed, and files were still updating on 2026-09-24 (obs.). Consequences:
+- bundling a data snapshot is essential;
+- paper-live mode may lose its feed;
+- the later CAISO adapter is the fallback.
+
+---
+
+## MISO market rules for virtual trading
+
+> **Source document:** `docs/market_rules.md`. The rules as established from primary documents, with their consequences for the simulator (Part VI).
+
+Explanation doc (Diátaxis). It answers the M0 [verify] list in `docs/design_spec.md` §16 from MISO's own documents, says what each rule means for the simulator, and lists what is still open.
+
+Provenance markers (`docs/design_spec.md` §2.2):
+- **(obs. Dn)**: read in document Dn, downloaded on 2026-10-23 and listed with its URL and SHA-256 in §8. `tools/fetch_rule_documents.py` downloads them again and checks the hashes.
+- **(obs. probe)**: measured against MISO's server with the named script in `tools/`.
+- **[verify]**: not yet read in a primary source. Each one says what would settle it.
+
+Status: compiled in round 18. Times are Eastern Prevailing Time (EPT, local clock time in the Eastern zone) unless marked EST.
+
+---
+
+### 1. What a virtual bid is and how it settles
+
+- A **virtual demand bid (DEC)** buys MW in the day-ahead (DA) market at a commercial pricing node (CP node); the same MW are automatically sold back in real time (RT) at that node's RT price. A **virtual supply offer (INC)** is the mirror image. No energy flows. (obs. D1, FAQ 1, 15, 16)
+- Settlement uses the **DA ex-post LMP** and the RT LMP at the node: a cleared DEC of q MW earns q × (RT − DA). (obs. D1, "Settlements" and FAQ 1) This is the price series the brief already uses (`{date}_da_expost_lmp.csv`). The cleared-bids report carries the DA **ex-ante** LMP, which is the price used to *clear* the bid; the two differ slightly (`docs/design_spec.md` §6.2).
+- **Clearing:** a block clears when its limit price is met (DEC: price ≥ DA LMP; INC: price ≤ DA LMP). Blocks are steps, never slopes; a block **clears partially only when the LMP equals its price** (it is marginal). (obs. D1, FAQ 12, 13) This matches the 0.16 % partial fills measured in the design phase.
+- **Dead nodes:** a node islanded by an outage still gets a price, but no virtual can clear there. (obs. D1, "Dead Nodes") This is a likely cause of part of the 0.5 % of bid-hours the price rule mispredicts (`docs/design_spec.md` §6.2); not checked.
+- **There is no counterparty.** MISO is revenue neutral: virtual losses fund other participants' credits. (obs. D1, FAQ 5, 18)
+
+#### Bid format
+
+| Rule | Value | Source |
+|---|---|---|
+| Minimum size and step | 0.1 MW | obs. D1, FAQ 11 |
+| Locations | any CP node: generator, load zone, interface or hub (about 2,200) | obs. D1, FAQ 7 |
+| Price range, INC offer | −$500 to $1,000/MWh | obs. D1, p. 4 |
+| Price range, DEC bid | −$500 to $2,000/MWh | obs. D1, p. 4 |
+| Blocks per bid | up to 9 MW/price blocks (p. 4); FAQ 8 says "up to 10 price/quantity pairs per hour per CP node" | obs. D1; the two statements in D1 disagree. **Round 27:** the cleared-bids report carries 9 price/MW pairs, and bids use all 9 (1,267 bids on 2025-01-15; obs.). Whether MISO accepts a 10th that the report drops cannot be told from the data. The system's traders bid one block, so it does not matter |
+| Earliest submission | 7 days before the operating day | obs. D1, FAQ 6 |
+| Changing one hour | a resubmission for one hour nulls the other 23; resubmit all hours | obs. D1, FAQ 10 |
+| Volume limits | "subject to credit limits and IMM volume limits" | obs. D1, p. 4. **Round 27:** no MW volume limit was found. The IMM's 2024 State of the Market report describes a **screen**: price-insensitive virtual transactions that cause day-ahead/real-time congestion divergence ("Screened Transactions") "raise potential manipulation" concerns (obs., pp. 32–33). The system's cap (≤ 5 MW per hub-hour) is below the median single participant's 8 MW. But a trader bidding with no effective limit price is price-insensitive: the report card should flag that behaviour |
+
+D1 dates from August 2022 (PDF metadata). The price ranges are from that date; MISO may have changed offer caps since (for example the $1,000 → $2,000 range for demand bids). **Round 27:** the $1,000/MWh soft and $2,000/MWh hard energy offer caps are confirmed: the IMM's 2023 report, footnote 40, and BPM-002-r23 §5 ("Energy Offer Hard Price Cap ($2,000)", effective 2022-09-30, from a copy filed with the Kentucky PSC). Caps specific to virtual bids were not found. **Decision for M3:** the simulator never rejects a bid for its limit price. A limit beyond any cap just means "clear at any price", so the caps cannot change results.
+
+**For the simulator:** bots never come near these price limits (their limit price is `da_last` ± an offset), so the caps only need a validation check. The 0.1 MW step is already in the sizing rule.
+
+---
+
+### 2. Timeline: what a bot can know when it decides
+
+#### 2.1 The DA bid deadline changed in 2016
+
+| Period | DA market closes | DA results posted | Source |
+|---|---|---|---|
+| 2005-04 → 2016-11-05 | **11:00 a.m. EST, fixed**: 11:00 clock time in winter, **12:00 noon** clock time during daylight saving time | 3:00 p.m. EST (4:00 p.m. EPT in summer) | obs. D9, ¶13 (FERC order of 2015-12-17, describing the rule then in force). That 11:00 EST already held in 2005–2007 rests on two second-hand sources: a 2007 ATC customer notice found by search says "1100 EST", and a 2014 FERC-related table found by search gives MISO bids due at 10:00 a.m. Central (round 27). Moot under decision D1 (the bot decides at 10:30 EPT, never later) |
+| 2016-11-05 → today | **10:30 a.m. EPT**, year-round (9:30 a.m. Central) | 1:30 p.m. EPT | Current rule: obs. D12 (MISO help article KA-01129) and D1 FAQ 6. Change date 2016-11-05 (for operating day 2016-11-06): from a MISO notice hosted on `www.oasis.oati.com`, seen only through a search summary; the host returned HTTP 503 three times. **Round 27:** BPM-002-r19 (effective 2018-10-15; a copy filed with the Missouri PSC) confirms "Virtual Supply Offers and Virtual Demand Bids … OD-1 @ 1030 EPT", with DA results posted at 13:30 EPT and **DA ex-post LMPs at 16:30 EPT** (Exhibit 7-1). The exact 2016 date stays second-hand; moot under D1 |
+
+Also from D12: rebid period closes 2:30 p.m. EPT; reliability assessment commitment (RAC) results 6:00 p.m. EPT.
+
+**For the point-in-time design (`visible()`)**, two options:
+
+- **A (recommended): one decision time, 10:30 a.m. EPT on D−1, for every year.** It is never later than the real deadline in any era (11:00 or 12:00 EPT before 2016), so it cannot leak information. Cost: before 2016 a bot sees a weather forecast issued up to 1.5 h earlier than a real trader could have used. NWS PFM issues come a few times a day, so this rarely changes which issue is "latest" [verify on the parsed table in M1].
+- **B: the era-correct deadline.** More realistic before 2016, but adds a date-dependent rule that every feature and test must respect.
+
+Option A was adopted in round 20.
+
+#### 2.2 RT prices: final files only, 4–5 days late
+
+Measured on 2026-10-23 with `tools/probe_rt_archive.py` (obs. probe):
+
+| File | Newest operating day on the server | Oldest |
+|---|---|---|
+| `{date}_rt_lmp_final.csv` | 2026-10-19, so a **4-day** lag at the time of the probe (about 19:00 UTC) | 2005 (monthly zips; `docs/design_spec.md` §7.3) |
+| `{date}_rt_lmp_prelim.csv` | 2026-10-22 | **2026-10-20**: preliminary files exist only for the few days whose final file is not out yet |
+
+- Preliminary RT prices are **not archived**. No preliminary file exists for 2005-04-01, 2010-06-01, 2015-03-01, 2020-01-01, 2023-01-01 or any day from 2025-01-01 to 2026-10-19 (binary search). So the [verify] in `docs/design_spec.md` §6.4 is settled: **history cannot use preliminary RT**, and the lag stays.
+- A 5-day lag was observed on 2026-09-26, and a 4-day lag in round 18. The design's rule (on decision day D−1 the newest day with known P&L is **D−6**) stays safe against both.
+- Paper-live mode (M9) could use preliminary RT for yesterday, but only going forward and only in reporting, since the bots were trained without it.
+- **Cleared bids are published about 90 days late** (obs., round 23: on 2026-10-24 the newest `{date}_bids_cb.zip` was 2026-07-25; 2026-07-31 was a 404; the first file is 2023-01-01). Anything computed from them, such as hub liquidity medians or the O9 price-impact estimate, may use only days at least ~90 days before the decision, if it is ever made point-in-time.
+
+#### 2.3 Settlement and cash timing
+
+- First settlement statement 7 days after the operating day ("S7"); invoices are posted weekly, on Tuesday afternoons. (obs. D1, "Settlements")
+- Credit exposure includes virtual charges that are settled but not yet invoiced or paid (§4.1). So a loss reduces available credit **immediately**, not only when invoiced.
+
+**For the simulator:** mark equity daily (as already decided). Cash timing does not change daily equity, so the weekly invoice cycle needs no model beyond the credit check in §4.
+
+---
+
+### 3. Costs charged to virtual trades
+
+Four charges apply to a cleared virtual. (obs. D1 pp. 6–8; formulas obs. D5)
+
+| Charge | Who pays | Volume it is charged on | Rate |
+|---|---|---|---|
+| **Schedule 17** market administration | all cleared virtuals | **\|net cleared virtual MWh\| per CP node per hour** for the asset owner: bids and offers at the same node net first (`DA_VSCHD_VOL = Σ ABS(DA_VSCHD)`, obs. D5 §B.4) | monthly; **$0.0746/MWh in October 2026**; $0.0852 (May 2026), $0.0817 (June 2026), $0.0824 (August 2025), $0.079 (December 2025). **[verify]**: these come from MISO's monthly rate notices as quoted by a search index. The notice pages refuse non-browser clients (Cloudflare). In round 27 the search index again showed MISO's own pages ("[MISO] Settlements - Energy Market Rates for May / June / October 2026") with the same values: still second-hand, but consistent |
+| **Schedule 24** local balancing authority cost recovery | all cleared virtuals | same volume as Schedule 17 (`DA_S24_ADMIN_VOL` includes `DA_VSCHD_VOL`, obs. D5) | **$0.0156/MWh in October 2026** [verify, same source] |
+| **DA RSG distribution** (`DA_RSG_DIST`) | net virtual **demand** | net cleared virtual demand **per node** per hour: 100 MW DEC + 50 MW INC at one hub pays on 50 MW; 50 DEC + 100 INC pays on 0 (obs. D1, FAQ 19) | daily/hourly market rate [verify] |
+| **RT RSG first pass** (`RT_RSG_DIST1`) | net virtual **supply** | its main part, the Day-Ahead Deviation and Headroom Charge (DDC), is charged on the asset owner's hourly deviation volume, whose virtual term is the **net cleared virtual supply summed over all nodes** (`DDC_NDL_VIRT_VOL`); the total is floored at 0 (obs. D5 §D.14.6). The IMM states the same: "RSG or … DDC to virtual participants are assessed to net virtual supply, so participants can avoid such charges by clearing equal amounts of supply and demand" (obs. D6 and D7) | hourly market-wide **DDC rate** = DDC credits ÷ max(market deviation volume + headroom, committed capacity volume) (obs. D5). Plus two location-specific parts: the **Constraint Management Charge (CMC)** on deviations that load a constraint a RAC commitment relieves, and the **Voltage and Local Reliability (VLR)** charge (obs. D5 §D.14; D1 p. 7: "both virtual bids and offers are potentially subject to the RT RSG Constraint Management Charge") |
+
+Sign check: in MISO statements seller volumes are negative and `DDC_NDL_VIRT_VOL = (DA_VSCHD_seller + DA_VSCHD_buyer) × −1`, so net supply gives a positive deviation. That reading matches the IMM's wording above; the sign convention itself is [verify] in the BPM-005 glossary.
+
+#### 3.1 RSG history matters for a 2005–2025 backtest
+
+From Birge, Hortaçsu, Mercadal & Pavlin (2017), *Limits to Arbitrage in Electricity Markets: A Case Study of MISO*, MIT CEEPR WP 2017-003 (obs. D8, pp. 13–15), and the IMM (obs. D6, Figure A61 text):
+
+| Period | RSG on virtual supply |
+|---|---|
+| 2005-04 → 2008-11 | **none**: "When the MISO market first opened in 2005, virtual transactions were not subject to RSG charges." |
+| 2008-11 → 2011-03 | **high**: FERC ruled in November 2008 that virtual supply must pay; "the whole volume sold in the day-ahead market counted as a deviation, and thus these charges acted like a per unit transaction cost." Retroactive resettlement back to April 2006 started in January 2009 and was then abandoned by FERC. D8 reports the DA premium **net of RSG** was negative for virtual supply in 2010-01 → 2011-03. |
+| 2011-04 → today | **much lower**: "the calculation of the charges was modified in a way that significantly lowered them for virtual transactions" (D8); RSG split into constraint-related (CMC) and market-wide (DDC, Pass 2) parts (D6). Until March 2014 too much constraint-related RSG was charged under DDC (D6). |
+
+D8's summary table gives an RSG first-pass rate (`RSG1`) with mean **$1.8/MWh**, standard deviation 2.3, maximum 21.0, over 10,920 observations, from data covering 2008–2012; the table does not say which months the RSG series spans (10,920 hours ≈ 455 days). The CMC and DDC rows (means 2.2 and 0.9, N 10,470,096) are node-hour level. These are the only RSG *numbers* found so far.
+
+**Missing:** the actual hourly or monthly DDC, CMC and DA RSG rates for 2005–2026. MISO publishes historical rates in a "Market Settlements Rates Factors" file on its Market Settlements page (per the monthly notices), behind the same Cloudflare check. It is to be **downloaded by hand in a browser** into `data/inbox/` (§7).
+
+**Round 27, a second source for RSG levels:** the IMM's annual *State of the Market* reports (Potomac Economics, potomaceconomics.com, not a MISO host) report allocated RSG per MWh. The 2024 report says day-ahead prices were about 2 % above real-time "after adjusting for the real-time RSG costs, which averaged $0.11 per MWh" (obs., 2024 report, p. 33; PDF SHA-256 `cfad6625…`). Its footnote defines the rate as "the Day-Ahead Deviation Charge (DDC) Rate, which excludes the location-specific Congestion Management Charge (CMC) Rate and Pass 2 RSG" (2023 appendix, fn. 9). An annual RSG history 2008–2024 can be assembled from these reports, but only as annual averages, not the hourly rates the settlement uses.
+
+#### 3.2 Proposed cost model for M3
+
+Per asset owner (one bot = one asset owner), per hour h, with q⁺(n,h) DEC and q⁻(n,h) INC cleared MW at node n:
+
+```
+net(n,h)            = q⁺(n,h) − q⁻(n,h)                         MW, + is net demand
+admin_usd(h)        = (schedule17 + schedule24)(month) × Σ_n |net(n,h)|
+da_rsg_usd(h)       = da_rsg_rate(day)        × Σ_n max(net(n,h), 0)
+rt_rsg_usd(h)       = ddc_rate(h, era)        × max(−Σ_n net(n,h), 0)
+                    + cmc_allowance(era)      × Σ_n max(−net(n,h), 0)      # stand-in; constraints aren't modelled
+fees_usd(h)         = admin_usd + da_rsg_usd + rt_rsg_usd                   # doubled in the G4 stress test
+```
+
+- Era switch for RSG: zero before 2008-11, the 2008-11 → 2011-03 regime, and post-2011-04 rates; values from the Rates Factors file once available, else D8's $1.8/MWh for the middle era and a documented assumption after.
+- Netting is **per node** for Schedule 17/24 and DA RSG, but **across nodes** for DDC. That rewards a portfolio that balances INC and DEC. O3 (CVaR portfolio) should model it; it settles the `docs/design_spec.md` §20.6 [verify] "how MISO charges per bid vs per net position": **net, per asset owner**.
+- This replaces the brief's `fees(q, cleared)` with a function of the whole day's position matrix. The M3 interface already takes a decision matrix (`docs/design_spec.md` §20.10), so it fits.
+
+---
+
+### 4. Credit, collateral and the Virtual MWh Limit
+
+#### 4.1 Collateral formula (Attachment L §IV.A, and the potential-exposure formula)
+
+```
+virtual potential exposure = Σ invoiced-unpaid virtual charges (VIE)
+                           + Σ settled-not-invoiced virtual charges (VME)
+                           + DMWhL × MPD × VMEW
+```
+
+(obs. D2, "3) Virtual Transaction Potential Exposure")
+
+- **DMWhL**: the daily Virtual MWh Limit the participant chooses.
+- **MPD**: "the greater of the highest differential between the Day-Ahead and Real-Time Locational Marginal Prices at the 50th percentile over the previous twelve (12) months, assessed during the month of April and implemented May 1 … or the Minimum MPD Value." **Minimum MPD Value = $12.00/MWh.** The first MPD (April 2006 → April 2007) was $13.33. (obs. D2)
+- **VMEW** = 2 days. (obs. D2)
+- MISO's 2023 credit task team: the calculated MPD was **$4.89 in 2021**, "the lowest level since shortly after MISO's Virtual Market began"; the historic 50th-percentile value was $12.05. The $12 floor was one of its proposals and is in v56.0.0. (obs. D4, pp. 9–11) So the MPD in recent years has been the **$12 floor**. The *published* MPD for May 2026 → April 2027 was not found [verify; MISO's credit page is behind Cloudflare]. When the floor was introduced, and what MPD applied in each year 2007–2023, is also [verify]; the backtest needs it only for the collateral check. **Decided (round 28):** until MISO's published values are supplied, the simulator uses the $12 floor for every year, labelled "estimate"; at Stage A it cannot change any result.
+- **Round 27, an attempt to compute the MPD history independently** (`tools/compute_mpd_history.py` → `docs/data/mpd_history.csv`):
+  - **Reading tested:** for each hour of the day, the median |DA − RT| across all nodes over April → March; the MPD is the highest of the 24.
+  - **Result: not MISO's method.** It gives $4.87 for 2021 (published $4.89), but $18.54 for 2006 (published $13.33) and $3.59 for 2016, which contradicts MISO calling 2021's $4.89 the lowest since the market's early days.
+  - **The medians of the yearly values computed here** ($8.15 since 2006, $5.50 over 2012–2021, $5.19 over 2017–2021) are also well below MISO's ($12.05, $10.23, $8.00).
+  - **The floor's start** is taken as Attachment L v56.0.0 (effective 2024-06-03).
+  - **Effect:** none at Stage A, where collateral is far below equity. At stages D and C the Virtual MWh Limit can bind.
+- Full Stage A size: 936 MWh × $12 × 2 = **$22,464**, as in `docs/design_spec.md` §6.3. Confirmed.
+
+#### 4.2 The Virtual MWh Limit counts submitted, not cleared, MWh
+
+- "The sum of the absolute value of Virtual Bid MWhs and the absolute value of Virtual Supply Offer MWhs **submitted** … for a given Operating Day may not exceed its Virtual MWh Limit. If both a Virtual Bid and a Virtual Supply Offer are submitted for a given Node, then the … greater of [the two] at that Node will be counted." (obs. D2 §IV.A.4)
+- A new or raised limit takes effect within two calendar days after processing; a lowered limit reduces the credit requirement within at most nine days. (obs. D2 §IV.A.1–2; D1 says an allocation made on Monday is usable on Tuesday)
+
+**For the simulator:** check the limit against **submitted** MWh (every bid block, cleared or not), with per-node max(DEC, INC). A bot with low limit prices that rarely clears still uses its whole limit. The brief's "virtual MW limit scales with collateral" (`docs/design_spec.md` §10.1, L1) should be read this way.
+
+---
+
+### 5. Who may trade: eligibility and minimum capitalization
+
+#### 5.1 Attachment L version
+
+- The copy MISO hosts as "Attachment L – Credit Policy" is **v56.0.0, effective 2024-06-03** (obs. D2).
+- MISO filed **v57.0.0** on 2025-07-14 (docket ER25-2845), requesting effect from 2025-07-15. It changes only an emergency-pricing LMP proxy for demand resources ($200 → $1,000). (obs. D3, pp. 5–6) A text comparison shows §III.B, §IV.A and the virtual exposure formula are **identical** in v56.0.0 and v57.0.0 apart from PDF glyph encoding (script in round 18 doc §3).
+- Whether FERC accepted v57.0.0 was not confirmed, and no later version was found by search (round 27). For the rules used here it makes no difference unless a later version changed them.
+
+#### 5.2 "Appropriate person" status (§III.B)
+
+Demonstrated in any one of these ways (obs. D2 §III.B):
+- financial statements showing **net worth > $1 million or total assets > $5 million** (unaudited statements need an officer's signed memo);
+- a **cash deposit > $5 million** with MISO;
+- a corporate guaranty from a guarantor that is itself an appropriate person (and $1M net worth / $5M assets per guaranteed entity);
+- an irrevocable letter of credit from an issuer that is an appropriate person;
+- generally, meeting §4(c)(3)(F) of the Commodity Exchange Act.
+
+The brief's "one of seven routes" came from MISO's *Minimum Participation Requirements* page, which was not read here; Attachment L itself lists the four mechanisms above plus the CEA wording.
+
+#### 5.3 Minimum capitalization (§III.C): a separate test
+
+For a participant **not** trading FTRs (financial transmission rights), which is the evobots individual (obs. D2 §III.C):
+- **tangible net worth ≥ $500,000 or total assets ≥ $5 million**, shown by **audited** financial statements for the latest fiscal year, filed every year by June 30 (or 120 days after fiscal year end); or
+- **alternative capitalization: $200,000 of financial security** (cash or letter of credit), of which **50 % is set aside** and cannot be used for trading. (With FTRs: $1M / $10M, or $500k.)
+
+MISO's 2023 task team called the previous $50k alternative the lowest in the industry and proposed $200k (obs. D4, p. 6); v56.0.0 has $200k. Cash or a letter of credit are accepted as collateral; bonds are not. (obs. D13)
+
+#### 5.4 What this means for the career model
+
+- With the $1.5M default, the individual meets §III.B (net worth > $1M) and §III.C (tangible net worth ≥ $500k). The optional absolute `ruin_floor_usd` of $1M "inspired by MISO's eligibility rule" (`docs/design_spec.md` §10.1) is consistent with §III.B's financial-statement route. The **§III.C floor is $500k** of tangible net worth (non-FTR); a ruin floor below that would leave a career trading while ineligible under the audited-statements route.
+- **Fixed costs:** §III.C route 1 needs an **annual audit** of the trading company's financial statements. MISO itself charges no fixed annual participation fee that was found in these documents, nor by search in round 27 (which found only other ISOs' fees). The $50k/year fixed cost stays a labelled assumption. Admin charges are per MWh (§3).
+
+---
+
+### 6. Calendar: the `holiday` feature
+
+The six NERC off-peak holidays, from the NAESB business practice recommendation (obs. D10): New Year's Day, Memorial Day, Independence Day, Labor Day, Thanksgiving, Christmas.
+
+**Conflict (round 27: decided as below, pending confirmation):** D10 (NAESB, last saved 2006) says "If any of these holidays fall on a Sunday, the following Monday will be considered an Off-Peak day." PJM's published *NERC 2027 Off-Peak Days* (obs. D11) lists **Independence Day on Sunday, July 4, 2027**, with no Monday substitute. Options for M2:
+- **A (recommended):** flag the holiday on its calendar date, and also flag the Monday after a Sunday holiday (covers both readings; at most one extra day a year is flagged).
+- **B:** follow the newest NERC document, once found, exactly.
+
+Saturday holidays stay on Saturday in both sources.
+
+---
+
+### 7. Status of the M0 [verify] list
+
+| Item (`docs/design_spec.md` §16) | Result | Status |
+|---|---|---|
+| Bid deadline | 10:30 EPT since 2016-11-05; 11:00 EST (noon EPT in summer) before | **resolved** for today and 2015; the exact 2016 change date and 2005–2007 rest on second-hand sources (§2.1). **Decided round 20 (D1):** the bot decides at 10:30 EPT on D−1 in every year, never later than the real deadline, so the remaining uncertainty no longer affects results |
+| Admin fee | Schedule 17 + 24 ≈ $0.090/MWh (Oct 2026), on \|net\| per node-hour | **mechanics resolved**; rates [verify] (search-index source), history missing |
+| RSG rates | mechanics and eras resolved (§3); one historical average ($1.8/MWh RSG1, 2008–2012 data) | **rates missing**: need the Rates Factors file |
+| Holiday list | six NERC holidays | Sunday rule conflicting in the sources (§6); **decided round 20 (D2):** flag the Sunday and the following Monday |
+| Published MPD | $12 floor binds in recent years; formula confirmed | current published value and 2007–2023 history [verify] |
+| Settlement timing | S7 statement, weekly Tuesday invoices | **resolved** |
+| Preliminary RT archive depth | not archived (only the last ~3 days) | **resolved** (obs. probe) |
+| IMM volume limits | mentioned, not specified | **open**: BPM-009 / Module D not yet read |
+| Attachment L v56.0.0 current? | v57.0.0 filed 2025-07; same text for virtual rules | **resolved for the purposes of the project**; no later version found by search (round 27) |
+| Individual's fixed yearly costs | no fixed MISO fee found; annual audit required (§III.C route 1) | **partly resolved**: costs of audit, accounting and legal are still assumptions (round 18 doc §5) |
+
+#### Documents to be obtained by hand
+1. Download, in a browser, MISO's **Market Settlements Rates Factors** file (Markets and Operations → Settlements → Market Settlements → Related Documents) into `data/inbox/`. It should give the Schedule 17/24 and RSG rate history.
+2. Optionally, the current **BPM-002** (energy markets) and **BPM-009** (market monitoring) from MISO's Business Practices Manuals page, also behind the browser check.
+
+---
+
+### 8. Documents read
+
+All downloaded on 2026-10-23 into the git-ignored `data/raw/rules/` by `tools/fetch_rule_documents.py`.
+
+| ID | Document | URL | SHA-256 |
+|---|---|---|---|
+| D1 | MISO, *Virtual Trading in MISO* (new market participant onboarding, PDF dated 2022-08-24, 13 pp.) | `https://cdn.misoenergy.org/Virtual%20Trading%20In%20MISO624133.pdf` | `5c59d443745bff8e514710ad4b3abdad2643feac1c8f81b81e885bfda94d90df` |
+| D2 | MISO Tariff Attachment L, Credit Policy, v56.0.0, effective 2024-06-03 (185 pp.) | `https://cdn.misoenergy.org/Attachment%20L%20-%20Credit%20Policy586302.pdf` | `025606b28c4d662fc17b5c187fd3091f79337b4c11ee171ecb1b033bf5f7df1a` |
+| D3 | MISO filing ER25-2845-000, 2025-07-14, with Attachment L v57.0.0 redline (476 pp.) | `https://cdn.misoenergy.org/2025-07-14%20Docket%20No.%20ER25-2845-000707828.pdf` | `26c7666213b0eabcb3703d04a53636604265d8b939e0dd247a0daf3cb6d88ff5` |
+| D4 | MISO Credit Policy Enhancement Task Team, presentation, 2023-09-15 (15 pp.) | `https://cdn.misoenergy.org/20230915%20CPETT%20Item%2002-05%20Presentation630201.pdf` | `e98e9e63df55ede0b4daf8835c8954e2c378ea38c7e5825890771d8495212b52` |
+| D5 | MISO, *Market Settlements 5 Minute Calculation Guide* MS-OP-029-r57r58 draft redline, effective 2026-01-29 / 2026-06-01 (412 pp.) | `https://cdn.misoenergy.org/MS-OP-029-r58_Market_Settlements_5_Minute_Calculation_Guide_DRAFT%20(UDE%20changes)745017.pdf` | `9c65862ab3e543d5bb3e2cf2dc99cc3a12e97768206854d595c70135d4bd4386` |
+| D6 | Potomac Economics (MISO IMM), *2022 State of the Market Report, Analytical Appendix* (160 pp.) | `https://cdn.misoenergy.org/2022%20State%20of%20the%20Market%20Analytical%20Appendix629423.pdf` | `045c7e5e0631cbda32e2612b12b2e6c1afc2facfa8ec9ddc4f17e4e4b34e9a60` |
+| D7 | Potomac Economics, *2024 State of the Market Report, Appendix* (167 pp.) | `https://www.potomaceconomics.com/wp-content/uploads/2025/07/2024-MISO-SOM_Appendix_Final.pdf` | `6392a233bb81d4f92fec9f68a1242a6617490014e3e7939d0f91bc99014bf8eb` |
+| D8 | Birge, Hortaçsu, Mercadal & Pavlin, *Limits to Arbitrage in Electricity Markets: A Case Study of MISO*, MIT CEEPR WP 2017-003, January 2017 (66 pp.) | `https://ceepr.mit.edu/wp-content/uploads/2021/09/2017-003.pdf` | `3f6e196850bc0f46622a40be72cb478f3c1b8a2beb4a4fc7ad7cf76dc2827c7c` |
+| D9 | FERC, *Order on Compliance Filing*, 153 FERC ¶ 61,317, dockets ER15-2256-000 and EL14-25-000, issued 2015-12-17 (32 pp.) | `https://ferc.gov/sites/default/files/2020-05/E-8_57.pdf` | `f0e34de44991dfb288c592b64dfcb24c7e960dd48f9106685c6c535f852c54d0` |
+| D10 | NAESB recommendation R05007 (Word file, last saved 2006-03-24), off-peak holidays | `https://www.naesb.org/pdf2/r05007_rec.doc` | `a73d5d6527ec956eb7354756684e3f2bffddbfd66dd83b27f3d907c67fe7c34f` |
+| D11 | PJM, *2027 Business Calendar* (NERC 2027 off-peak days) | `https://www.pjm.com/-/media/DotCom/markets-ops/settlements/2027-business-calendar.pdf` | `9f4e1f05fd74867da3212fff86a68ab98a897bb2f1c7a46d241119a3fb9fc822` |
+| D12 | MISO help centre KA-01129, *Day-Ahead Market Timetable* (dynamic HTML) | `https://help.misoenergy.org/knowledgebase/article/KA-01129/en-us` | `85daba287c9d361608c8e6e9ede2b601e4ee44b68defd797870870c931ae2b25` (changes with page furniture) |
+| D13 | MISO help centre KA-01086, *MISO Credit Collateral Requirements* (dynamic HTML) | `https://help.misoenergy.org/knowledgebase/article/KA-01086/en-us` | `993d466e94e44e780373f15dcceb3e0e55783134fe28a812c856aa23b77dda06` (changes with page furniture) |
+
+Tried and not available: MISO's Market Reports Directory (`cdn.misoenergy.org/Market%20Reports%20Directory115139.xlsx`, HTTP 403 "AccessDenied" from the CDN, a stale link); the market-participation fact sheet (same); MISO's rate notices and BPM pages on `www.misoenergy.org` (Cloudflare challenge); the 2016 day-ahead timetable notice on `www.oasis.oati.com` (HTTP 503, three tries).
+
+---
+
+### 9. Measured vs assumed
+
+**Measured (obs.):** every rule marked (obs. Dn) above, read in the downloaded document; the RT publication lag (4 days on 2026-10-23) and the preliminary-RT window (2026-10-20 → 22 only), from `tools/probe_rt_archive.py`; that the price server still publishes all three file eras and current days (2026-10-23); that Attachment L v56.0.0 and v57.0.0 have identical virtual-trading text.
+
+**Assumed or unverified:** the Schedule 17/24 rates (search-index quotes of MISO notices); the 2016-11-05 deadline change date; that 11:00 EST already applied in 2005–2007; the sign convention behind "net virtual supply" in DDC (consistent with the IMM's wording, not checked in the BPM glossary); the current published MPD; IMM volume limits; the NERC Sunday-holiday rule; that MISO charges no fixed annual participation fee.
+
+## Locational prices from optimal power flow (O0)
+
+> **Source document:** `docs/explanations/lmp_from_opf.md`. Why prices differ by location, shown on a three-bus network.
+
+An explanation for readers new to electricity markets (`docs/design_spec.md` §20.3). The formulas, with the worked example, are in [maths.md](#mathematical-formulation-purpose-and-notation) §2. The code is `src/evobots/orfe/dc_opf.py`, and the tests in `tests/test_dc_opf.py` check every number below.
+
+### 1. The operator's problem
+Every hour, MISO chooses how much each generator runs so that supply meets demand at the lowest total offer cost. The grid limits that choice: each transmission line can carry only so many MW. Power cannot be steered down a chosen path; it spreads over all parallel paths in proportion to how easily each conducts. The **power transfer distribution factors** (PTDFs) describe that spread: the share of 1 MW, injected at one bus and taken out at a reference bus, that crosses each line.
+
+The resulting problem, the **optimal power flow**, is a linear program in the "DC" approximation: flows linear in injections, no losses.
+
+### 2. Prices are shadow prices
+The LMP at a location is what one more MW consumed there would add to the total cost. In the linear program, that is the **dual** (shadow price) of the power-balance constraint, adjusted by the duals of any line limits that bind. MISO publishes it every hour at every node, split into three parts:
+- **energy (MEC):** the price at the reference;
+- **congestion (MCC):** the effect of binding lines;
+- **losses (MLC):** left out of the DC model, so zero here. In MISO's data it is small at the hubs: a median 2.5 % of the DA price, 90th percentile 6.1 % (obs., round 26: 471,446 hub-hours, 2019–2025, from the hub table).
+
+### 3. A three-bus example
+
+![Three buses: the A–C line is at its 80 MW limit; LMPs $20, $50 and $80](explanations/figures/three_bus_opf.svg)
+
+*Drawn by `tools/build_opf_figure.py` from the solved model; the binding line is red.*
+
+**The setup** (illustrative numbers, not MISO data):
+- three buses joined by three identical lines;
+- a cheap generator ($20/MWh) at A and an expensive one ($50/MWh) at B;
+- 150 MW of load at C;
+- the line A–C limited to 80 MW.
+
+**Without the limit,** A would serve all 150 MW. Two-thirds of A's output would flow directly to C (100 MW) and one-third round through B. That breaks the 80 MW limit.
+
+**With the limit,** A can run only 90 MW: 60 MW goes direct, 30 MW round through B. A's 90 MW plus B's 60 MW put exactly 80 MW on A–C. The cost is $4,800.
+
+**The prices that come out:**
+
+| Bus | LMP | Congestion component | Why |
+|---|---|---|---|
+| A | $20/MWh | −$60 | one more MW of load at A is met by A, and it does not touch the binding line |
+| B | $50/MWh | −$30 | met by B's own generator |
+| C | **$80/MWh** | 0 (reference) | one more MW at C needs B to run 2 MW more and A 1 MW less: 2 × 50 − 20 = $80 |
+
+The price at C is **higher than either generator's cost**. That is not a mistake; it is what congestion does. The binding line's shadow price is $90: one more MW of line capacity would save $90 an hour.
+
+The split into energy and congestion depends on the reference bus; the LMPs do not. With A as the reference, the energy component is $20 and C's congestion component is +$60. MISO's reference is a load-weighted set of buses rather than one bus: "The Reference Bus used by MISO is the fixed market Load distributed Reference Bus … an aggregation of fixed market Load Buses where the weighting factors are based on the fixed market Load at those Buses" (BPM-002-r23 §5, effective 2022-09-30; a copy filed with the Kentucky PSC, read in round 27).
+
+### 4. Why this matters for virtual bids
+A virtual bid earns RT − DA at its node. Congestion is where the two markets disagree most: a line forecast in the day-ahead market to have room may bind in real time, or the reverse. Then the congestion component, and with it the spread, jumps at the nodes on either side. That is why:
+- the feature `congestion_share_28d` (`docs/design_spec.md` §8) measures how much of a location's recent price came from congestion;
+- the virtual-bidding literature finds the largest spreads at congested nodes (docs/design_spec.md §12.3).
+
+Hubs average many nodes, so their congestion components partly cancel. That is one reason Stage A, the hubs only, is the calm place to start.
+
+### 5. Limits of the DC model
+- **No losses:** real LMPs have a loss component (MLC).
+- **No voltage or reactive power:** these can also bind in practice.
+- **Constant costs:** generators' marginal costs are constant here; real offers are stepped curves, and the commitment of start-up and minimum-load costs is a mixed-integer problem. The RSG uplift (`market_rules.md` §3) exists because of those costs.
+- **A 3-bus network, against MISO's ~2,000 priced nodes:** the mechanism is the same; the scale is not.
+
+## Mathematical formulation: purpose and notation
+
+> **Source document:** `docs/maths.md`. Every formula in the system is stated with a worked example, the function that implements it and the test that checks it. The sections of the formulation appear beside their topics; the notation is given here.
+
+Every formula in evobots, with a worked example, the function that implements it, and the test that checks it (`docs/design_spec.md` §14.2). The worked examples use the real numbers of [capital_sizing.md](#analysis-of-starting-capital-and-position-sizing). Each was reproduced from the downloaded MISO archive in round 21 ([data/claude_science_check.csv](data/claude_science_check.csv)).
+
+Notation: W is equity (USD); b the daily risk budget (a fraction); L₉₉ the 1-in-100-day loss at full size (USD); D the operating day; x_t the full-size always-INC P&L on day t (USD; always-DEC is −x_t).
+
+## Formulation §2: the DC optimal power flow
+
+> **Source document:** `docs/maths.md`. Power transfer distribution factors, the linear program, its duals, and the worked three-bus example.
+
+Notation: buses n, lines l, generators k with marginal cost c_k ($/MWh) and capacity Ḡ_k (MW); demand d_n (MW); line limits F_l (MW); line reactances x_l. The walk-through is in [explanations/lmp_from_opf.md](#locational-prices-from-optimal-power-flow-o0).
+
+### 2.1 Power transfer distribution factors
+With a reference bus r, the DC power flow gives bus angles θ = B_r⁻¹ p, where B is the susceptance matrix (B_nn = Σ 1/x_l over the lines at n; B_nm = −1/x_l for the line n–m), with the reference row and column removed. The flow on line l from i to j is (θ_i − θ_j) / x_l. So PTDF[l, n] = (X[i, n] − X[j, n]) / x_l, with X = B_r⁻¹ padded with zeros at r.
+- **Worked example:** a triangle A–B–C of equal reactances, reference C. 1 MW injected at A splits 2/3 on the direct line A–C and 1/3 on the path A–B–C. So the PTDFs of lines (A–B, A–C, B–C) are (1/3, 2/3, 1/3) for bus A and (−1/3, 1/3, 2/3) for bus B.
+- **Function:** `evobots.orfe.dc_opf.ptdf_matrix`.
+- **Tests:** the docstring example; `tests/test_dc_opf.py::test_ptdf_flows_satisfy_kirchhoff`.
+
+### 2.2 The linear program and its duals
+minimise Σ_k c_k g_k over 0 ≤ g_k ≤ Ḡ_k, subject to
+- power balance: Σ_k g_k = Σ_n d_n, with dual λ;
+- line limits: −F_l ≤ Σ_n PTDF[l, n] (G_n − d_n) ≤ F_l, with duals μ_l, where G_n is the output at bus n.
+
+**LMP:** LMP_n = ∂cost/∂d_n = λ + Σ_l μ_l PTDF[l, n].
+- With μ_l the signed dual of line l, λ is the **energy component**, the price at the reference bus.
+- Σ_l μ_l PTDF[l, n] is the **congestion component**, MISO's MCC. It is zero at every bus when no line binds.
+- The DC model is lossless, so there is no loss component (MLC).
+- The LMPs do not depend on the reference bus. The split into energy and congestion does.
+
+**Function:** `evobots.orfe.dc_opf.solve_dc_opf` (HiGHS through `scipy.optimize.linprog`; duals from its marginals).
+
+### 2.3 Worked example (the three-bus network)
+- **Network:**
+  - generator at A: $20/MWh;
+  - generator at B: $50/MWh;
+  - load 150 MW at C;
+  - limit 80 MW on line A–C.
+- **Without the limit:** A would supply all 150 MW, sending 100 MW on A–C, so the limit binds.
+- **Flow on A–C:** (2/3)g_A + (1/3)g_B = 50 + g_A/3 ≤ 80. So g_A = 90, g_B = 60, and the cost is 90·20 + 60·50 = **$4,800**.
+- **Duals:** both generators are marginal, so
+  - 20 = λ − μ·(2/3) and 50 = λ − μ·(1/3);
+  - hence μ = 90 (the line's shadow price, $ per MW of extra limit) and λ = 80.
+- **LMPs:**
+  - **A: $20/MWh** (congestion −60);
+  - **B: $50/MWh** (−30);
+  - **C: $80/MWh** (0).
+- **Check:** one more MW at C needs g_A = 89 and g_B = 62, so the cost rises by exactly $80. That is the price at C, above both generators' costs.
+- **Run as a doctest:**
+
+  ```python
+  >>> from evobots.orfe.dc_opf import THREE_BUS_EXAMPLE, solve_dc_opf
+  >>> result = solve_dc_opf(THREE_BUS_EXAMPLE)
+  >>> [round(price, 2) for price in result["lmp_usd_per_mwh"]], round(result["total_cost_usd"])
+  ([20.0, 50.0, 80.0], 4800)
+
+  ```
+- **Tests:** `tests/test_dc_opf.py`:
+  - `::test_three_bus_hand_derivation`;
+  - `::test_lmp_equals_cost_of_one_more_mw` (re-solves with +1 MW at each bus);
+  - `::test_line_shadow_price_equals_saving_from_one_more_mw_of_limit`;
+  - `::test_prices_do_not_depend_on_the_reference_bus`.
+
+# Part IV. Data
+
+A trading simulation is only as credible as its data. This part describes:
+- the period of history adopted and the sealed evaluation year;
+- the point-in-time discipline every input obeys;
+- each source, with its format, its coverage and its terms of use;
+- the irregularities found in the data and their treatment;
+- the permission under which MISO's data is reproduced.
+
+## History, point-in-time design and the sealed year
+
+### Period of history
+- **What the literature does.** The literature reviewed uses three to six years of data with approximately one-year rolling training windows. The minimum backtest length (Bailey et al. 2014) limits the number of independent trials a history can support: 3.2 in-sample years allow about 15 at an annual Sharpe ratio of 1.
+- **What MISO offers.** Its keyless monthly archives extend to the market's first day, 2005-04-01 (obs.).
+- **What was adopted** (round 7): the full history to 2025-09-21, about 20.5 years, for evolution and walk-forward validation.
+
+### The sealed evaluation year
+- **The period.** The twelve months from 2025-09-22 to 2026-09-21 are held out. They cover every season once and include the energy-market disturbance of the 2026 Iran war.
+- **Storage.** The period is stored separately from the evolution data.
+- **Access.** It is opened only by the final-test procedure, once per finished run, and every opening is logged before the data is read. A test fails if any other module refers to it.
+- **The forward period.** Data from 2026-09-22 onward is used for paper trading.
+
+### Consistency
+- **The rule.** Every input must be available for the whole span from a single source and procedure, so that the data introduces no artificial regime breaks.
+- **What it excluded:** MISO's load forecasts, which begin in 2015, and EIA's gas futures prices, which end on 2024-04-05.
+
+### Point-in-time discipline
+- **Decision time.** A strategy decides at 10:30 Eastern time on the day before the operating day D: never later than MISO's actual bid deadline, which has been 10:30 EPT since 2016-11-05 and was 11:00 EST before.
+- **Prices visible at that time:**
+  - day-ahead prices through D−1;
+  - final real-time prices through D−6. Final real-time prices are published about five days late, and preliminary real-time prices are not archived.
+- **Publication lags.** Each series has a documented lag: the Treasury bill rate and the policy and geopolitical indices are usable two days after the observation, gas and oil prices one business day after.
+- **One gate for all reads.** Every feature reads its data through a single access function. A look-ahead test alters all data on or after a decision time and requires that no feature at that time changes.
+
+## Specification §7: data
+
+> **Source document:** `docs/design_spec.md`. Import status, principles, periods, every source with its location, format and quirks, the location universe, and storage.
+
+### 7.0 Import status (round 20)
+
+| Data | In the repository (obs.) | Known gaps and quirks |
+|---|---|---|
+| MISO DA / RT LMP, **every location** | **downloaded 2026-10-24**: 3,208 files, 5.3 GB raw (`tools/fetch_miso_prices.py`); DA for 7,512 days and RT for 7,507 days outside the hold-out; hold-out files stored apart in `data/holdout/raw/` and never opened | MISO's market opened 2005-04-01; nothing older exists (2005-03 is a 404), so the history is ~21.5 years, not 25. Only missing: final RT for the newest ~5 days (not yet published). See `docs/data_coverage.md` |
+| Parsed store (git-ignored) | `data/store/hub_prices.csv.gz` (day × hour × hub: DA/RT LMP, MCC, MLC), `locations.csv` (5,519 locations with first/last day), `daily_coverage.csv` (`tools/build_miso_hub_prices.py`) | the all-location memory-mapped store (§7.11) is still to build (M1/M8) |
+| Provenance | `data/manifest.toml`: URL, SHA-256, size, date for every file (committed) | |
+| MISO preliminary RT | last ~3 days only | not archived |
+| MISO cleared bids | **2023-01-01 → 2026-01-23** (1,119 days, with DA ex-ante prices; round 23). The fetch was stopped in round 25 because MISO's terms forbid automated access | published about **90 days late** (obs.: newest 2026-07-25 on 2026-10-24); needed for O9 and the liquidity medians |
+| NWS forecasts | **downloaded** (round 31): 70,898 of 70,938 office-days (40 had no issue before the deadline); hold-out days stored apart. Parsed into `data/store/hub_forecasts.csv.gz` (git-ignored): every hub has a forecast high on 99.6–99.97 % of operating days | NWS renumbered the New Orleans (2022-04-06) and Beaumont (2023-03-09) zones; both codes are accepted (`regions.py`) |
+| Henry Hub, EPU, GPR, EIA-860M | not downloaded yet | M1 |
+
+**Check against the design-phase calculations (obs., round 21, `tools/check_against_claude_science.py` → `docs/data/claude_science_check.csv`):** from the downloaded archive, for 2019-01-01 → 2025-09-21:
+- **all 176 values** of `docs/data/hub_price_stats.csv` agree to rounding. Correction (round 28): in round 21 the eight excess-kurtosis values agreed only within a 0.05 % tolerance; the design-phase calculation used the bias-corrected sample estimate (pandas' `kurt`), and with it all 176 agree at the recorded precision (`evobots data build --stage A`);
+- the 12 full-size benchmark numbers of `capital_sizing.md` §4 agree to the dollar (e.g. always-INC 1-in-100-day loss $27,897, worst day $492,173 on 2022-12-23; always-DEC worst day $176,554 on 2021-02-18);
+- the point-in-time trailing p99 of §4b agrees exactly: the eight table rows, the range $10,432–$44,843, median $24,155, the 2019-04-06 end of warm-up, and the **2.16 %** breach rate with every yearly value.
+- So the archive is the same data as the calibration sample, and `sizing.py`'s rules are pinned down independently. §4b's lost figure is redrawn as `docs/data/figures/point_in_time_full_size_threshold.svg`.
+
+Gaps are never filled silently: a missing day is missing.
+
+### 7.1 Principles
+- **Consistent:** every input must exist for the whole 2005–2026 span and come from one source and procedure. Inputs that start late (MISO load forecasts, 2015+) or stop (EIA gas futures, 2024-04) are excluded from bot inputs.
+- **Point-in-time:** only what a trader could see before the DA deadline.
+- **Offline once built.** The bundle runs with no internet; downloading is a separate, explicit step.
+- **Huge data handled explicitly:** columnar, memory-mapped, one file per year, streamed, never loaded whole.
+
+### 7.2 Periods (decided)
+
+| Use | Period |
+|---|---|
+| Evolution and walk-forward validation | **2005-04-01 → 2025-09-21** (about 20.5 years; MISO's market opened April 2005) |
+| **Sealed hold-out** | **2025-09-22 → 2026-09-21** (12 months, covering every season once) |
+| Forward / paper-live | 2026-09-22 onward |
+
+Hold-out rules:
+- It is stored as a separate file in `data/holdout/`, which evolution code cannot open.
+- It is opened only by `evobots final-test`, scored **once per finished run**, and every opening is logged (who, when, which run).
+- The 2026 Iran war (from 2026-02-28) falls inside it, so it is a hard, realistic test.
+
+### 7.3 MISO prices (core input)
+Server: `https://docs.misoenergy.org/marketreports/` (keyless). Three file eras (obs.):
+
+| Years | Day-ahead | Real-time | Notes |
+|---|---|---|---|
+| 2005-04 → 2015-02 | `{YYYYMM}_da_lmp_csv.zip` (monthly, one CSV per day inside) | `{YYYYMM}_rt_lmp_final_csv.zip` | 2005 files have **no `Value` column** (one LMP row per node) and **space-padded names**. From at least 2010, rows carry LMP, MCC and MLC. |
+| 2015-02-19 → 2022-12 | `{YYYYMM}_da_expost_lmp_csv.zip` | `{YYYYMM}_rt_lmp_final_csv.zip` | 2015-02 is split: the old-style zip exists, and the new-style zip holds only 2015-02-19 onward. |
+| 2023-01 → today | daily `{YYYYMMDD}_da_expost_lmp.csv` | daily `{YYYYMMDD}_rt_lmp_final.csv` | |
+
+- **CSV layout (2015+):** a few preamble lines, then a header starting `Node,Type,Value,HE 1,…,HE 24`, then one row per node and value type. Keep `Value == "LMP"` (and MCC/MLC when building components). Strip names. The header must be **found by searching for the line starting `Node,`**, not assumed at a fixed row. `tools/build_hub_sample.py: parse_lmp_csv()` is the working reference.
+- **Also on the server:**
+  - `{YYYYMMDD}_da_exante_lmp.csv` (used to attribute cleared bids);
+  - `{YYYYMMDD}_bids_cb.zip` (cleared bids, 2023+);
+  - `{YYYYMM}_df_al_xls.zip` (load forecast, 2015-01+, **excluded** from bot inputs);
+  - DA/RT binding-constraint files;
+  - 5-minute RT as weekly zips.
+- **Size:** monthly zips are about 1.5–7.7 MB each; the whole 2005–2026 archive is about **3.3 GB zipped** (estimate).
+- **Location counts (obs., six snapshot days):** 2005-04-01: 1,471; 2010-06-01: 1,939; 2013-12-31: 2,174; 2015-01-01: 2,231; 2022-12-31: 2,375; 2026-09-24: 2,628.
+  - 4,618 distinct names across those six days; about 2,136 priced per day on average.
+  - 2024-01-15 breakdown: 1,539 generator nodes, 425 load zones, 405 "hub"-type aggregates (only **8 are trading hubs**), 45 interfaces.
+  - 387 locations persist under the same name in all six snapshots (266 generators, 81 load zones, 37 interfaces, 3 hubs).
+- **Trading hubs, first and last day with DA prices (obs., full archive, round 20; `docs/data_coverage.md`):**
+  - CINERGY 2005-04-01 → 2011-12-31; ILLINOIS, MICHIGAN, MINN 2005-04-01 → today;
+  - FE 2005-09-01 → 2011-05-31;
+  - INDIANA 2011-03-01 → today. **It is not a rename of CINERGY:** over the 7,344 overlapping hours their prices differ (DA median |difference| $0.23/MWh, maximum $17.74; identical in only 57 hours), so they are different node sets and are treated as different hubs;
+  - ARKANSAS, LOUISIANA, TEXAS from **2013-12-19** (MISO South integration);
+  - MS 2017-12-01 → today, giving 8 hubs.
+- **Hours** are hour-ending **Eastern Standard Time all year**, as every file states, so every day has 24 hours and no daylight-saving shift (obs.).
+- **Congestion and loss components** (MCC, MLC) exist from **2005-06-16** in both markets (obs.); before that, LMP only.
+- **Day-ahead file choice (round 26, obs.):** MISO's Extended LMP went live on **2015-03-01** (Wang et al., MISO, FERC technical conference, June 2015), and the ex-post DA files belong to it. Before that day there was one DA price, in the `da_lmp` files, so they are used. The one earlier ex-post file (2015-02-19) is wrong for that day: hub averages $29–33 against real-time $71–117 and `da_lmp` $52–103. From 2015-03-01 the ex-post file is used, because virtuals settle at the DA ex-post LMP (`market_rules.md` §1).
+- **Calibration sample facts (obs.):**
+  - 2019-01-01 → 2025-09-21: 58,944 hours per hub, no gaps.
+  - 2015-03 → 2018-12: seven hubs complete; MS from 2017-12.
+
+### 7.4 Weather forecasts: NWS Point Forecast Matrices (bot input)
+- **Source:** the National Weather Service's own forecasts, archived by Iowa State's **Iowa Environmental Mesonet (IEM)**. Keyless.
+  - URL: `https://mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py?pil=PFM{WFO}&sdate=YYYY-MM-DD&edate=YYYY-MM-DD&fmt=text&limit=N`
+- **What it holds:** several issues a day. Each is a table of 3-hourly temperature, dew point, humidity, wind, cloud cover and precipitation chance for named towns, about 7 days ahead, with the issue time.
+- **Offices (9):** MPX (Minneapolis), LOT (Chicago), ILX (central Illinois), IND (Indianapolis), DTX (Detroit), LZK (Little Rock), JAN (Jackson MS), LCH (Lake Charles), LIX (New Orleans).
+- **Coverage (obs., 15 July of 2005/2008/2012/2016/2020/2024):** every office had ≥ 2 issues each sampled day (`nws_pfm_coverage_sample.csv`). 2026-09-24 also returns a product.
+  - Example: the 2005-04-01 3 PM Minneapolis issue gives min/max 27/56 °F for 2 April.
+- **Parser traps:**
+  - the text switched from ALL CAPS to mixed case between 2016 and 2020, so search case-insensitively (counting "point forecast matrices" needed `.lower()`);
+  - read column positions from the header lines, never fixed offsets.
+- **Use:** the latest issue before the DA deadline.
+- **Size:** about 1.4 GB raw to fetch (one issue per office per day, about 20 KB each); the parsed table is about 16 MB.
+- **Plan:** fetch once, parse, and **bundle the parsed table** plus the script.
+- **Hub → office link (decided round 23, nearest-load rule):** MINN→MPX, MICHIGAN→DTX, INDIANA→IND, **ILLINOIS→ILX** (MISO's Illinois is Ameren's central and southern Illinois; Chicago is PJM), ARKANSAS→LZK, MS→JAN, **LOUISIANA→LIX**, **TEXAS→LCH**. LOT is fetched but feeds no hub. **Town (decided round 28):** each hub uses one fixed load-centre town of its office: Minneapolis, Detroit, Indianapolis, Peoria, Little Rock, Jackson, New Orleans, Beaumont (`src/evobots/data/regions.py`); a missing town means missing inputs that day.
+- **Fetch (round 23):** `tools/fetch_nws_forecasts.py`, one request per office per decision day for the newest issue in the 24 hours before 10:30 EPT on D−1; hold-out days go to `data/holdout/raw/nws/`.
+- **Set aside:**
+  - GFS MOS machine forecasts (IEM `cgi-bin/request/mos.py`) only start 2007-05-03;
+  - IEM **ASOS** airport observations (`cgi-bin/request/daily.py`, covers 2005) are for **reporting only**, to measure forecast skill. Bots never see same-day actuals.
+
+### 7.5 US natural gas: EIA Henry Hub spot (bot input)
+- **URL:** `https://www.eia.gov/dnav/ng/hist_xls/RNGWHHDd.xls`. Keyless; read with `sheet_name="Data 1"` (or index 1), `skiprows=2`.
+- **Coverage (obs.):** daily, 1997-01 → 2026-09-22, trading days only. Lag 1 trading day (`src/evobots/data/visible.py`).
+- **Observed:** US gas peaked at **$30.72/MMBtu on 2026-01-23**, before the Iran war (cause not checked). In March 2026 Henry Hub **fell 16 %** (Feb mean $3.62 → Mar mean $3.04) while WTI rose 42 %.
+- **Not used as inputs:**
+  - EIA gas futures `RNGC1d.xls` stop 2024-04-05;
+  - WTI spot `https://www.eia.gov/dnav/pet/hist_xls/RWTCd.xls` is reporting only (MISO burns almost no oil, and oil and US gas moved in opposite directions in 2026).
+
+### 7.6 Policy uncertainty: EPU (bot input)
+- **Source:** Baker, Bloom & Davis US Economic Policy Uncertainty, daily, newspaper-based. Keyless.
+  - URL: `https://www.policyuncertainty.com/media/All_Daily_Policy_Data.csv`, with columns (obs.) `day, month, year, daily_policy_index`.
+- **Coverage (obs.):** 1985 → 2026-09-25. Posted the day after; usable at the decision two days after the observation, since the posting time of day is unrecorded (D-92, round 28).
+- **Why it is kept** (decided in round 11): it is the only input that flagged COVID (EPU's mean over 2020-03-09 → 04-30 was 513, 3.5× the highest 53-day mean of 2015–19 (145) and above every single 2015–19 day except 2016-06-25 (587, the day after the Brexit vote); obs., round 28, `tests/test_series.py`; the round-11 wording "above every baseline day" was not exact).
+
+### 7.7 Geopolitical risk: GPR (reporting only)
+- **Source:** Caldara & Iacoviello (Federal Reserve Board), daily.
+  - URL: `https://www.matteoiacoviello.com/gpr_files/data_gpr_daily_recent.xls`
+- **Columns (obs.):** `DAY`, `date`, `GPRD` (headline), `GPRD_THREAT` (categories 1–5), `GPRD_ACT` (6–8), `GPRD_MA7`, `GPRD_MA30`, `N10D` ("Number of articles (10 recent newspapers, 1985-)", the file's own label; obs. round 27), `event`, `var_name`.
+- **Scaling:** 100 = the 1985–2019 average. Coverage 1985 → 2026-09-21 (obs.).
+- **Iran war (obs.):** threats peaked at 299 on Feb 24; GPR 274 on Mar 1 and 501 on Mar 2 (threats 602, acts 553). Mean GPR over 2026-02-28 → 03-31 was 319. Russia–Ukraine (2022-02-24 → 03-31) was 318. GPR did **not** flag COVID (29th percentile).
+- **Why it is not a bot input** (round 10): most geopolitical threats do not touch MISO's fuel; only energy-related shocks matter. GPR was replaced by `gas_vol_20d` and kept for event analysis in reports.
+- **Revisions (obs., round 27):**
+  - **GPR:** "The latest data are preliminary and subject to revisions", but the site archives every daily vintage (`data_gpr_daily_recent_YYYYMMDD.xls`), so past versions are recoverable.
+  - **EPU:** "each day we update the data from the previous 30 days … so these data are subject to changes", and no vintages are archived. The downloaded history therefore holds revised values, a small look-ahead risk for `epu`, which the hindsight check (§8) covers.
+  - Paper-live mode archives each day's copy of both from now on.
+
+### 7.8 Generator fleet: EIA-860M (bot input via two capacity features)
+- **URLs:**
+  - latest: `https://www.eia.gov/electricity/data/eia860m/xls/{month}_generator{year}.xlsx` (e.g. `august_generator2026.xlsx`; the builder must find the newest available month);
+  - archive: `https://www.eia.gov/electricity/data/eia860m/archive/xls/`
+- **Sheets:**
+  - `Operating`, `Retired`, `Planned`;
+  - the header row is found by searching for "Plant ID" (around row 2);
+  - fields include `Balancing Authority Code`, `Technology`, capacity MW, latitude/longitude, operating month/year, retirement month/year.
+- **Rebuild:** MW operating per region per month, from operating and retirement dates.
+  - Filter `Balancing Authority Code == "MISO"` (today's code).
+  - Count a plant only from the date its area joined MISO (MISO South: December 2013).
+  - Assign each plant to the hub whose forecast town (§7.4) is nearest by great-circle distance (decided round 28; Iowa splits near Des Moines).
+  - Technology groups: Wind, Solar, Battery, Coal, Natural Gas, Nuclear, Other.
+- **Observed MISO fleet (GW):**
+
+| | 2005-04 | 2015-01 | 2026-08 |
+|---|---|---|---|
+| Coal | 71.1 | 73.8 | 47.5 |
+| Gas | 79.3 | 83.9 | 83.8 |
+| Wind | 1.3 | 14.3 | 33.7 |
+| Solar | 0.0 | 0.1 | 24.4 |
+| Battery | 0.0 | 0.0 | 1.2 |
+
+  Full table: `docs/data/miso_capacity_by_tech_monthly.csv`.
+- **Planned projects:** only monthly snapshots from January 2016 (the January 2013–2015 files are not on EIA's server), so they are **reporting only**.
+- **Transmission:** no free, consistent dataset found; its effect shows up in the congestion features.
+- **Corrections (obs., round 27, EIA-860M page):** "Estimates will be corrected without specific acknowledgment or explanation in subsequent month's inventory." Monthly files are archived from January 2015, so M1 measures the size of the corrections by comparing them. **Measured (round 28, `tools/compare_eia860m_vintages.py` → `docs/data/eia860m_vintage_comparison.csv`, January vintages 2017–2025 against September 2026):** MISO wind differs by at most 1.2 % (median 0.7 %) and solar by at most 4.4 % (median 2.0 %), mostly late-reported units filled in later. So the capacity features differ from what a trader knew at the time by about 1–2 %. Coal and gas differ by up to about 4 % because a coal unit converted to gas is relabelled gas for its whole life (e.g. Barry unit 1, coal in the 2016 vintage, gas from 2018). Coal and gas history is therefore not point-in-time, but it is reporting only. Workbooks before 2021 have no balancing-authority column, and January 2016 has no nameplate column.
+
+### 7.9 Complete source list and the domains to allow
+
+| Domain | Used for | Role |
+|---|---|---|
+| `docs.misoenergy.org` | DA/RT LMP all eras; ex-ante LMP; cleared bids; (load forecast, constraints) | **core input** |
+| `cdn.misoenergy.org` | MISO documents: Attachment L (credit policy), Minimum Participation Requirements, *Virtual Trading in MISO*, Market Reports Directory (.xlsx), Business Practices Manuals, tariff, fee and RSG rate pages | rules (M0) |
+| `www.misoenergy.org`, `help.misoenergy.org` | market-report archive pages, Data Exchange FAQ | rules and access risk |
+| `mesonet.agron.iastate.edu` | NWS PFM forecasts; ASOS observations | input; reporting |
+| `www.eia.gov` | Henry Hub spot; WTI spot; EIA-860M; EIA-860 annual | input; reporting |
+| `api.eia.gov` | EIA bulk files (`/bulk/NG.zip`, `/bulk/PET.zip`), only if needed | optional |
+| `www.policyuncertainty.com` | EPU daily | input |
+| `www.matteoiacoviello.com` | GPR daily | reporting |
+| `thedocs.worldbank.org` | World Bank "Pink Sheet" monthly prices: `…/CMO-Historical-Data-Monthly.xlsx`, sheet `Monthly Prices` | reporting |
+| `oasis.caiso.com` | CAISO adapter (later): `oasisapi/SingleZip?queryname=PRC_LMP&market_run_id=DAM&…&node=TH_NP15_GEN-APND&resultformat=6`; rolling ~3-year window; pace about 1 request per 5–6 s | later |
+| `www.ams.org` | Bailey et al. 2014, *Pseudo-Mathematics and Financial Charlatanism* (`/notices/201405/rnoti-p458.pdf`); returned HTTP 403 when requested in the design phase, so the MinBTL numbers are a reimplementation not checked against the paper's worked examples | verification |
+| `arxiv.org`, `export.arxiv.org` | the 8 virtual-bidding papers (§12.3) | verification |
+| `pypi.org`, `files.pythonhosted.org`, `github.com` | packages | install |
+| `api.crossref.org`, `api.semanticscholar.org`, `export.arxiv.org` | checking references and fetching abstracts (`tools/check_references.py`) | verification |
+
+Explored in the design phase and then **dropped** (not downloaded): `data.binance.vision` (crypto), EIA futures series RCLC1–4 and RNGC1 (stop 2024-04-05), `www.cftc.gov` Commitments of Traders, Fed H.10/H.15, `mis.nyiso.com` (timed out; NYISO is a possible later generality check).
+
+**"Political stability" and "sun" inputs, as actually designed:**
+- Political and news shocks reach bots only as **EPU** (input) and **GPR** (reporting), both mechanical newspaper-count indices.
+- Solar reaches bots as **`solar_cap_region`** (EIA-860M) and **`cloud_fcst`** (NWS).
+- No irradiance dataset and no country political-stability dataset (e.g. World Bank governance indicators) was adopted. Propose one only if it meets §7.1.
+
+**Why no AI reading of news articles** (round 9):
+1. **Hindsight leak:** any modern language model already knows how the 2005–2026 events turned out.
+2. There is no free, consistent 2005–2026 news archive.
+3. A virtual bid earns RT − DA, so news that moves both prices cancels out. What matters is the DA-vs-RT surprise (weather error, outages, fuel volatility), which the features cover.
+
+### 7.10 Location universe (decided)
+- **Whatever locations exist on each day.** A virtual bid lasts one day, so a location appearing or disappearing never strands a position.
+- **Bots choose locations by properties, never by name** (type, region, spread volatility, congestion share, etc.), so a bot evolved in 2010 can act on 2026's locations.
+- **Staged plan, option E:**
+  - **A:** the trading hubs that exist each day (4 in 2005, rising to 8);
+  - **D:** clustered representatives, recomputed every rolling year (correlation clustering as in arXiv 2210.06543);
+  - **C:** every location.
+- `locations.csv` holds name, type, first day and last day.
+
+### 7.11 Storage
+
+| Store | Layout | Size (est.) |
+|---|---|---|
+| Hub prices | one table, day × hour × hub, 2005–2026 | ≈ 12 MB, **bundled** |
+| All-location prices | `prices/{year}.npy` float32 memory-mapped arrays [day, hour, location_index, field], plus `prices/{year}_locations.npy` → `locations.csv` | ≈ 3.2 GB LMP only, ≈ 9.7 GB with components; **built on demand** |
+| Global features | day × feature | < 1 MB |
+| Regional features | day × region (8 hub areas) × feature | ≈ 2 MB; parsed forecasts ≈ 16 MB, **bundled** |
+| Location features | per-year float16 memory-mapped arrays | ≈ 21 MB for hubs; ≈ 5.6 GB for all locations |
+| Manifest | `data/manifest.toml`: every source URL, era adapter, SHA-256, download date | – |
+
+- **Bundle:** hub prices 2005–2026, the parsed forecasts, the Henry Hub/EPU/GPR series, the capacity table, the sealed hold-out file, and the manifest.
+- **Built by one command:** `evobots data build --stage C --download`. It is resumable, checksum-verified, and offline by default. Without `--download`, it builds from files in `data/bundled/` or `data/inbox/`.
+- **Redistribution terms** of each bundled source (MISO, NWS/IEM, EIA, EPU, GPR, World Bank) must be checked and recorded in `docs/data_sources.md` before bundling (M0).
+
+---
+
+## Data sources and their terms
+
+> **Source document:** `docs/data_sources.md`. Every source read by the system: its use, its method of retrieval, its terms of use and what may be bundled.
+
+Every external source evobots reads: what it is used for, how it is fetched, what is in the repository, and the terms that decide whether it can be bundled (`docs/design_spec.md` §7.9, §7.11). Started in M0 (round 23) with the redistribution check; M1 adds the per-file formats.
+
+Provenance marks (`docs/design_spec.md` §2.2): **(obs.)** = read on the source's own page on the date given, quoted below. **[verify]** = from a secondary source or not yet read in full.
+
+### 1. Sources
+
+| Source | Role | Fetched by | In the repository |
+|---|---|---|---|
+| MISO market reports, `docs.misoenergy.org/marketreports/` | DA/RT LMP (bot input), DA ex-ante LMP and cleared bids (liquidity, O9) | `tools/fetch_miso_prices.py` (`--report prices`, `--report cleared_bids`) | raw files and the parsed store are git-ignored; `data/manifest.toml` (URL, SHA-256, size, date) and derived statistics in `docs/data/` are committed |
+| NWS Point Forecast Matrices via the Iowa Environmental Mesonet (IEM) | weather forecasts (bot input, features 10–16) | `tools/fetch_nws_forecasts.py` | raw text git-ignored; the parsed table is built at M1 |
+| IEM ASOS observations | forecast skill (reporting only) | M1 | – |
+| EIA Henry Hub spot, WTI spot, EIA-860M | gas features 19–21 (input); oil (reporting); capacity features 17–18 (input) | M1 | – |
+| Economic Policy Uncertainty (Baker, Bloom & Davis) | feature 22 (input) | M1 | – |
+| Geopolitical Risk (Caldara & Iacoviello) | reporting only | M1 | – |
+| World Bank Pink Sheet | global commodity context (reporting only) | M1 | – |
+| FRED 3-month T-bill (DTB3), Federal Reserve H.15 | the risk-free rate in fitness (decided round 28) | M1 | – |
+
+### 1b. File formats and readers (M1, round 28)
+
+All series files are downloaded once by `tools/fetch_series.py` into `data/raw/series/<source>/` (git-ignored), named `<download date>_<original name>`, and logged in `data/raw/series/downloads.jsonl` (URL, SHA-256, size, time), from which `data/manifest.toml` is written. Readers live in `src/evobots/data/sources/series.py`; each cuts its series at 2025-09-21 unless given the hold-out accessor's permission.
+
+| Source | File | Layout (obs., round 28) | Reader | Coverage before the cut |
+|---|---|---|---|---|
+| FRED DTB3 | `fredgraph.csv?id=DTB3` → `DTB3.csv` | header `observation_date,DTB3`; blank value on holidays | `read_fred_dtb3` | 1954-01-04 → 2025-09-19; 5,123 days from 2005-04-01 |
+| EIA Henry Hub | `RNGWHHDd.xls` | sheet `Data 1`: row 1 `Sourcekey, RNGWHHD`, row 2 `Date, …`, then Excel serial date and $/MMBtu | `read_eia_daily_spot(path, "RNGWHHD")` | 1997-01-07 → 2025-09-19, 5,444 trading days |
+| EIA WTI | `RWTCd.xls` | same layout, key `RWTC`, $/barrel | `read_eia_daily_spot(path, "RWTC")` | 1986-01-02 → 2025-09-19 (minimum −$36.98, 2020-04-20) |
+| EPU | `All_Daily_Policy_Data.csv` | header `day,month,year,daily_policy_index` | `read_epu` | 1985-01-01 → 2025-09-21 |
+| GPR | `data_gpr_daily_recent.xls` | one sheet; `DAY` as yyyymmdd text, `GPRD`, `GPRD_THREAT`, `GPRD_ACT`, moving averages, `event`, `var_name` | `read_gpr` (three series) | 1985-01-01 → 2025-09-21 |
+| World Bank Pink Sheet | `CMO-Historical-Data-Monthly.xlsx` (URL changes monthly; read from the commodity-markets page) | sheet `Monthly Prices`: four title rows, names in row 4, units in row 5, then `1960M01` rows; missing values printed `…` | `read_pink_sheet` (US, Europe and Japan gas, Brent, Australian coal; cut at 2025-08, the last month ending before the hold-out) | 1960-01 → 2025-08; US gas for 2022-08 is $8.79, against $8.81 from EIA's daily Henry Hub |
+| EIA-860M | newest `{month}_generator{year}.xlsx` (September 2026 on 2026-10-28; superseded months redirect to the archive) | reader at M1 | – | – |
+
+### 2. Terms of use and what they allow (checked 2026-10-24)
+
+| Source | Terms | Status | May it be bundled? |
+|---|---|---|---|
+| **EIA** | "U.S. government publications are in the public domain and are not subject to copyright protection." "You may use and/or distribute any of our data, files, databases, reports …"; "you should use an acknowledgment, which includes the publication date", e.g. "Source: U.S. Energy Information Administration (Oct 2008)". The EIA logo and third-party material are excluded. | (obs., `eia.gov/about/copyrights_reuse.php`) | **yes**, with the acknowledgment and download date |
+| **NWS** | NWS information is "in the public domain, unless specifically noted otherwise, and may be used without charge for any lawful purpose". Conditions: do not claim it as one's own; do not present modified content as official; do not imply NOAA/NWS endorsement; do not use the NWS name or logo; works consisting predominantly of NWS material must say which NWS material they include. | (obs., `weather.gov/disclaimer`) | **yes**, labelled as derived from NWS forecasts and not official |
+| **IEM** (the archive the NWS text comes from) | "The materials found on this website are in the public domain and may be used freely by anyone for any lawful purpose." "Attributing the Iowa Environmental Mesonet of Iowa State University would be appreciated." | (obs., `mesonet.agron.iastate.edu/disclaimer.php`) | **yes**, crediting IEM |
+| **EPU** | "This work is licensed under a Creative Commons Attribution 4.0 International License"; "© 2012-2018 by Economic Policy Uncertainty". | (obs., `policyuncertainty.com` home page) | **yes**, under CC BY 4.0, crediting Baker, Bloom & Davis and the site |
+| **GPR** | "All the material in this webpage, including interactive visualizations and code, are completely open access under the Creative Commons BY license. You have the permission to use, distribute, and reproduce these in any medium, provided the source and authors are credited." Cite as Caldara & Iacoviello (2022), *American Economic Review* 112(4), 1194–1225, plus the website and download date. | (obs., `matteoiacoviello.com/gpr.htm`) | **yes**, with that citation |
+| **World Bank Pink Sheet** | The Commodity Markets page links, under "Using this Data", to the World Bank's summary terms. These say data are "under a Creative Commons Attribution 4.0 International License" unless "indicated otherwise in the data or indicator metadata", and ask for attribution as "The World Bank: Dataset name: Data source". The monthly file is `CMO-Historical-Data-Monthly.xlsx` on `thedocs.worldbank.org`. | (obs., round 27: worldbank.org/en/research/commodity-markets and data.worldbank.org/summary-terms-of-use) | **not for now** (round 28): the downloaded workbook (updated 2026-10-02) carries no licence text, and its Description sheet names Bloomberg Finance L.P. and Thomson Reuters Datastream among the sources, which may be the "indicated otherwise" case. It is reporting only, so it stays private until the World Bank confirms CC BY for these series [verify] |
+| **FRED (DTB3)** | The series page labels DTB3 "Public Domain: Citation Requested". FRED's legal page: "These series may be under copyright or in the public domain and may be used without permission, provided you do not engage in any prohibited use. When using, please cite the data source and acknowledge that you obtained the data" from FRED. Prohibited uses include scraping that is "disruptive, or adversely impacts the stability" of the service. | (obs., round 28: `fred.stlouisfed.org/series/DTB3` and `/legal/`) | **yes**, cited as "Board of Governors of the Federal Reserve System (US), 3-Month Treasury Bill Secondary Market Rate, Discount Basis [DTB3], retrieved from FRED, Federal Reserve Bank of St. Louis", with the download date |
+| **MISO** | Read in full on 2026-10-24 from the text of MISO's *Privacy Notice and Terms of Use* (`misoenergy.org/meet-miso/legal-and-privacy/`), recorded by hand because the page refuses scripts. Two clauses matter. **Redistribution:** "You are not permitted to modify, publish, transmit, participate in the transfer or sale of, reproduce, create derivative works of, distribute, publicly perform, publicly display or in any way exploit any of the materials or content on this Website or the App in whole or in part." **Automated access:** "You agree not use any automated means, including, without limitation, agents, robots, scripts, or spiders, to access, monitor, or copy any part of this Website or the App." The terms also say some services "may be subject to additional posted conditions", which prevail in a conflict; whether the market-report pages or the Data Exchange carry such conditions was not checked then. Round 27: searching for such conditions found none. MISO's Data Exchange information sheet says the public pricing reports stop updating from 2025-12-12 and "remain available on the public website until the end of their retention", and states no licence (search summary). The only "personal and non-commercial use" terms found belong to an unrelated UK company also called Miso (Dotted Eyes Ltd, misoportal.com), not to the grid operator. | (obs., text recorded by hand) | **yes, for this project, since round 42**: MISO's written permission of 2026-11-06 (see §3), with the source acknowledged and the conditions of reproduction stated in `data/bundled/NOTICE.md`. Before that: build locally, never redistribute (round 25). **Scripted downloading is still not done: see §5** |
+
+### 3. Consequences for the bundle (decided round 25)
+
+- **The repository is private** (obs., 2026-10-24). No MISO price file or parsed price table is committed: `data/raw/`, `data/store/` and `data/holdout/` are git-ignored.
+- **Committed MISO-derived files** are statistics and aggregates, not price series:
+  - hub spread statistics;
+  - the trailing 1-in-100-day loss;
+  - coverage counts;
+  - the daily full-size benchmark P&L, which sums (DA − RT) × cap over 8 hubs and 24 hours (`docs/data/benchmark_full_size_daily_pnl.csv`).
+- **MISO's terms also forbid "derivative works".** These files are for private use in a private repository. If the repository is ever made public, every MISO-derived file in `docs/data/` (and the benchmark fixture the tests read) must be reviewed first. The `data_sources.md` list above is the checklist.
+- **Decided (round 25):**
+  1. **MISO data: build locally, never redistribute.** Each user makes their own copy. A user's own offline bundle is unaffected.
+  2. **A user switch,** `is_miso_redistribution_allowed`, default **false**, arrives with the bundle builder (M1). When false, the builder leaves MISO-derived files out of any shareable bundle. Flip it only with MISO's written permission.
+  3. **The other sources** (NWS/IEM, EIA, EPU, GPR) may be shared with their acknowledgments.
+- **Changed (round 42): MISO's written permission.** On 2026-11-06 the MISO Help Email team replied to the project's request (received Fri 6 Nov 2026 04:05):
+
+  > "We confirm that you can use MISO public trading data in your programming project provided that explicit acknowledgement is made clear of the source and the further conditions of reproduction are elucidated to others."
+
+  - **The switch is on.** `is_miso_redistribution_allowed = true` in `configs/10_miso_hubs.toml`.
+  - **What is bundled:** the built hub price table, in `data/bundled/`, installed automatically on first start (`evobots.data.bundled`), so a fresh download runs on real data.
+  - **The two conditions are met by:**
+    - **acknowledgement:** the README, `data/bundled/NOTICE.md` and the app;
+    - **conditions of reproduction:** `data/bundled/NOTICE.md`, which tells anyone reproducing the files to acknowledge MISO, that the permission was given to this project, and that other uses fall under MISO's Terms of Use.
+  - **Still not bundled:** the sealed year and the raw archive.
+- **Acknowledgments** go in the app's About text and the README at M1.5:
+  - EIA (with download date);
+  - "derived from National Weather Service forecasts, archived by the Iowa Environmental Mesonet, Iowa State University";
+  - EPU (CC BY 4.0) and GPR (CC BY, with the AER citation);
+  - FRED DTB3 (the citation above);
+  - MISO as the source of price data.
+
+### 4. MISO's "no automated means" clause (round 25)
+- **What was done before the clause was read:**
+  - `tools/fetch_miso_prices.py` downloaded the price archive (3,208 files, round 20) and 1,119 days of cleared bids with ex-ante prices (round 23);
+  - `tools/fetch_rule_documents.py` and the probe scripts made smaller requests to `cdn.misoenergy.org` and `docs.misoenergy.org` (round 18).
+
+  All were polite (≤ 2 parallel requests, 0.5 s spacing, identified by a User-Agent with a contact email), but they were scripts.
+- **Whether `docs.misoenergy.org`, which serves the market-report files linked from the website, is part of "this Website"** is not stated in the terms. The safe reading is yes.
+- **Stopped on 2026-10-24** when the clause was read: the cleared-bids fetch, at operating day 2026-01-23. No further scripted request is made to any MISO host. The weather fetch (IEM, public domain) continues.
+- **Decided in round 26:** everything already downloaded is kept, for private use only, on the reading that the terms restrict only commercial use.
+  - The Terms of Use text recorded in round 25 contains no commercial/non-commercial distinction (obs.: no occurrence of "commercial" in it).
+  - The commercial-only reading may come from other fine print, such as conditions posted on the market-reports pages, which the terms say prevail. That source is not yet in the project; round 27's search found no such clause for MISO (see the MISO row above).
+  - **Scripted downloading stays paused** until that source is recorded. Nothing before M9 needs new MISO downloads.
+- **A further reading (round 32):** MISO's conditions allow non-commercial use of its data provided that credit is given.
+  - Recorded in his words; the text it quotes is still not in the project. It confirms the round-26 position: private, non-commercial use with credit (the README's acknowledgments carry the credit line).
+  - It speaks to **use**, not to **access**. The Terms of Use separately forbid "any automated means … to access, monitor, or copy any part of this Website", so scripted MISO downloads stay off. Paper trading (M9) reads MISO files saved into `data/inbox/` by hand.
+
+### 5. Measured vs assumed
+- **Measured:** MISO's Terms of Use (full text, recorded by hand); the EIA, NWS, IEM, EPU and GPR statements above, read on their pages on 2026-10-24; the World Bank catalog licence for the Global Economic Monitor; the repository's visibility.
+- **Assumed or unread:**
+  - MISO's additional posted conditions for market reports or the Data Exchange, if any;
+  - the Pink Sheet's licence;
+  - that a private, single-user build is personal use under MISO's terms.
+
+## Coverage of the MISO price archive
+
+> **Source document:** `docs/data_coverage.md`. What the MISO archive covers, by day and by file era.
+
+Generated by `tools/build_miso_hub_prices.py` on 2026-10-24 from the archive downloaded by `tools/fetch_miso_prices.py` (obs.). Raw files, the store and the hold-out are git-ignored; their URLs and SHA-256 are in `data/manifest.toml`.
+
+### Summary
+
+- Operating days covered: **2005-04-01 → 2026-10-24**, excluding the sealed hold-out 2025-09-22 → 2026-09-21.
+- Download log: {'downloaded': 5446, 'missing': 5}.
+- Sealed hold-out: 978 raw files present in `data/holdout/raw/miso/`, never opened by this script.
+- Days with DA prices: 7512; with RT prices: 7507.
+- Missing days outside the hold-out: DA 0, RT 5 (listed below).
+- Congestion and loss components (MCC, MLC) first appear: DA 2005-06-16, RT 2005-06-16. Before that, files carry LMP only.
+- Distinct locations ever priced: 5519 (Gennode 3619, Hub 630, Interface 110, Loadzone 1160).
+- Hours are hour-ending Eastern Standard Time all year (the files say so), so every day has 24 hours.
+
+### Trading hubs (Type `Hub`, name ending `.HUB`), first and last day with DA prices
+
+| Hub | First day | Last day |
+|---|---|---|
+| ILLINOIS.HUB | 2005-04-01 | 2026-10-24 |
+| CINERGY.HUB | 2005-04-01 | 2011-12-31 |
+| MICHIGAN.HUB | 2005-04-01 | 2026-10-24 |
+| MINN.HUB | 2005-04-01 | 2026-10-24 |
+| FE.HUB | 2005-09-01 | 2011-05-31 |
+| INDIANA.HUB | 2011-03-01 | 2026-10-24 |
+| ARKANSAS.HUB | 2013-12-19 | 2026-10-24 |
+| TEXAS.HUB | 2013-12-19 | 2026-10-24 |
+| LOUISIANA.HUB | 2013-12-19 | 2026-10-24 |
+| MS.HUB | 2017-12-01 | 2026-10-24 |
+
+### Locations priced in the DA market, by year
+
+| Year | Distinct locations |
+|---|---|
+| 2005 | 1680 |
+| 2006 | 1917 |
+| 2007 | 2013 |
+| 2008 | 1840 |
+| 2009 | 2099 |
+| 2010 | 2061 |
+| 2011 | 2059 |
+| 2012 | 1819 |
+| 2013 | 2246 |
+| 2014 | 2362 |
+| 2015 | 2342 |
+| 2016 | 2398 |
+| 2017 | 2290 |
+| 2018 | 2304 |
+| 2019 | 2313 |
+| 2020 | 2330 |
+| 2021 | 2352 |
+| 2022 | 2423 |
+| 2023 | 2477 |
+| 2024 | 2531 |
+| 2025 | 2594 |
+| 2026 | 2628 |
+
+### Hub spread statistics, 2019-01-01 → 2025-09-21 (check against the design-phase calculations)
+
+s = DA − RT in $/MWh, over hours where both prices exist. `docs/design_spec.md` §13 quotes (obs. in the design phase): mean $0.04–0.96, median |s| $2.6–4.7, std $30–62, excess kurtosis 560–3,300, and 58,944 hours per hub.
+
+| Hub | Hours | Mean | Median abs | Std | Excess kurtosis |
+|---|---|---|---|---|---|
+| ARKANSAS.HUB | 58944 | 0.43 | 2.57 | 35.4 | 3165 |
+| ILLINOIS.HUB | 58944 | 0.96 | 4.02 | 30.2 | 1064 |
+| INDIANA.HUB | 58944 | 0.58 | 4.04 | 33.9 | 1013 |
+| LOUISIANA.HUB | 58944 | 0.45 | 2.84 | 43.1 | 1727 |
+| MICHIGAN.HUB | 58944 | 0.59 | 3.94 | 31.7 | 1007 |
+| MINN.HUB | 58944 | 0.32 | 4.73 | 30.2 | 561 |
+| MS.HUB | 58944 | 0.72 | 2.65 | 33.8 | 3322 |
+| TEXAS.HUB | 58944 | 0.04 | 2.84 | 62.2 | 1978 |
+
+### Missing DA days (0)
+
+None.
+
+### Missing RT days (5)
+
+2026-10-20, 2026-10-21, 2026-10-22, 2026-10-23, 2026-10-24
+
+## Formulation §3: data series
+
+> **Source document:** `docs/maths.md`. The risk-free rate and the hub spread statistics, with worked examples.
+
+### 3.1 The risk-free rate from the 3-month Treasury bill
+- **Quote:** FRED's DTB3 gives the bill's discount rate in percent (decided round 28); the reader stores it as a fraction d. A 91-day bill quoted at d costs P = 1 − d · 91/360 per dollar of face value.
+- **Daily log return:** holding it to maturity earns r = −ln(P) / 91 per calendar day. In fitness (§10.2 of `docs/design_spec.md`), r_f T is the sum of r over the days of the window, each day using the newest quote visible at its decision time.
+- **Worked example:** d = 0.05 (quoted 5.00 %):
+  - P = 1 − 0.05 × 91/360 = 0.987361;
+  - −ln P = 0.0127194, so r = 0.000139774 per day;
+  - over 365 days, 5.1018 % continuously compounded.
+- **Function:** `evobots.data.sources.series.daily_risk_free_log_return`.
+- **Run as a doctest:**
+
+  ```python
+  >>> from evobots.data.sources.series import daily_risk_free_log_return
+  >>> round(daily_risk_free_log_return(0.05) * 365, 6)
+  0.051018
+
+  ```
+- **Test:** `tests/test_series.py::test_daily_risk_free_log_return_worked_example`.
+
+### 3.2 Hub spread statistics: excess kurtosis
+- **Formula:** for spreads s₁ … sₙ with mean s̄, central moments m₂ = Σ(sᵢ − s̄)²/n and m₄ = Σ(sᵢ − s̄)⁴/n, the moment estimate is g₂ = m₄/m₂² − 3, and the bias-corrected sample estimate is G₂ = ((n + 1) g₂ + 6)(n − 1) / ((n − 2)(n − 3)).
+- **Which one `hub_price_stats.csv` uses:** G₂ (round 28). For ARKANSAS.HUB 2019-01-01 → 2025-09-21 (n = 58,944 hours): g₂ = 3,165.124 and G₂ = 3,165.393, the recorded value.
+- **Worked example:** s = (5, −5, 0, 2, −2): s̄ = 0, m₂ = 58/5 = 11.6, m₄ = 1,282/5 = 256.4, so g₂ = 256.4/134.56 − 3 = −1.0945 and G₂ = ((6)(−1.0945) + 6)(4)/((3)(2)) = −0.3781.
+
+  ```python
+  >>> import numpy as np
+  >>> from evobots.data.build import hub_price_statistics
+  >>> statistics = hub_price_statistics(np.array([5.0, -5, 0, 2, -2]), np.zeros(5))
+  >>> round(statistics["spread_excess_kurtosis"], 4)
+  -0.3781
+
+  ```
+- **Function:** `evobots.data.build.hub_price_statistics`. **Check:** `evobots data build --stage A` compares all 176 values with the recorded file.
+
+## Irregularities in the data and their treatment
+
+> **Source document:** `docs/project_dossier.md`. Irregularities found in the source data, each measured and resolved.
+
+- **Three MISO file eras.**
+  - 2005 files have no `Value` column and space-padded names.
+  - February 2015 is split across two formats.
+  - The header row must be searched for, not assumed.
+- **Two day-ahead files claim 2015-02-19.** The ex-post file has hub averages of $29–33 while real-time was $71–117, so it was rejected. The rule chosen: `da_lmp` before MISO's Extended LMP went live on 2015-03-01, ex-post from then on, because virtuals settle at the DA ex-post LMP.
+- **INDIANA.HUB is not a renamed CINERGY.HUB.** Over 7,344 overlapping hours their prices differ: DA median |difference| $0.23, maximum $17.74. They are different node sets and are treated as different hubs.
+- **The NWS renumbered two forecast zones:** New Orleans in 2022 and Beaumont in 2023. The first build covered only 83–88 % of days for two hubs. After the fix, every hub has a forecast on 99.6–99.97 % of days, and no stored forecast is dated after its decision time.
+- **EIA-860M corrections** were measured across nine yearly vintages: wind differs by at most 1.2 % and solar by at most 4.4 %. So the capacity inputs are within about 1–2 % of what a trader knew at the time.
+
+---
+
+## Data rights and permission
+
+- **MISO's Terms of Use** prohibit two things: the publication, reproduction or distribution of the website's content, and the use of "any automated means, including, without limitation, agents, robots, scripts, or spiders, to access, monitor, or copy any part of this Website".
+- **The measures taken when the clause was identified** (round 25):
+  - scripted downloads from MISO's hosts were halted, at 1,119 of the roughly 1,300 planned days of cleared-bid reports;
+  - the archive already obtained was retained for private research use;
+  - a configuration switch, `is_miso_redistribution_allowed`, false by default, was added. It controls whether any MISO-derived file may enter a shareable bundle.
+- **A reading of the terms as restricting only commercial use** was recorded but marked [verify], because the published text contains no such distinction. A similarly worded clause found in searches belonged to an unrelated company of the same name.
+- **Written permission.** On 2026-11-06 MISO's Help Email team confirmed in writing: "We confirm that you can use MISO public trading data in your programming project provided that explicit acknowledgement is made clear of the source and the further conditions of reproduction are elucidated to others."
+- **How the permission is implemented** (round 42):
+  - the project configuration sets the switch to true, with the permission cited beside it;
+  - the hub price table (2005-04-01 to 2025-09-21, and forward days from 2026-09-22), the parsed weather forecasts and the economic series are bundled in `data/bundled/`, accompanied by a notice that meets both conditions: explicit acknowledgement of the source, and the conditions under which others may reproduce the files;
+  - the bundled data is installed automatically on first start, so that a fresh copy of the system runs on real data;
+  - the sealed evaluation year and the raw archive remain excluded;
+  - scripted access to MISO's hosts remains disabled, since the permission concerns use of the data, not automated access.
+
+## Notice accompanying the bundled data
+
+> **Source document:** `data/bundled/NOTICE.md`. The notice distributed with the bundled data: the source, the permission, and the conditions of reproduction.
+
+These files let evobots run on real data straight after download. On first start, `evobots` copies them into `data/store/` and `data/raw/series/` (`src/evobots/data/bundled.py`). Nothing is downloaded.
+
+### MISO prices: `store/hub_prices.csv.gz`
+- **Source:** Midcontinent Independent System Operator, Inc. (MISO), public market reports at misoenergy.org:
+  - day-ahead LMPs: the `da_lmp` reports before 2015-03-01, ex-post after;
+  - real-time final LMPs.
+- **Contents:**
+  - per day, hour and trading hub: the LMP and its congestion and loss components, as built by `evobots data build --stage A`;
+  - from 2005-04-01 to 2025-09-21, plus forward days from 2026-09-22;
+  - nothing from the sealed year 2025-09-22 → 2026-09-21.
+- **Permission:** reproduced with MISO's written permission to use MISO public trading data in this programming project, received by email on 2026-11-06. MISO set two conditions: explicit acknowledgement of the source, and that the conditions of reproduction are made clear to others. This notice is how both are met.
+
+**Conditions for reproducing, sharing or reusing these MISO files:**
+1. **Acknowledge the source** explicitly: "Price data: Midcontinent Independent System Operator, Inc. (MISO), public market reports, misoenergy.org."
+2. **The permission was given to this project.** Any other use is governed by MISO's Terms of Use, which otherwise prohibit publishing or redistributing MISO's content, so any other use requires MISO's own permission.
+3. **Keep this notice** with the files.
+
+### Other sources
+| File | Source | Terms |
+|---|---|---|
+| `store/hub_forecasts.csv.gz` | National Weather Service Point Forecast Matrices, archived by the Iowa Environmental Mesonet, Iowa State University | public domain; derived from NWS forecasts (not an official NWS product, no NWS endorsement); attributing IEM is appreciated |
+| `series/eia_henry_hub/` | U.S. Energy Information Administration, Henry Hub natural gas spot price (RNGWHHD) | public domain; acknowledge "Source: U.S. Energy Information Administration" with the download date (2026-10-28) |
+| `series/epu/` | Baker, Bloom & Davis, US Economic Policy Uncertainty index, policyuncertainty.com | CC BY 4.0; credit the authors and the site |
+| `series/fred_dtb3/` | Board of Governors of the Federal Reserve System (US), 3-Month Treasury Bill Secondary Market Rate, Discount Basis [DTB3], retrieved from FRED, Federal Reserve Bank of St. Louis | cite as given |
+| `series/gpr/` | Caldara & Iacoviello (2022), "Measuring Geopolitical Risk", *American Economic Review* 112(4), matteoiacoviello.com | CC BY; cite the paper |
+
+The full record of every source and its terms is in `docs/data_sources.md`.
+
+# Part V. Inputs: the twenty-five features
+
+A strategy reads twenty-five inputs:
+- **prices:** seven price statistics for each location and hour;
+- **places:** the location's type and its hub area;
+- **weather:** seven weather-forecast features, as issued;
+- **capacity:** wind and solar capacity in the area;
+- **fuel and uncertainty:** the natural-gas price, its change and its volatility, and an index of economic policy uncertainty;
+- **calendar:** hour, weekday and holiday.
+
+Each input carries its physical unit, so the formula language rejects dimensionally inconsistent expressions. The exclusions are as deliberate as the inclusions: news text, geopolitical risk, global gas prices and futures prices are excluded, for the reasons given below.
+
+## Specification §8: the inputs
+
+> **Source document:** `docs/design_spec.md`. The rules every input obeys, and the table of all twenty-five.
+
+**Rules:**
+- **Raw units**, each feature tagged with its unit. Formulas are unit-typed.
+- **Point-in-time**, through `visible()` only.
+- **Missing** makes any comparison false, so the bot does not trade on that input that day.
+- **Constants** are drawn from each feature's historical range.
+- Known trade-off: $30/MWh in 2005 is not $30/MWh in 2025. The report shows whether a bot relies on level thresholds.
+- **Populated status (round 19):** none of the 25 features has data in the repository yet. The catalogue gets a "populated" field that the build fills in (first day, last day, share of missing days), shown on the Data page.
+
+| # | Code name | Level | Unit | Meaning |
+|---|---|---|---|---|
+| 1 | `spread_mean_7d` | loc × hour | $/MWh | mean (DA − RT) over the last 7 visible days |
+| 2 | `spread_mean_28d` | loc × hour | $/MWh | same over 28 days |
+| 3 | `spread_std_28d` | loc × hour | $/MWh | std of the spread, 28 days |
+| 4 | `spread_pos_frac_28d` | loc × hour | fraction | share of days with DA > RT |
+| 5 | `spread_spike_frac_28d` | loc × hour | fraction | share of days with \|spread\| > $50/MWh |
+| 6 | `da_last` | loc × hour | $/MWh | latest DA price for this hour visible at the deadline |
+| 7 | `congestion_share_28d` | loc × hour | fraction | congestion component ÷ LMP, 28-day mean |
+| 8 | `loc_type` | location | category | hub / load zone / generator / interface |
+| 9 | `loc_region` | location | category | the hub whose DA price this location correlated with most over the past 365 days (missing if < 90 days of history) |
+| 10 | `temp_max_fcst` | region | °F | NWS forecast high for D (latest issue before the deadline) |
+| 11 | `temp_min_fcst` | region | °F | forecast low for D |
+| 12 | `temp_fcst_change` | region | °F | today's forecast high minus yesterday's for the same target day D (align by target date, not issue date) |
+| 13 | `hdd_fcst` | region | °F·day | heating degree-days from the forecast (base 65 °F) |
+| 14 | `cdd_fcst` | region | °F·day | cooling degree-days from the forecast |
+| 15 | `wind_fcst` | region | mph | forecast mean wind speed for D |
+| 16 | `cloud_fcst` | region | fraction | forecast cloud cover for D |
+| 17 | `wind_cap_region` | region | MW | wind capacity operating on D−1 (EIA-860M), replacing `month` |
+| 18 | `solar_cap_region` | region | MW | solar capacity operating on D−1, replacing `loc_age_days` |
+| 19 | `gas_price` | global | $/MMBtu | Henry Hub, last visible trading day |
+| 20 | `gas_chg_5d` | global | $/MMBtu | change over 5 trading days |
+| 21 | `gas_vol_20d` | global | %/day | realised volatility of daily log changes over 20 trading days, replacing `gpr` |
+| 22 | `epu` | global | index points | US policy uncertainty, lagged 1 day |
+| 23 | `hour` | calendar | hour | hour ending 1–24 |
+| 24 | `weekday` | calendar | category | Mon–Sun |
+| 25 | `holiday` | calendar | boolean | one of the six NERC off-peak holidays; a Sunday holiday also flags the following Monday (round 20; `market_rules.md` §6) |
+
+- **Three tables at three granularities** (global, regional, location), broadcast onto location-hours at evaluation time. Storing everything per location-hour would be about 64 GB.
+- **Catalogue:** `features/catalogue.py` holds the registry: code name, **display name** (e.g. `spread_mean_7d` → "Average DA − RT spread, last 7 days ($/MWh)"), unit, one-line meaning, compute function and required columns. The GP unit checker, the hindsight check, the UI labels and the docs all read from it.
+- **Example interaction a bot can form:** `wind_fcst × wind_cap_region`, a rough "expected wind output". The same forecast means about 26× more wind MW in 2026 than in 2005.
+- **Hindsight check:** every finished bot is re-scored with `epu` and the `gas_*` features set to missing. A bot whose edge depends on them only in early years is flagged "hindsight-suspect".
+
+---
+
+## Selection of the inputs
+
+> **Source document:** `docs/project_dossier.md`. The evidence behind each inclusion and exclusion.
+
+The question: how should a bot learn about shocks, weather and news?
+- **News text was rejected (round 9).** A language model reading news has a **hindsight leak**: any modern model already knows how 2005–2026 turned out. There is also no free, consistent news archive. And a virtual bid earns RT − DA, so news that moves both prices cancels out.
+- **Geopolitical risk replaced by gas volatility (round 10).** Only energy-related shocks matter to MISO. The evidence (obs.): in the 2026 Iran war, WTI oil rose 42 % while US Henry Hub gas *fell* 16 %. US gas had peaked at $30.72 on 2026-01-23, before the war. So GPR became reporting-only and `gas_vol_20d` (Henry Hub realised volatility) became an input.
+- **Policy uncertainty (EPU) kept (round 11).** It is the only input that flagged COVID: its mean over 2020-03-09 → 04-30 was 513, 3.5× the highest 53-day mean of 2015–19.
+- **Fleet capacity added (rounds 10–12).** New generation projects were considered. EIA-860M gave the MISO fleet by month:
+  - wind 1.3 → 33.7 GW;
+  - solar 0 → 24.4 GW;
+  - coal 71.1 → 47.5 GW (2005-04 → 2026-08).
+
+  `wind_cap_region` and `solar_cap_region` replaced `month` and `loc_age_days`, two inputs judged unclear, so the count stayed at 25.
+- **Global gas kept out (round 11).** In 2022 European gas peaked at 14.6× its 2019 level and US gas at 3.4×, but their month-to-month correlation was 0.16 (2010–2025). Global prices therefore stay in reporting.
+- **Weather.** The design phase found NWS Point Forecast Matrices archived by Iowa State for 2005–2026 across 9 offices: what a trader actually saw, not what happened. Observed temperatures (ASOS) are reporting-only, because bots never see same-day actuals.
+
+The final 25 inputs (`docs/features.md`):
+- 7 price statistics per location-hour;
+- location type and hub area;
+- 7 weather-forecast features;
+- wind and solar capacity;
+- gas price, change and volatility;
+- EPU;
+- hour, weekday and holiday.
+
+Each is tagged with its physical unit. The formula language refuses to add °F to $/MWh.
+
+## Feature catalogue
+
+> **Source document:** `docs/features.md`. The features as implemented: definitions, units, publication rules and the share of days populated, generated from the code.
+
+Explanation document for M2 (`docs/design_spec.md` §8, §16). The registry is `src/evobots/features/catalogue.py`; the arrays are built by `src/evobots/features/store.py` from prices (`HubMarket`) and the other inputs (`src/evobots/features/inputs.py`).
+
+### 1. The catalogue
+
+<!-- catalogue table: generated by tools/build_feature_docs.py (catalogue_table); tests/test_features_doc.py checks it matches the code -->
+| # | Code name | Display name | Unit | Level | Kind | Meaning |
+|---|---|---|---|---|---|---|
+| 1 | `spread_mean_7d` | Average DA − RT spread, last 7 visible days ($/MWh) | $/MWh | location-hour | number | mean of DA − RT for this location and hour over the 7 newest days with final RT |
+| 2 | `spread_mean_28d` | Average DA − RT spread, last 28 visible days ($/MWh) | $/MWh | location-hour | number | the same over the 28 newest days with final RT |
+| 3 | `spread_std_28d` | Spread volatility, last 28 visible days ($/MWh) | $/MWh | location-hour | number | standard deviation of DA − RT over the 28 newest days with final RT |
+| 4 | `spread_pos_frac_28d` | Share of days with DA above RT, last 28 visible days | fraction | location-hour | number | share of those 28 days on which DA was above RT |
+| 5 | `spread_spike_frac_28d` | Share of days with a spread beyond $50, last 28 visible days | fraction | location-hour | number | share of those 28 days with |DA − RT| above $50/MWh |
+| 6 | `da_last` | Latest visible DA price, same hour ($/MWh) | $/MWh | location-hour | number | DA price of this location and hour on D−1, published the afternoon before the decision |
+| 7 | `congestion_share_28d` | Congestion share of the DA price, last 28 visible days | fraction | location-hour | number | mean DA congestion component ÷ mean DA price, this hour, days D−28 … D−1 |
+| 8 | `loc_type` | Location type | category: Hub, Loadzone, Gennode, Interface | location | category | hub, load zone, generator node or interface |
+| 9 | `loc_region` | Location's hub area | category: ARKANSAS.HUB, ILLINOIS.HUB, INDIANA.HUB, LOUISIANA.HUB, MICHIGAN.HUB, MINN.HUB, MS.HUB, TEXAS.HUB | location | category | the hub whose DA price this location tracked most closely over the past 365 days |
+| 10 | `temp_max_fcst` | Forecast high for the operating day (°F) | °F | region | number | NWS forecast high for D at the area's town, newest issue before the decision |
+| 11 | `temp_min_fcst` | Forecast low for the operating day (°F) | °F | region | number | NWS forecast low for D at the area's town |
+| 12 | `temp_fcst_change` | Change in the forecast high since yesterday (°F) | °F | region | number | today's forecast high for D minus yesterday's forecast high for the same day D |
+| 13 | `hdd_fcst` | Forecast heating degree-days (°F·day) | °F·day | region | number | max(0, 65 °F − (forecast high + low) ÷ 2) |
+| 14 | `cdd_fcst` | Forecast cooling degree-days (°F·day) | °F·day | region | number | max(0, (forecast high + low) ÷ 2 − 65 °F) |
+| 15 | `wind_fcst` | Forecast mean wind speed (mph) | mph | region | number | mean of the 3-hourly forecast wind speeds for D |
+| 16 | `cloud_fcst` | Forecast cloud cover (fraction) | fraction | region | number | mean of the 3-hourly forecast sky cover for D, as a fraction of the sky |
+| 17 | `wind_cap_region` | Wind capacity operating in the area (MW) | MW | region | number | nameplate wind MW operating in the area in the month of D−1 (EIA-860M) |
+| 18 | `solar_cap_region` | Solar capacity operating in the area (MW) | MW | region | number | nameplate solar MW operating in the area in the month of D−1 (EIA-860M) |
+| 19 | `gas_price` | Henry Hub gas price ($/MMBtu) | $/MMBtu | global | number | Henry Hub spot price on the newest trading day visible at the decision |
+| 20 | `gas_chg_5d` | Change in the gas price over 5 trading days ($/MMBtu) | $/MMBtu | global | number | newest visible Henry Hub price minus the price 5 trading days earlier |
+| 21 | `gas_vol_20d` | Gas price volatility, 20 trading days (fraction per day) | fraction/day | global | number | standard deviation of daily log changes in Henry Hub over 20 trading days |
+| 22 | `epu` | US economic policy uncertainty (index points) | index points | global | number | Baker–Bloom–Davis daily EPU index, newest value visible at the decision |
+| 23 | `hour` | Hour ending (1–24, Eastern Standard Time) | hour | calendar | number | the hour ending of the location-hour, in EST all year as MISO's files state |
+| 24 | `weekday` | Day of week of the operating day | category: Mon, Tue, Wed, Thu, Fri, Sat, Sun | calendar | category | Monday to Sunday |
+| 25 | `holiday` | NERC off-peak holiday | boolean | calendar | boolean | one of the six NERC holidays; a Sunday holiday also flags the Monday after |
+<!-- end catalogue table -->
+
+Units are typed (`src/evobots/units.py`): a trader's formula may add or compare only equal units, and multiplying or dividing combines them.
+
+### 2. What is visible when (no look-ahead)
+
+The decision for operating day D is taken at 10:30 Eastern on D−1. Each feature uses only what was public then (`src/evobots/data/visible.py` holds the publication rules):
+
+| Data | Newest day used for operating day D | Rule |
+|---|---|---|
+| DA prices, DA congestion | D−1 | DA of day t is published 16:30 on t−1 |
+| final RT prices | D−6 | final RT of day t is published at the start of t+5 |
+| NWS forecast | the issue fetched for decision day D−1 | newest issue in the 24 hours before the decision (round 23) |
+| yesterday's forecast for D | the issue fetched for decision day D−2 | aligned by target day, not issue day (§8, feature 12) |
+| EIA-860M capacity | the month of D−1 | capacity operating on D−1 (§8, features 17–18) |
+| Henry Hub | trading days t with t + 1 business day ≤ D−1 | posted the evening of t (round 28, D-92) |
+| EPU | days t with t + 2 days ≤ D−1 | posted the next day at an unrecorded time (D-92) |
+
+**The look-ahead test** (`tests/test_features.py`) replaces every observation not yet public at a decision with noise (DA of days ≥ D, RT of days ≥ D−5, forecasts issued for later decision days, later capacity months, later gas and EPU observations) and checks that no feature at that decision changes. A control test leaks one visible value and checks that the comparison notices.
+
+### 3. Definitions that needed a choice
+
+- **Spread windows** (features 1–5): over the newest 7 or 28 days with final RT, i.e. days D−12 … D−6 and D−33 … D−6. A window needs at least half its days known.
+- **`congestion_share_28d`:** the ratio of the 28-day mean DA congestion component to the 28-day mean DA price (days D−28 … D−1), missing when the mean price is within $1/MWh of zero. A ratio of means, because a mean of hourly ratios blows up whenever an hour's price is near zero. MISO publishes congestion components from 2005-06-16 (obs., round 20), so the feature starts 2005-06-30.
+- **`loc_region`:** for a location that is not a hub, the hub area whose daily mean DA price it tracked most closely (Pearson correlation over days D−365 … D−1, at least 90 days with both prices). A hub is its own area on every day (decided round 28: each hub is one area). At Stage A every location is a hub, so the feature is constant; it starts to matter at Stage D/C (M8).
+- **Area features at a location** (10–18): the values of the location's area; missing when the area is unknown.
+- **Degree-days** (13–14): from the forecast mean (high + low) ÷ 2 against 65 °F, the US convention.
+- **Cloud cover** (16): PFM sky-cover codes at the midpoint of their eighths of sky: CL 0, FW 1.5/8, SC 3.5/8, B1 5.5/8, B2 7/8, BK 6/8 (older products), OV 1. The code table is from NWS Directive 10-503 [verify]. MM (missing) is skipped.
+- **Capacity by area** (17–18): each MISO wind or solar unit in the September 2026 EIA-860M workbook is assigned to the hub whose forecast town is nearest (round 28). Units in the four MISO South areas count from December 2013, when MISO South joined. The table is `docs/data/hub_capacity_monthly.csv` (EIA data, public domain), rebuilt by `tools/build_capacity_table.py`.
+- **`gas_vol_20d`:** sample standard deviation (ddof 1) of the 20 newest daily log changes of the Henry Hub price, as a fraction per day (0.037 = 3.7 %/day). The spec's table says %/day; code stores fractions, never percent (§14.1).
+
+### 4. Distributions 2005–2025 and the steps found
+
+`tools/build_feature_docs.py` writes `docs/data/feature_distributions_by_year.csv` (per feature and year: missing share and the 5th/25th/50th/75th/95th percentiles; summary statistics only) and lists every year in which a feature's median moved by more than one inter-quartile range. The M2 "done when" asks that no break be unexplained (unit errors, a source going stale, a format swap). Steps found (obs., 2026-11-07):
+
+| Feature | Year | Median before → after | Explanation |
+|---|---|---|---|
+| `gas_price` | 2009 | $8.40 → $3.78 | the 2008 commodity peak and the 2009 recession collapse in gas prices |
+| `gas_price` | 2012, 2013 | $4.10 → $2.76 → $3.68 | the 2012 shale-gas glut and recovery |
+| `gas_price` | 2015 | $4.32 → $2.72 | the 2015 oversupply |
+| `gas_price` | 2020 | $2.55 → $1.91 | COVID-19 demand fall |
+| `gas_price` | 2023, 2025 | $6.54 → $2.50 → $3.23 | the 2022 price spike unwound; 2025 recovery |
+| `gas_vol_20d` | 2013, 2020 | 0.028 → 0.019; 0.033 → 0.056 per day | calmer 2013; volatile 2020 |
+| `epu` | 2025 | 100 → 365 points | elevated US policy uncertainty throughout 2025 (EPU values as downloaded; cause not checked) |
+
+The price-based features (1–7) show no yearly step of more than one IQR at the hubs. Their missing shares follow hub availability: ARKANSAS, LOUISIANA and TEXAS start on 2013-12-19 and MS on 2017-12-01, so about 27 % of hub-hours before those dates have no price (not a gap). Weather features are missing on 0.1 % of hub-days (round 31: 99.6–99.97 % coverage per hub). No step appears around 2016–2020, when the PFM text changed from capitals to mixed case, so the parser handled the format change.
+
+### 5. Known limitations
+
+- **EIA-860M vintage.** Capacity comes from one recent workbook, which differs from what was known at the time by about 1–2 % for wind and solar (round 28, `docs/data/eia860m_vintage_comparison.csv`).
+- **Area joins other than MISO South** (e.g. utilities that joined MISO in 2009–2013) are not modelled: their units count from their first operating month. The effect is on capacity *levels* in the North areas before those joins.
+- **EPU revisions.** The downloaded EPU file holds revised values; the hindsight check (re-scoring with `epu` and `gas_*` missing, `FeatureStore.with_missing`) measures how much a trader depends on them.
+- **Real-dollar levels.** $30/MWh in 2005 is not $30/MWh in 2025; features stay in raw units (§8), and the report shows whether a trader relies on level thresholds.
+
+### 6. Measured vs assumed
+
+- **Measured:** every value in the store comes from the downloaded files; the yearly distributions and steps above; hub availability.
+- **Assumed:** the cloud-code midpoints (from the directive's ranges [verify]); the 65 °F degree-day base (convention); the $1/MWh floor for the congestion share; the half-window rule for spread statistics.
+
+# Part VI. Capital, the market simulator and the career model
+
+This part sets out the economics of a strategy's life:
+- **capital and sizing:** a strategy starts with $1.5 million and sizes its bids from its own trailing tail loss;
+- **the simulator:** it clears bids by price, charges MISO's fees with their netting, applies the credit limit, and marks equity daily;
+- **the career model:** a strategy is removed when it can no longer post collateral for the smallest admissible bid, and optional layers model further reasons a real trader stops.
+
+The capital analysis, the formulation of the simulator and of the career, and the configuration reference follow.
+
+## Specification §13: capital and sizing
+
+> **Source document:** `docs/design_spec.md`. Defaults, the sizing rule, the liquidity cap, the reference numbers the implementation reproduces, and the source of each setting.
+
+- **Defaults** (`CapitalSettings`):
+
+| Setting | Default | Range / note |
+|---|---|---|
+| `starting_capital_usd` | $1,500,000, **final default (round 25)**; always editable | $250k–$5M, step $50k (Stage A) |
+| `daily_risk_budget_fraction` (was `daily_risk_budget`) | 0.02 | 0.005–0.05 |
+| `credit_share_fraction` (was `credit_share`) | 0.25 | 0.05–0.80 |
+| MPD | from market data, ≥ 12 | no longer a setting (§13.1); collateral functions take it as an argument |
+| `max_mw_per_hub_hour` | 5.0 | |
+| `ruin_floor_fraction` | off (round 19; the round-16 preset is 2/3) | 0–0.9 |
+| `ruin_floor_usd` | none | optional absolute floor |
+
+- **Sizing rule:** `position_scale = min(1, daily_risk_budget × equity / trailing_p99_full_size_daily_loss)`.
+  - The trailing window is 365 days, newest usable day D−6, with a 90-day warm-up (returns None → scale 0 → no trades).
+  - The full-sample value `CALIBRATION_ONLY_FULL_SAMPLE_P99_USD = 27_897` lives only in `cli.py`, and a test keeps it out of simulation code.
+- **Liquidity cap:** `min(5 MW, 5 % of the hub's median cleared virtual MW)`, rounded to 0.1 MW. That gives 5 MW at seven hubs and **4 MW at MS.HUB**. **Full size = 39 MW × 24 = 936 MWh/day** (not 960; a test checks this).
+- **Hub medians (cleared virtual MW per observable hub-hour):** ARKANSAS 161.2, ILLINOIS 490.1, INDIANA 707.6, LOUISIANA 175.3, MICHIGAN 366.7, MINN 423.3, MS 79.0, TEXAS 160.25. Only 25–48 % of hub-hours were observable, because a bid is attributed to a hub only when the hub uniquely has that ex-ante price and the Region field is blank.
+- **Anchor numbers to reproduce** (2019-01 → 2025-09, 8 hubs):
+  - mean spread s = DA − RT is slightly positive at every hub ($0.04–0.96/MWh); median |s| $2.6–4.7; std $30–62; excess kurtosis 560–3,300;
+  - always-INC full size: mean day +$474; 1-in-100 day loss $27,897; worst day **$492,173 (2022-12-23, Elliott)**;
+  - always-DEC: 1-in-100 day loss $19,351; worst day **$176,554 (2021-02-18, Uri)**;
+  - C_full = 27,897 ÷ 0.02 = **$1.39M** (full sample); point-in-time $0.52M–$2.24M, median $1.21M;
+  - trailing p99 breach rate **2.2 %** of days (2022: 4.7 %); 2015-06 → 2018-12: 1.38 %;
+  - at $1.5M: headroom 33.3 % vs worst 20-day loss 24.6 %; full size on 80.6 % of days; the Elliott day costs 31.2 %;
+  - storm F at $1.5M: always-INC 0.540 → 0.684 without storms (Elliott −0.212, Uri +0.069); always-DEC −0.411, ruined 2022-01-21;
+  - lowest $50k step passing all conditions: $1.40M with the absolute $1M floor; $1.10M with the relative floor;
+  - fixed cost per MWh at $1.5M: $0.146 (full volume), $0.203 (72.1 % cleared), $0.585 (25 %);
+  - explorer expected values: `capital_sizing.md` §10.
+
+### 13.1 Who sets each value (round 19)
+Every value in the app and the config carries one of three badges. Only **"Your choice"** values are editable.
+
+| Value | Badge | Note |
+|---|---|---|
+| `starting_capital_usd` | **"Your choice"** | |
+| `daily_risk_budget` | **"Your choice"** | how much risk to take per day |
+| `credit_share` | **"Your choice"** | share of capital pledged as collateral (default 25 %); it sets the Virtual MWh Limit, which never binds at Stage A but will at stages D and C (decisions log, round 14) |
+| `max_mw_per_hub_hour` | **"Your choice"** for the 5 MW cap and the 5 % share; **From market data** for each hub's median cleared MW | |
+| `ruin_floor_fraction`, `ruin_floor_usd`, drawdown limit, quit hazard, CUSUM | **"Your choice"**, off by default | §10.1 |
+| `mpd_usd_per_mwh` | **From market data** (was a user input) | computed by Attachment L's formula: 50th-percentile DA−RT differential over the prior 12 months, reset each May 1, floor $12 (`market_rules.md` §4.1) |
+| Schedule 17/24 fees, RSG rates | **From market data** (were constants) | cost table by month and era (§6.2); "estimate" until the Rates Factors file arrives |
+| Risk-free rate | **From market data** | FRED's 3-month T-bill rate (DTB3, Federal Reserve H.15, public domain; decided round 28) |
+| Fixed yearly costs ($50k) | **"Your choice"**, labelled **assumption** | round 18 found no fixed MISO fee; it covers audit, accounting, legal |
+| Collateral, Virtual MWh Limit, position scale, trailing p99 loss | **From the trader's account** | computed from its own bids and P&L |
+
+---
+
+## Analysis of starting capital and position sizing
+
+> **Source document:** `docs/capital_sizing.md`. The capital analysis. Its numbers are reproduced exactly by the implementation's tests (Part XIII).
+
+**Status:** 2026-09-28, revised in rounds 15 and 16 (fixed-cost volume corrected, clearing measured, look-ahead removed). Produces the defaults in `src/evobots/config/capital.py`. Rebuild everything with
+`python tools/build_hub_sample.py` then `python tools/capital_analysis.py` (functions) as in section 8.
+
+**Data (all keyless, MISO market-report server, observed):**
+- Hub prices: DA ex-post and RT final LMP, 8 trading hubs, every hour **2019-01-01 → 2025-09-21**
+  (58,944 hours per hub, no gaps). This stops before the sealed hold-out (2025-09-22 →).
+- Virtual volumes: MISO's daily **cleared-bids report** (`YYYYMMDD_bids_cb.zip`, exists from 2023) on the 15th of
+  each month, 2023-01 → 2025-09 (33 days, 3,100,347 cleared virtual bids with MW > 0).
+- Rules: MISO *Minimum Participation Requirements*, Tariff *Attachment L* (credit policy), *Virtual Trading in MISO* guide (downloaded from cdn.misoenergy.org).
+
+**Choices made in this analysis.** The data path and the sizing rule were left open by the requirements. The
+sample above was built for this analysis, and the sizing rule was chosen in section 4. Both are marked where they matter.
+
+---
+
+### 1. Hub prices, including the tails
+
+RT LMP, $/MWh, 2019-01 → 2025-09:
+
+| Hub | median | 1st pct | 99th | 99.9th | max | min | % of hours > $500 |
+|---|---|---|---|---|---|---|---|
+| ARKANSAS | 23.8 | 10.0 | 122 | 448 | 3,481 | -210 | 0.09 |
+| ILLINOIS | 24.9 | -0.1 | 148 | 425 | 2,178 | -140 | 0.07 |
+| INDIANA | 27.0 | 11.7 | 163 | 537 | 2,412 | -28 | 0.11 |
+| LOUISIANA | 25.2 | 11.3 | 138 | 549 | 3,500 | -312 | 0.11 |
+| MICHIGAN | 26.5 | 11.2 | 158 | 458 | 2,280 | -37 | 0.08 |
+| MINN | 23.2 | -3.1 | 146 | 439 | 1,782 | -79 | 0.08 |
+| MS | 24.3 | 10.3 | 122 | 404 | 3,500 | -265 | 0.07 |
+| TEXAS | 25.1 | 11.3 | 147 | 784 | 3,500 | -132 | 0.17 |
+
+A virtual trade earns the **spread** s = DA − RT per MWh (INC earns +s, DEC earns −s). Its distribution is what
+matters for sizing:
+
+| Hub | mean s | median s | median abs(s) | p95 abs(s) | p99 abs(s) | p99.9 abs(s) | max abs(s) | std | excess kurtosis |
+|---|---|---|---|---|---|---|---|---|---|
+| ARKANSAS | 0.43 | 1.29 | 2.6 | 21.0 | 66 | 371 | 3,327 | 35.4 | 3,165 |
+| ILLINOIS | 0.96 | 2.14 | 4.0 | 31.3 | 92 | 345 | 2,081 | 30.2 | 1,064 |
+| INDIANA | 0.58 | 2.26 | 4.0 | 32.5 | 100 | 430 | 2,283 | 33.9 | 1,013 |
+| LOUISIANA | 0.45 | 1.65 | 2.8 | 23.9 | 81 | 506 | 3,328 | 43.1 | 1,728 |
+| MICHIGAN | 0.59 | 2.35 | 3.9 | 30.7 | 98 | 379 | 2,180 | 31.7 | 1,007 |
+| MINN | 0.32 | 1.85 | 4.7 | 35.0 | 95 | 368 | 1,723 | 30.2 | 561 |
+| MS | 0.72 | 1.37 | 2.6 | 21.4 | 68 | 321 | 3,202 | 33.8 | 3,322 |
+| TEXAS | 0.04 | 1.58 | 2.8 | 25.3 | 89 | 619 | 3,473 | 62.2 | 1,979 |
+
+**What this says:**
+- A **typical** hour moves only $2.6–4.7/MWh, but the standard deviation is $30–62 and the excess kurtosis is 560–3,300
+  (a normal distribution has 0). The risk is concentrated in rare hours: the maximum is 400–1,300 times the median.
+- The mean spread is slightly **positive** at every hub ($0.04–0.96): DA is on average a little above RT, so a
+  naive always-INC strategy earns a small premium and occasionally suffers huge losses (RT spikes).
+- Spikes cluster in named events: the worst day for an always-INC position is 2022-12-23 (Winter Storm Elliott) and for
+  always-DEC 2021-02-18 (Winter Storm Uri).
+
+### 2. Hub volumes: how much virtual trading happens at a hub in an hour
+
+MISO does not publish volume by location. The cleared-bids report lists every cleared virtual bid (MW, cleared
+price, INC/DEC, anonymous participant code) but not where it was placed. A bid was attributed to a hub when, in that
+hour, the hub was **the only one of ~2,400 locations** with exactly that price (to the cent). Checks:
+- The report's price is the DA **ex-ante** LMP: on 2024-06-15 100 % of cleared bids matched an ex-ante node price
+  and 86 % matched an ex-post one, so the attribution uses ex-ante prices.
+- All hub-matched bids carry a blank Region field (hubs span regions), so a blank Region is required too.
+- Hub-hours where another location shares the hub's price are **unobservable** and are left out, not counted as zero.
+  Only 25–48 % of hub-hours are observable, and those hours may differ systematically from the rest [a limitation].
+
+Cleared virtual MW in one hub-hour (INC + DEC), observable hub-hours only:
+
+| Hub | observable hub-hours | p10 | **median** | p90 | median DEC / INC | participants (median) | cap, MW | cap as % of median |
+|---|---|---|---|---|---|---|---|---|
+| ARKANSAS | 308 (39 %) | 86 | 161 | 314 | 63 / 84 | 12 | 5.0 | 3.1 % |
+| ILLINOIS | 219 (28 %) | 215 | 490 | 945 | 80 / 306 | 19 | 5.0 | 1.0 % |
+| INDIANA | 307 (39 %) | 428 | 708 | 1293 | 487 / 187 | 22 | 5.0 | 0.7 % |
+| LOUISIANA | 202 (26 %) | 71 | 175 | 374 | 100 / 56 | 12 | 5.0 | 2.9 % |
+| MICHIGAN | 227 (29 %) | 152 | 367 | 716 | 141 / 174 | 13 | 5.0 | 1.4 % |
+| MINN | 374 (47 %) | 196 | 423 | 764 | 214 / 156 | 17 | 5.0 | 1.2 % |
+| MS | 265 (33 %) | 22 | 79 | 182 | 22 / 44 | 8 | 4.0 | 5.1 % |
+| TEXAS | 272 (34 %) | 56 | 160 | 396 | 87 / 55 | 11 | 5.0 | 3.1 % |
+
+**Context:**
+- Market-wide, a median hour clears about **11,800 MW of DEC and 11,600 MW of INC** at all locations.
+- At a hub-hour, a single participant's cleared MW has median **8 MW** (25th pct 1.9, 75th 25, 90th 63).
+- MISO's minimum bid is "at least 0.1 MW, subject to credit limits and Independent Market Monitor (IMM) volume limits"
+  (checked in the *Virtual Trading in MISO* guide). The IMM volume limits are another reason to stay small [values to verify].
+
+### 2b. How many bids clear (round 15)
+
+**What the simulator does.** Clearing is not an assumed fraction. The spec's rule (section 3 of the design spec) is
+all-or-nothing and price-taking: a DEC bid clears in full if its bid price ≥ the historical DA LMP, an INC offer if its
+offer price ≤ the DA LMP. So every bid whose limit price is satisfied is treated as **fully filled**, and every other
+bid as not filled. The simulator does not exist yet (milestone M3); this is its specification.
+
+**Does MISO behave that way?** The cleared-bids report lists every submitted virtual bid-hour with its bid curve (up
+to 9 price/MW blocks) and the cleared MW. On the 33 sample days (2023-01 → 2025-09):
+- About 7.9M rows have no bid curve and 0 MW. They are placeholder rows with nothing submitted, so they are excluded.
+  6.36M real bid-hours remain.
+- On single-block bids, the price rule predicts cleared vs not cleared for **99.5 %** of bid-hours market-wide
+  (95 % CI over days 99.4–99.6 %; worst day 98.9 %) and **100.0 %** at hubs (worst day 99.6 %).
+- Partial fills are rare: 0.16 % of cleared single-block bids on the one day checked in detail (2026-01-15).
+- So the all-or-nothing rule matches MISO's clearing, and "every bid whose limit is met fills" is realistic for
+  bids of ≤ 5 MW.
+
+**How often other traders' bids clear** (mean over days, 95 % bootstrap CI, day range):
+
+| Where | share of bid-hours cleared | MW-weighted share | days |
+|---|---|---|---|
+| All locations | 48.8 % [46.1, 51.4], 34–61 % | 56.2 % [54.3, 58.0] | 33 |
+| Hubs | **72.1 % [70.7, 73.5]**, 63–80 % | 85.6 % [82.7, 88.4] | 33 |
+
+- By side at hubs, MW-weighted: DEC 83.5 %, INC 89.6 %. Market-wide by year: 40.8 % (2023), 51.9 % (2024), 55.6 % (2025).
+- The MW-weighted share exceeds 100 % on one day, because on 3.4 % of bid-hours cleared MW exceeds the largest block
+  (some curves look incremental, not cumulative). The row share is unaffected, so it is the number used.
+- The CI treats days as independent. Only the 15th of each month is sampled and the report starts in 2023, so the
+  real uncertainty is larger than the interval.
+
+**What this means for the bot.** These rates describe *other traders'* limit prices. In the backtest the bot's own
+clearing rate is an **output**, set by its evolved limit prices. A bot with no effective limit (offers at MISO's
+−$500 floor, bids at the $1,000 cap) clears 100 %. For capital sizing, 0.721 is only a reference: a bot that bids every
+hub-hour with limits as selective as the typical hub bidder's.
+
+### 3. Liquidity cap: small enough not to move the price
+
+The simulator has no market-impact model, so a bot must stay small next to the hub's cleared virtual volume:
+
+    max_mw_per_hub_hour(hub) = min(5 MW, 5 % of the hub's median cleared virtual MW)
+
+- This gives **5 MW at seven hubs and 4 MW at MS.HUB**, which is 0.7–5 % of the median hub-hour. It is also below the
+  typical single participant at a hub (8 MW), so the bot is a small participant.
+- At the p10 hub-hour (the thinnest 10 %), 5 MW is 1–22 % of cleared volume (22 % at MS). The report card will flag
+  bots whose P&L comes mostly from thin hours.
+- **Full size** means bidding at the cap in every hour at every hub: **39 MW × 24 h = 936 MWh per day**.
+
+Note: the cap is a property of the **market**, not of capital. That is why, at Stage A, more capital eventually
+cannot buy a bigger position (section 5).
+
+### 4. The sizing rule
+
+A rule like "2 % of capital per trade" has no direct meaning here: a virtual bid is sized in MW, has no purchase price,
+and a bot places up to 192 bids per day (24 hours × 8 hubs). What capital must cover is the **loss on a bad day**.
+So the rule scales every bid a bot makes by
+
+    position_scale = min(1, daily_risk_budget × equity / p99_daily_loss_at_full_size)
+
+- `p99_daily_loss_at_full_size` is the 1-in-100-day loss of the full-size position, on the worse of always-INC and
+  always-DEC. In backtests it is the point-in-time trailing estimate (section 4b). The table below uses the whole
+  2019–2025 sample and is **calibration only**.
+- `daily_risk_budget` = **2 %** by default: a 1-in-100 day costs at most 2 % of equity.
+- The evolved size slot of each bot (spec section 7) still chooses a fraction of this; the rule only sets the ceiling.
+- Equity is used, not starting capital, so positions shrink after losses and grow after gains.
+
+Full-size daily P&L, 2019-01 → 2025-09 (benchmark positions at the caps):
+
+| Position | mean day | 1-in-100 day loss | 1-in-1,000 day loss | worst day | worst 5 days | worst 20 days |
+|---|---|---|---|---|---|---|
+| always INC | +474 | 27,897 | 118,855 | 492,173 (2022-12-23) | 503,873 | 484,372 |
+| always DEC | -474 | 19,351 | 69,479 | 176,554 (2021-02-18) | 380,617 | 373,652 |
+
+The worst single day is **17.6×** the 1-in-100 day. A risk budget based on the 1-in-100 day therefore still lets
+a tail day cost about 35 % of equity at full size. That is intended: it keeps loss limits and the death rule meaningful.
+
+Solving for when bids reach full size, full-sample (calibration): **C_full = 27,897 / 0.02 = $1.39M**. Point-in-time, it varies from $0.52M to $2.24M (section 4b).
+
+### 4b. Look-ahead in the sizing rule (round 15)
+
+**What version 1 did.** The $27,897 figure is the full-sample 1-in-100-day loss (2019-01-01 → 2025-09-21, including
+Uri and Elliott). No backtest existed yet, so it was used only for this analysis, the CLI printout and the explorer.
+But `capital.py` claimed "measured on trailing data only" with no code behind it. That is now fixed:
+- **`src/evobots/sizing.py`** computes the estimate point-in-time. Bids for operating day D are placed on D−1, and
+  final RT prices post about 5 days late, so the newest usable day is **D−6**. The window is the 365 most recent
+  visible days.
+  - **Warm-up fallback:** with fewer than 90 visible days the estimate is `None`, and `position_scale(None) = 0`, so
+    the bot does not trade ("do nothing"). From 90 to 365 days the window expands. In the full 2005–2026 run this
+    affects only mid-2005; in this 2019+ sample it is 2019-01-01 → 2019-04-05 (95 days).
+- **The full-sample value is renamed `CALIBRATION_ONLY_FULL_SAMPLE_P99_USD`**. It lives only in `cli.py`, and a test
+  fails if any other module uses it. `capital_sweep()` is labelled calibration-only.
+- **Other calibration constants, also fixed across all dates:** the 5 MW liquidity cap (from 2023–2025 volumes) and
+  the default capital (chosen knowing the storms). They carry no information about *when* storms happen, but they were
+  tuned on data that includes them. The sealed hold-out was not used.
+
+**How the numbers change** (trailing p99, worse of INC/DEC; C_full = p99 ÷ 2 %):
+
+| Decision day | trailing p99 | C_full | note |
+|---|---|---|---|
+| sample range | $10.4k (2019-07-14) – $44.8k (2025-08-03), median $24.2k | $0.52M – $2.24M, median $1.21M | full-sample constant: $27.9k, $1.39M |
+| 2021-02-13 (before Uri) | $12,261 | $0.61M | calm year, so bids were at full size going into Uri |
+| 2021-02-18 (Uri's worst day) | $12,261 | $0.61M | the storm is not yet visible |
+| 2021-02-25 (Uri visible) | $18,777 | $0.94M | |
+| 2021-03-20 | $24,859 | $1.24M | |
+| 2022-02-26 (Uri leaves the window) | $16,787 | $0.84M | |
+| 2022-12-23 (Elliott's worst day) | $31,519 | $1.58M | 2022 was already volatile |
+| 2022-12-31 (Elliott visible) | $39,723 | $1.99M | |
+| 2023-12-31 (Elliott leaves the window) | $19,885 | $0.99M | |
+
+![Point-in-time full-size threshold](data/figures/point_in_time_full_size_threshold.svg)
+
+*Round 21: the original figure was not preserved with the design-phase records. This one is redrawn by `tools/check_against_claude_science.py` from the archive downloaded in round 20; it reproduces every number in the table above exactly (`data/claude_science_check.csv`).*
+
+**Storm-day losses at $1.5M:**
+- Elliott, always-INC: the bid scale is 0.95 (trailing) vs 1.00 (full sample), so the loss is **31.2 %** vs 32.8 %
+  of capital.
+- Uri, always-DEC: full size in both, **11.8 %**.
+- Look-ahead therefore made the rule look slightly *more* conservative before Elliott and made no difference at Uri.
+  The trailing version sizes up in calm years and so enters storms at full size.
+
+**The 2 % budget in practice:**
+- The rule is designed so the worse direction's 1-in-100 day costs 2 %. With the trailing estimate, that threshold is
+  exceeded on **2.2 %** of days (by year 2019 1.9 %, 2020 0.8 %, 2021 1.9 %, **2022 4.7 %**, 2023 0.8 %, 2024 2.2 %,
+  2025 3.0 %), because volatility changes faster than a 365-day window.
+- At $1.5M, days losing more than 2 % of equity: always-INC 0.30 % (full-sample sizing 0.29 %); always-DEC 0.68 % (0.61 %).
+- **2 %** is kept as the default, but the label now says what it delivers: "about 1 day in 50 beyond the estimate,
+  more in volatile years", not a guarantee.
+
+### 5. The conditions, and the capital range each allows
+
+**Correction (round 15).** The first version of this table printed "$0.59/MWh" as if it were the full-size figure.
+It was not: `capital_sweep()` divided the $50k yearly fixed cost by **cleared** MWh per year,
+
+    cleared_MWh_per_year = position_scale × 936 MWh/day × 365 × cleared_share_of_hub_hours
+
+with `cleared_share_of_hub_hours = 0.25`. That 0.25 was **an assumption**, not measured from the data. It is one
+overall number (not per hub or per hour): the share of all hub-hours in which the bot holds a cleared position.
+At full size that is 85,410 MWh/year, so $50,000 / 85,410 = $0.585/MWh. At full volume (every hub-hour cleared,
+341,640 MWh/year) the figure is $50,000 / 341,640 = **$0.146/MWh**, as an independent check calculation also found.
+The parameter is now named, documented, and shown under three values:
+
+Capital sweep, 2 % budget, 5 MW cap, $50k fixed yearly costs (full-sample sizing; calibration only):
+
+| Capital, $ | bid size (% of cap) | fixed $/MWh, share 1.0 | fixed $/MWh, share 0.721 | fixed $/MWh, share 0.25 | worst 20 days, % of capital | headroom above $1M floor / worst 20-day loss, point-in-time sizing |
+|---|---|---|---|---|---|---|
+| 250,000 | 18 % | 0.82 | 1.13 | 3.27 | 34.7 | below floor |
+| 500,000 | 36 % | 0.41 | 0.57 | 1.63 | 34.7 | below floor |
+| 750,000 | 54 % | 0.27 | 0.38 | 1.09 | 34.7 | below floor |
+| 1,000,000 | 72 % | 0.20 | 0.28 | 0.82 | 34.7 | below floor |
+| 1,250,000 | 90 % | 0.16 | 0.23 | 0.65 | 34.7 | 20.0 % / 29.6 % |
+| 1,400,000 | 100 % | 0.15 | 0.20 | 0.59 | 34.6 | 28.6 % / 26.4 % |
+| 1,500,000 | 100 % | 0.15 | 0.20 | 0.59 | 32.3 | 33.3 % / 24.6 % |
+| 2,000,000 | 100 % | 0.15 | 0.20 | 0.59 | 24.2 | 50.0 % / 18.4 % |
+| 3,000,000 | 100 % | 0.15 | 0.20 | 0.59 | 16.1 | 66.7 % / 12.3 % |
+| 5,000,000 | 100 % | 0.15 | 0.20 | 0.59 | 9.7 | below floor |
+
+**(1) Fixed costs ≤ $1 per cleared MWh.** The floor capital is
+
+    C_min = F × p99 / (budget × $1/MWh × 936 × 365 × share)        (capital_floor_for_fixed_costs)
+
+| Interpretation | share | cleared MWh/year at full size | fixed $/MWh at full size | C_min (full-sample p99 $27.9k) | C_min (trailing p99, median $24.2k / max $44.8k) |
+|---|---|---|---|---|---|
+| Full volume: every hub-hour bid and cleared | 1.000 | 341,640 | 0.146 | **$204k** | $177k / $328k |
+| Cleared volume: every hub-hour bid, clearing at other traders' hub rate (section 2b) | 0.721 | 246,421 | 0.203 | **$283k** | $245k / $455k |
+| Previous assumption: selective bot | 0.250 | 85,410 | 0.585 | $817k | $707k / $1,313k |
+| Very selective bot | 0.100 | 34,164 | 1.46 | never | never |
+
+- Below a cleared share of **14.6 %**, fixed costs exceed $1/MWh even at full size, **whatever the capital**. The
+  selectivity axis of the MAP-Elites map reaches such bots, so condition (1) cannot be guaranteed by capital for every
+  niche at Stage A. Fitness charges fixed costs, so those bots pay them honestly.
+- Per-MWh charges (MISO fees, RSG uplift [rates to verify at M0]) scale with MWh, so capital does not change their
+  share of P&L. MISO clears in an auction, so there is no bid-ask spread.
+
+**(2) Liquidity.** The 5 MW cap holds at every capital. Capital above the full-size threshold sits idle. With
+point-in-time sizing that threshold is not a constant: $0.52M–$2.24M over 2019–2025 (section 4b).
+
+**(3) Losses stay meaningful → capital ≤ ~$4.8M** (worst 20 days at full size, $484k, stays above 10 % of capital).
+
+**(4) MISO eligibility, net worth route → capital > $1M.** This is one of seven routes, not a hard requirement (section 6b). Since round 16 it is an optional absolute `ruin_floor_usd`, and the default floor is relative.
+
+**(5, made explicit in round 15) Tail headroom for the individual career.** Version 1 relied on this criterion
+without stating it. Starting equity minus the $1M floor must exceed the largest 20-day loss as a share of equity,
+measured on the benchmark positions with **point-in-time** sizing (section 4b). Across 2019–2025 that loss is
+**26.4 %** of equity at $1.4M, from always-DEC in the window ending 2021-03-08 (Uri). It falls as capital rises,
+because bids hit the liquidity cap more often.
+
+**Is $1.5M the lowest round step meeting the conditions?**
+
+| Conditions required | full-volume interpretation | cleared-volume (0.721) interpretation | 0.25 assumption |
+|---|---|---|---|
+| (1)–(4), the four original conditions | **$1.05M** (binding: the $1M floor) | **$1.05M** | **$1.05M** |
+| (1)–(5), adding tail headroom (point-in-time sizing) | **$1.40M** | **$1.40M** | **$1.40M** |
+| (1)–(5) with full-sample sizing (the look-ahead version) | $1.35M | $1.35M | $1.35M |
+
+So **no**: under the four original conditions alone, $1.5M is not the lowest step under either interpretation. An earlier
+version of this analysis said it was. $1.05M meets them, but an individual there is forced out after a 4.8 % drawdown, i.e. after about two
+1-in-100 days. $1.5M is justified only with condition (5).
+
+### 6. Recommended default: still $1,500,000, with the reason corrected
+
+- **$1.40M** is the lowest $50k step that satisfies all five conditions with point-in-time sizing: headroom
+  28.6 % > worst 20-day loss 26.4 %, a margin of 2.2 points.
+- **$1.5M** adds margin: headroom 33.3 % vs 24.6 %, a margin of 8.7 points. It is recommended over $1.40M for three reasons:
+  1. the trailing estimate under-predicts tails (section 4b: its 1-in-100 threshold is exceeded on 2.2 % of days, not 1 %);
+  2. condition (5) was measured on 2019–2025 only; the 2005–2018 training years (e.g. the 2014 polar vortex) are not yet checked;
+  3. $1.5M is a round number.
+- If the minimum that the data supports is preferred, **$1.40M** is defensible. Both are allowed by the slider, and the explorer warns below $1.36M.
+- Fixed costs at $1.5M: **$0.146/MWh** at full volume, **$0.203** at the measured hub clearing rate, $0.585 at 25 %.
+
+**Interactive range unchanged:** $250k–$5M, step $50k. The individual preset now warns when headroom is below the
+26.4 % tail loss (below about $1.36M) as well as at or below $1M.
+
+### 6b. The ruin floor: a separate setting (round 16)
+
+**The MISO rule, checked in the document.**
+- **Source:** MISO FERC Electric Tariff, Attachment L (Credit Policy), version 56.0.0, effective June 3, 2024
+  (`cdn.misoenergy.org`, downloaded 2026-09-28), Section III.B "Demonstration of Appropriate Person Status". It reads:
+  an applicant "can demonstrate 'appropriate person' status by submitting financial statements which show they have a
+  net worth exceeding $1 million or total assets exceeding $5 million."
+- **It is one route among several.** MISO's *Minimum Participation Requirements* page lists seven:
+  1. an energy business;
+  2. a governmental entity;
+  3. financial statements (the $1M / $5M rule);
+  4. a cash deposit over $5M;
+  5. a corporate guaranty from an appropriate person;
+  6. an irrevocable letter of credit covering the exposure;
+  7. appropriate-person status shown some other way.
+- **Minimum capitalization** is a separate test, in Section III.C.
+- **Correction:** rounds 14–15 said MISO "requires" more than $1M of net worth. That is too strong. The rule is
+  confirmed, but it is not a hard floor for every trader.
+- **Not checked:** whether version 56.0.0 is still the current version.
+
+**What the code does now.**
+- `ruin_floor_fraction` (default **2/3**) gives a **relative** floor: the career ends when equity falls to 2/3 of
+  starting capital, i.e. after a **33.3 % drawdown**.
+- `ruin_floor_usd` (default unset) gives an **absolute** floor if one is set. `1000000` reproduces the round-14
+  behaviour and is described as "inspired by MISO's eligibility rule".
+- An absolute floor that leaves under 10 % of starting capital to lose is **rejected** as an error.
+- The default does not depend on the MISO rule.
+
+**Why relative by default.** An absolute $1M floor either kills or nearly kills the bot on day one below about
+$1.1M, which is most of the $250k–$5M range. It is also nearly irrelevant at $5M, where it allows an 80 % drawdown.
+Clamping the range to above $1.1M would remove the question under study ("what capital makes sense"). A relative
+floor keeps the career's meaning ("stop after losing a third") the same at every capital, which is what makes
+capitals comparable. The 33.3 % value equals the round-14 headroom at $1.5M, so the default run is unchanged.
+
+| Starting capital | $250,000 | $1,050,000 | $5,000,000 |
+|---|---|---|---|
+| Relative floor (default, 2/3) | $166,667 | $700,000 | $3,333,333 |
+| Headroom | 33.3 % | 33.3 % | 33.3 % |
+| Worst 20-day loss, point-in-time sizing | 50.4 % | 34.5 % | 8.2 % |
+| Verdict | a storm like Uri can end the career (warning) | just fails, by 1.2 points (warning) | survives; drawdown limits rarely bind (warning) |
+| Absolute $1M floor instead | **rejected**: below the floor on day one | **rejected**: 4.8 % headroom | $1M floor, 80 % headroom |
+
+**Why the worst 20-day loss depends on capital.** Small accounts are sized by the risk budget alone, and going into
+Uri the trailing estimate came from a calm year. Large accounts are capped by liquidity, so they are relatively smaller.
+- Values from 2019–2025: $250k–$500k 50.4 %; $1.0M 36.0 %; $1.1M 33.2 %; $1.5M 24.6 %; $2M 18.4 %; $3M 12.3 %; $5M 8.2 %.
+- The table is stored as `WORST_20_DAY_LOSS_BY_CAPITAL` and used only for warnings.
+
+**Effect on the default.** With the relative floor, the lowest $50k step at which headroom exceeds the worst 20-day
+loss is **$1.10M** (33.3 % vs 33.2 %, a 0.1-point margin). $1.5M keeps a margin of 8.7 points (33.3 % vs 24.6 %),
+and its bids are at full size on 80.6 % of days (53.0 % at $1.21M). $1.5M is kept, and that value does not
+depend on the MISO rule. With the absolute $1M floor set, $1.5M still passes (33.3 % vs 24.6 %).
+
+### 7. Leverage and margin: yes, a separate setting, and the risk budget is the real one
+
+MISO virtuals have no margin loan. Collateral is set by Attachment L as
+
+    collateral = daily Virtual MWh Limit × MPD × 2 days      (MPD ≥ $12/MWh)
+
+**Why this matters:**
+- **Collateral is small next to the risk.** At full Stage A size (936 MWh/day) and MPD $12, MISO asks for only
+  **$22,464**, 1.5 % of $1.5M. The worst day costs $492k, **22×** the collateral. Collateral bounds nothing
+  economically at Stage A. Losses beyond it are paid from the rest of equity at settlement [settlement timing to verify],
+  so the simulator must mark equity daily, not only collateral.
+- **The MPD.** Attachment L defines it as the greater of "the highest differential between the Day-Ahead and Real-Time
+  Locational Marginal Prices at the 50th percentile over the previous twelve (12) months", reset each May, and a minimum
+  of $12.00/MWh (checked in the PDF). At the hubs alone that differential ran $2.3–8.3/MWh in 2020–2025. MISO takes the
+  highest over all locations, so the true MPD can be above $12; use MISO's published value [verify at M0].
+- **The leverage-like choice is how much of equity may be lost on a bad day.** That is `daily_risk_budget`, separate
+  from `starting_capital_usd`. Doubling the budget has the same effect on risk as halving capital, until the liquidity
+  cap binds. Keeping the two apart allows the question "same trader, more aggressive" without changing the career floor.
+- `credit_share` (share of capital pledged as collateral, default 25 %) sets the MISO Virtual MWh Limit. At Stage A it
+  allows about 15,600 MWh/day, 16× more than liquidity allows, so it never binds here. It is kept because it will at
+  stages D and C, and because it models MISO's rules.
+- **Interaction with the career floor.** For an individual, the capital that can really be lost is
+  starting capital − $1M. At the default that is $500k, or about 1.0 worst Elliott day at full size. The risk budget,
+  not capital, is what an aggressive bot evolves against.
+
+### 7b. Storm sensitivity: fitness with and without storm days (round 16)
+
+`src/evobots/storms.py`, `fitness_with_and_without_storms(daily_pnl, starting_capital, storm_windows=None,
+ruin_floor_usd=0, rf_annual=0)`, is a **reporting** helper, never used for selection.
+- It keeps the bot's own daily returns (P&L ÷ previous equity) and sets the returns on storm days to zero.
+- It recompounds with the ruin floor.
+- It reports F = ln(W_T/W_0) − rf·T with all days, without all storms, and without each storm alone.
+- So it measures "same bot, flat on storm days", not "a world without storms".
+
+**Default windows**, chosen from the data: every day within ±7 days of the event on which the worse-direction
+full-size benchmark loss exceeded its full-sample 99th percentile ($36,382):
+- **Uri:** 2021-02-15 → 02-19 (5 days, losses $76k–$177k per day at full size);
+- **Elliott:** 2022-12-23 → 12-25 (3 days; $492k on the 23rd, $52k on the 25th).
+
+Any other `{name: (first, last)}` windows can be passed.
+
+**On the benchmarks at $1.5M** (point-in-time sizing, 2 % budget, relative floor $1M):
+
+| Benchmark | F, all days | F, without storms | Uri's contribution | Elliott's contribution | Ruined? |
+|---|---|---|---|---|---|
+| always-INC | 0.540 | 0.684 | +0.069 | −0.212 | no |
+| always-DEC | −0.411 | −0.409 | −0.002 | 0.000 | yes (2022-01-21) |
+
+The always-INC benchmark's ~6.7-year log-growth is 0.14 lower because of the storms. Nearly all of that is Elliott.
+A bot that ranks high only because of Uri will show a large positive "Uri contribution".
+
+### 7c. Proposal (not implemented): a per-bot size gene
+
+**Gene.** Each bot carries one number g ∈ [0.05, 1.0] (mutated by ×exp(N(0, 0.2)), clipped to the range). On every
+bid, the bot's MW become
+
+    MW(hub, hour, day) = floor_to_0.1( g × position_scale(day) × cap(hub) ),   0 if below MISO's 0.1 MW minimum
+    position_scale(day) = min(1, daily_risk_budget × equity(day−1) / p99_bot(day))
+
+**Bounds, and what each guarantees.**
+1. **g ≤ 1 and position_scale ≤ 1**, so MW ≤ cap(hub). The liquidity cap can never be exceeded.
+2. **g ≥ 0.05**, so the gene cannot switch a bot off. Not trading is the job of the formula's `when` rules;
+   otherwise a bot could hide in a niche by never trading.
+3. **The daily budget.** The current p99 is the worse of **always-INC and always-DEC**. A bot that mixes directions
+   across hubs can lose more: the absolute bound (every hub-hour on the losing side) has a full-sample p99 of
+   $43,418 vs $27,897 (**1.56×**; median 1.41× and maximum 8.79× on trailing data). So even today, with g = 1, the
+   2 % budget is **not guaranteed** for mixed-direction bots. With a gene, `p99_bot` would become the larger of:
+   - the bot's own trailing 365-day p99 loss at g = 1 (point-in-time, from its own simulated positions), and
+   - 1.0× the single-direction benchmark p99 (so a bot with little history is not sized up).
+
+   Then g × budget is the budget actually used, and g ≤ 1 keeps it within the daily budget, up to estimation error
+   (the trailing estimate is exceeded on 2.2 % of days).
+
+**What would be tested before adding it.**
+1. **Invariants (property tests):** for random bots and genes, MW ≤ cap at every hub-hour; MW ∈ {0} ∪ [0.1, cap];
+   the budget-exceedance rate at g < 1 is no larger than at g = 1.
+2. **Does it add variety or just saturate?** Measured already on always-INC at $1.5M: F rises monotonically with g
+   (0.126 at g = 0.1, 0.306 at 0.25, 0.502 at 0.5, 0.523 at 0.75, 0.540 at 1.0). The 2 % budget is below the
+   Kelly size, so log-growth selection will push profitable bots to g ≈ 1. The gene would then mostly add variety
+   among weak bots. MAP-Elites would be run with and without it on synthetic data first, and the gene added only if the
+   archive's g values do not collapse to 1.
+3. **Planted-signal test:** on synthetic data with a known edge, the gene must not change which bots are found, only
+   their size.
+4. **Storm sensitivity:** check whether small-g bots are simply storm-avoiders (compare `storm_contribution` across g).
+
+### 8. Implementation
+
+| File | What it holds |
+|---|---|
+| `src/evobots/config/capital.py` | `CapitalSettings` (frozen dataclass): defaults, bounds, validation, formulas, `warnings()`. Round 16 added: `ruin_floor_fraction` (default 2/3), `ruin_floor_usd` (optional absolute), `effective_ruin_floor_usd()`, `headroom_fraction()`, per-hub caps `hub_caps_mw()` / `hub_liquidity_mwh_per_day()` (936 MWh/day), the volume constants `HUB_MEDIAN_CLEARED_VIRTUAL_MW`, and the calibration table `WORST_20_DAY_LOSS_BY_CAPITAL` with `worst_20_day_loss_fraction()`. |
+| `src/evobots/sizing.py` | point-in-time `trailing_p99_daily_loss()` (365 days, newest usable day D−6, 90-day warm-up), `trailing_p99_series()`, `simulate_benchmark_equity()` |
+| `src/evobots/storms.py` | **new**: `fitness_with_and_without_storms()`, `storm_days()`, `DEFAULT_STORM_WINDOWS` (reporting only) |
+| `src/evobots/config/__init__.py` | `load_capital(config_path, overrides)`: code defaults < TOML `[capital]` < command line |
+| `src/evobots/cli.py` | `python -m evobots.cli capital [config] --starting-capital … --ruin-floor-fraction … --ruin-floor-usd …`. It now prints the per-hub caps (936 MWh/day), the ruin floor and the headroom. |
+| `configs/10_miso_hubs.toml` | the `[capital]` table |
+| `tools/capital_explorer.html` | sliders for capital, risk budget, cap, fixed costs, cleared share, ruin-floor share (or an absolute floor), and career; caps rounded to 0.1 MW as in `capital.py` |
+| `tools/capital_analysis.py` | rebuilds every number here. Round 16 added `explorer_expected()`, the Python twin of the explorer. |
+| `tests/` | `test_capital.py` (14), `test_sizing.py` (9), `test_floor_caps_storms.py` (**17, new**), 40 in total |
+
+The new tests include:
+- the relative floor at $250k / $1.05M / $1.5M / $5M;
+- an absolute floor below 10 % headroom being rejected;
+- the default not depending on the MISO rule;
+- the **CLI/analysis match**: the settings' per-hub footprint must equal the analysis value of 936 MWh/day; the volume
+  constants must equal `docs/hub_volume_stats.csv`; the CLI must print "936 MWh" and never "960";
+- the storm helper checked by hand (log 0.9 for a −10 % storm day; sizing fractions kept; ruin reported; the input
+  series not mutated; custom windows).
+
+### 9. What is measured and what is still assumed (updated in round 16)
+
+**Measured from MISO data or documents:**
+- hub price and spread distributions (2019-01 → 2025-09);
+- hub cleared virtual volume (33 days, attributable hub-hours only);
+- clearing rates and the accuracy of the price rule;
+- the trailing p99 path and storm-window behaviour;
+- storm-day contributions for the benchmarks;
+- the worst 20-day loss as a function of capital;
+- the mixed-direction tail ratio (1.56× full sample);
+- **Attachment L III.B, the $1M net worth / $5M assets route (confirmed in v56.0.0)**;
+- the $12 minimum MPD, the 2-day VMEW and the 0.1 MW minimum bid.
+
+**Assumed (not measured):**
+1. **$50k/year fixed costs.**
+2. **The bot's cleared share of hub-hours.** It is an output of each bot; 1.0 / 0.721 / 0.25 are scenarios.
+3. **The ruin floor of 2/3 of starting capital** (a 33.3 % drawdown). A design choice matching the round-14 headroom
+   at $1.5M, not a measured behaviour of traders.
+4. **The benchmark positions** as the stress test. Mixed-direction bots can lose up to 1.56× more on a 1-in-100 day,
+   so the 2 % budget is not guaranteed for them (section 7c).
+5. **The 2 % budget, 365-day window, 90-day warm-up and 5-day RT lag.** The lag is from one observation.
+6. **The 5 MW / 5 % liquidity cap** as a stand-in for "no price impact". The volumes are from 2023–2025 and cover
+   25–48 % of hub-hours.
+7. **Storm windows** (±7 days of the named events, p99 threshold): a rule of thumb.
+8. **Whether Attachment L v56.0.0 is the current version**, and the unverified MISO parameters (fees, RSG, the
+   published MPD, IMM limits, settlement timing).
+9. **The explorer is not run-tested in a browser.** Expected values are in section 10.
+10. **Tails before 2019:** see section 11.
+
+### 10. Expected values for checking the explorer in a browser (round 16)
+
+Computed by `tools/capital_analysis.py: explorer_expected()`, a line-by-line Python twin of the explorer's
+`update()`. Explorer settings: 2 % risk budget, 5 MW cap, $50k fixed costs, **cleared share 0.72** (the slider's
+default), ruin-floor share 0.667, absolute floor blank. These use the full-sample p99, i.e. calibration only.
+
+| Capital | Share of cap used | Fixed cost per cleared MWh | Worst 20 days, % of capital (full-sample sizing) | Ruin floor | Headroom | Worst 20 days, point-in-time (table) |
+|---|---|---|---|---|---|---|
+| $1,500,000 | 100.0 % | $0.203 | 32.3 % | $1,000,000 | 33.3 % | 24.6 % |
+| $1,050,000 | 75.3 % | $0.270 | 34.7 % | $700,000 | 33.3 % | 34.5 % |
+| $5,000,000 | 100.0 % | $0.203 | 9.7 % | $3,333,333 | 33.3 % | 8.2 % |
+
+- Full-size footprint: **936 MWh/day** in all three cases.
+- At cleared share 1.0, the fixed cost is $0.146 (at $1.5M and $5M) and $0.195 (at $1.05M).
+- The old stated values ($0.59/MWh, 32.3 %) were computed at a 0.25 share. The 32.3 % is unchanged, since it does not
+  depend on the share; the $0.59 was stale.
+- Warnings expected: at $1.5M, none. At $1.05M, the headroom warning. At $5M, the "worst 20-day loss is under 10 %"
+  and "capital well above the full-size point" warnings.
+
+### 11. Does the breach rate hold before 2019? (optional check, round 16)
+
+**Data.** Hub DA/RT prices 2015-03-01 → 2018-12-31 from MISO's monthly `_da_expost_lmp_csv.zip` /
+`_rt_lmp_final_csv.zip` archives: the same builder, file format and hub names as 2019+.
+- Seven of the eight hubs are complete from 2015-03.
+- **MS.HUB starts in 2017-12**, so before that the footprint is 35 MW (840 instead of 936 MWh/day) instead of 39 MW.
+- 2005–2014 was not checked. Those files use an older format, and only four hubs (MINN, ILLINOIS, MICHIGAN,
+  CINERGY/INDIANA) have consistent definitions there.
+- The run stops at 2025-09-21, so the hold-out stays sealed.
+
+**Result** (trailing 365-day p99, D−6 visibility, 90-day warm-up; the target is 1 %):
+
+| Period | days | breach rate |
+|---|---|---|
+| 2015-06 → 2018-12 | 1,307 | **1.38 %** |
+| 2019 → 2025-09 | 2,456 | 2.12 % (2.16 % in round 15, which started cold in 2019) |
+| 2015-06 → 2025-09 | 3,763 | 1.86 % |
+
+By year: 2015 0.9 %, 2016 1.1 %, 2017 1.6 %, 2018 1.6 %, 2019 1.6 %, 2020 0.8 %, 2021 1.9 %, **2022 4.7 %**, 2023 0.8 %,
+2024 2.2 %, 2025 3.0 % (`docs/trailing_breach_rate_by_year_2015_2025.csv`).
+
+**Reading.**
+- The estimator under-predicts in every period except the calm years (2015, 2020, 2023).
+- 2015–2018 is closer to the target (1.4 %) than 2019–2025 (2.1 %). The recent period is more volatile, so the
+  2.2 % figure is not a 2019–2025 artefact; if anything it is the pessimistic end.
+- The largest 2015–2018 full-size loss was $68.7k (2018-01-18), about one-seventh of Elliott's $492k.
+- So the worst 20-day table (section 6b), measured on 2019–2025, is not undercut by 2015–2018.
+
+## Formulation §1: capital and sizing
+
+> **Source document:** `docs/maths.md`. The formulas of the capital analysis, each with a worked example, its function and its test.
+
+### 1.1 The sizing rule
+s(D) = min(1, b · W(D−1) / L₉₉(D)), and s = 0 when L₉₉ is not yet available (warm-up).
+- Full size is reached at C_full = L₉₉ / b.
+- **Worked example:**
+  - b = 0.02 and the full-sample L₉₉ = $27,897, so C_full = $1,394,850;
+  - at W = $1.5M: s = min(1, 30,000 / 27,897) = 1;
+  - at W = $250k: s = 5,000 / 27,897 = 0.1792.
+- **Function:** `evobots.sizing.position_scale`; `CapitalSettings.full_size_capital_usd`.
+- **Run as a doctest** (`pytest` collects the examples in this file):
+
+  ```python
+  >>> from evobots.sizing import position_scale
+  >>> round(position_scale(250_000, 27_897, 0.02), 4)
+  0.1792
+
+  ```
+- **Tests:** `tests/test_sizing.py::test_position_scale_rules`, `tests/test_calibration_tables.py::test_capital_sweep`.
+
+### 1.2 Caps, footprint and benchmark P&L
+- **Cap at hub h:** cap_h = round₀.₁( min(M, φ · median_h) ), with M = 5 MW and φ = 0.05. MISO's bid step is 0.1 MW; halves round up.
+- **Footprint:** Σ_h cap_h × 24 MWh/day.
+- **INC P&L of q MW in one hour:** q · (DA − RT).
+- **Worked example:**
+  - MS.HUB: min(5, 0.05 × 79.0) = 3.95 → 4.0 MW; every other hub gets 5 MW;
+  - footprint (7 × 5 + 4) × 24 = **936 MWh/day**;
+  - before MS.HUB existed (to 2017-11): 35 × 24 = 840.
+- **Function:** `CapitalSettings.hub_caps_mw`, `CapitalSettings.full_size_mwh_per_day`, `evobots.calibration.full_size_benchmark_daily_pnl`.
+- **Tests:** `tests/test_capital.py::test_full_size_is_936_not_960_mwh_per_day`, `::test_full_size_before_ms_hub_existed_is_840_mwh_per_day`, `::test_caps_are_five_mw_except_ms_hub`.
+
+### 1.3 Collateral and the Virtual MWh Limit
+- **Collateral** (Attachment L): L_MWh × max(MPD, 12) × VMEW, with VMEW = 2 days ([market_rules.md](#miso-market-rules-for-virtual-trading) §4.1).
+- **Limit the pledged credit supports:** L_MWh = c · C / (max(MPD, 12) · 2), where c is the credit share.
+- **Worked example:**
+  - 936 × 12 × 2 = **$22,464**;
+  - with c = 0.25 and C = $1.5M: 375,000 / 24 = **15,625 MWh/day**, 16.7 × the footprint.
+- **Function:** `CapitalSettings.virtual_mwh_limit`.
+- **Tests:** `tests/test_capital.py::test_collateral_at_full_size_is_22464_usd`, `::test_virtual_mwh_limit_at_defaults_is_about_15600`.
+
+### 1.4 The point-in-time 1-in-100-day loss
+L₉₉(D) = max( Q₉₉(−x), Q₉₉(x) ) over x_t for t ∈ [D−6−364, D−6]. The window expands from the start; with fewer than 90 visible days, L₉₉ is undefined and s = 0.
+- Q₉₉ is the 99th percentile with linear interpolation (NumPy's default; it reproduces the design-phase values exactly).
+- D−6 is the newest operating day whose final RT price is known at the decision on D−1 ([market_rules.md](#miso-market-rules-for-virtual-trading) §2.2).
+- **Worked example** (2019 cold-start sample):
+  - the first estimate exists for D = 2019-04-06;
+  - on Uri's worst day, D = 2021-02-18, L₉₉ = $12,261 (the storm is not yet visible);
+  - on 2021-02-25 it is $18,777.
+- **Function:** `evobots.sizing.trailing_p99_daily_loss`, `trailing_p99_series`.
+- **Tests:** `tests/test_sizing.py::test_trailing_p99_equals_claude_science_on_every_day`, `::test_section_4b_table`, `::test_look_ahead_changing_the_five_newest_days_changes_nothing`, `::test_breach_rate_by_year_2015_2025`.
+
+### 1.5 The worst k-day loss as a share of equity
+worst = max over i of ( −Σ_{t=i}^{i+k−1} p_t ) / W_i, where p_t is the sized P&L and W_i the equity before day i; k = 20.
+- **Worked example:** at C = $1.5M with point-in-time sizing, always-DEC, the run ending 2021-03-08 (Uri) costs **24.57 %** of equity. The headroom to a $1M floor is 33.3 %, so the default survives.
+- **Function:** `evobots.sizing.worst_rolling_loss_fraction` with `simulate_benchmark_equity`.
+- **Tests:** `tests/test_sizing.py::test_worst_20_day_loss_point_in_time`, `tests/test_calibration_tables.py::test_headroom_trailing`.
+
+### 1.6 Fitness with and without storm days
+F = ln(W_T / W_0) − r_f · T. Returns are r_t = p_t / W_{t−1}, compounded as W_t = W_{t−1}(1 + r_t), with r_t set to 0 on storm days; compounding stops when W falls to or below a floor, if one is set.
+- **Worked example:**
+  - a single −10 % day gives F = ln 0.9 = −0.1054;
+  - always-INC at $1.5M with a $1M floor: F = 0.540, and 0.684 without storms (Uri +0.069, Elliott −0.212).
+- **Function:** `evobots.storms.compounded_fitness`, `fitness_with_and_without_storms`.
+- **Tests:** `tests/test_storms.py`.
+
+### 1.7 Fixed costs per cleared MWh, and the capital they need
+- **Cost per cleared MWh:** cost = F_fixed / (s · 936 · 365 · σ), where σ is the share of hub-hours with a cleared position.
+- **Capital floor:** C_min = F_fixed · L₉₉ / (b · target · 936 · 365 · σ). It is infinite when even full size cannot reach the target.
+- **Worked example:**
+  - F_fixed = $50,000 and σ = 1: 50,000 / 341,640 = **$0.146/MWh**;
+  - C_min for $1/MWh: 50,000 × 27,897 / (0.02 × 341,640) = **$204,140**;
+  - σ = 0.1 gives $1.46/MWh even at full size, so C_min is infinite.
+- **Function:** `evobots.calibration.fixed_cost_usd_per_cleared_mwh`, `capital_floor_for_fixed_costs`.
+- **Tests:** `tests/test_calibration_tables.py::test_fixed_cost_capital_floor`, `::test_capital_sweep`.
+
+## Configuration reference
+
+> **Source document:** `docs/config_reference.md`. Every configuration key, with its meaning, unit, default and bounds.
+
+Every TOML key: meaning, unit, default, bounds, who sets it (`docs/design_spec.md` §13.1) and its source. Loading order: code defaults < the TOML file < command-line flags (`evobots.config.load_capital`).
+
+### `[capital]` (`configs/10_miso_hubs.toml`)
+
+| Key | Meaning | Unit | Default | Bounds | Set by | Source |
+|---|---|---|---|---|---|---|
+| `starting_capital_usd` | money the trader starts with | USD | 1,500,000 (final default, round 25) | 250,000–5,000,000 | "Your choice": change it in the TOML, with `--starting-capital`, or (from M1.5) on the Capital page | [capital_sizing.md](#analysis-of-starting-capital-and-position-sizing) §6 |
+| `daily_risk_budget_fraction` | share of equity a 1-in-100 day may cost; the leverage knob | fraction | 0.02 | 0.005–0.05 | "Your choice" | §4 |
+| `credit_share_fraction` | share of capital pledged to MISO as collateral; sets the Virtual MWh Limit | fraction | 0.25 | 0.05–0.80 | "Your choice" | §7 |
+| `max_mw_per_hub_hour` | absolute cap per hub-hour | MW | 5.0 | 0.1–50 | "Your choice" | §3 |
+| `liquidity_share_fraction` | cap as a share of the hub's median cleared virtual MW | fraction | 0.05 | 0–0.25 | "Your choice" | §3 |
+| `ruin_floor_fraction` | optional relative capital floor (career layer L1) | fraction of starting capital | off | 0–0.9 | "Your choice" | §6b; off by default since round 19 |
+| `ruin_floor_usd` | optional absolute capital floor (career layer L1); must leave ≥ 10 % headroom | USD | off | – | "Your choice" | §6b |
+
+**Not settings** (computed; shown read-only):
+- **From market data:** the hub medians of cleared virtual MW (`docs/data/hub_volume_stats.csv`) and the MPD (Attachment L's formula, at least $12/MWh).
+- **From the trader's account:** collateral, the Virtual MWh Limit in use, the position scale, and the trailing 1-in-100-day loss.
+
+Command-line flags: `--starting-capital`, `--daily-risk-budget`, `--credit-share`, `--max-mw-per-hub-hour`, `--ruin-floor-fraction`, `--ruin-floor-usd` (`python -m evobots.cli capital --help`).
+
+### `[data]` (`configs/10_miso_hubs.toml`)
+
+| Key | Meaning | Unit | Default | Bounds | Who sets it | Source |
+|---|---|---|---|---|---|---|
+| `is_miso_redistribution_allowed` | whether shareable bundles may contain MISO-derived files | true/false | false | – | "Your choice"; switch on only with MISO's written permission | [data_sources.md](#data-sources-and-their-terms) §3 (decided round 25) |
+
+## Specification §10: the career model and fitness
+
+> **Source document:** `docs/design_spec.md`. The default removal rule, the optional career layers, and the fitness by which strategies are ranked.
+
+### 10.1 Default career: an individual (round 13; death rule changed in round 19)
+A one-person trading company that meets MISO's entry rules. Prop trader and hedge fund are optional presets in `configs/careers/`.
+
+**Default death = out of money (decided in round 19).** A trader dies when it can no longer post MISO's collateral for even the smallest possible bid (0.1 MW for one hour; `market_rules.md` §4). In practice that is equity at or near zero.
+- When equity is positive but too small for the bids a trader wants, the bids are **cut to what its credit allows**. It is not killed.
+- **Every other layer below is optional and off by default.** It can be switched on in the config or in a career preset.
+- The exact definition (decided round 20, R19-4): (a) above. A **"MISO-eligible" preset** also kills below MISO's minimum capitalization ($500k tangible net worth for a non-FTR trader, Attachment L §III.C). The rejected alternative, equity ≤ 0, ignores collateral.
+- **Consequences:**
+  - with proportional sizing (§13), equity shrinks towards zero rather than through it, so deaths come mainly from single storm days (Elliott cost 31.2 % at full size);
+  - far fewer traders die than under the old 2/3 floor;
+  - log-growth fitness (§10.2) still punishes deep drawdowns, because ln(W) falls fast as W shrinks;
+  - `capital_sizing.md`'s headroom and "lowest $50k step" numbers used the 2/3 floor, so they now describe the optional floor preset;
+  - M0 step zero still runs the 40 tests unchanged; the default changes afterwards, with test updates logged.
+
+**Capital floor vs drawdown limit: two different controls.**
+- A **capital floor** is about the **level** of wealth: "below $X I may not, or should not, trade." Example: MISO's minimum capitalization. It ignores the path.
+- A **drawdown limit** is about the **path**: "stop after losing Y % from my peak." It is self-discipline relative to the high-water mark.
+- Example: a trader that grew to $3M and falls to $2M is down 33 % from its peak. It trips a 30 % drawdown limit while still far above a $1M floor.
+
+| Layer | Real-world cause | Rule | Default |
+|---|---|---|---|
+| **L0 Out of money** | cannot post collateral | as above → **death** | **on** |
+| **L1 Capital floor** | eligibility or prudence | equity ≤ `effective_ruin_floor_usd()` → death. Relative floor (e.g. 2/3 of starting capital) or absolute `ruin_floor_usd` (e.g. MISO's $500k minimum capitalization); an absolute floor leaving < 10 % headroom is rejected. Basis: Attachment L §III.B–C (`market_rules.md` §5) | off |
+| **L2 Personal loss limit** | "stop if I lose 40 % from my peak" | hard stop at an evolved drawdown limit | off |
+| **L3 Quitting after poor results** | family, stress, doubt | monthly hazard `h = logistic(β0 + β1·cumPnL + β2·R6m + β3·DD + β4·Age)`. Fit β so that a population of *losing* baseline bots (random bots after costs) reproduces about **44 % / 24 % / 15 % survival at 1 / 2 / 3 years**. Poor results raise h; long survival lowers it. A `persistence` parameter models a stubborn trader. | off. Basis: Barber, Lee, Liu, Odean & Zhang (2020), *Learning, Fast or Slow* (Taiwanese day traders), doi 10.1093/rapstu/raz006. The working paper (Oct 2017) says "survival rates at one, two, and three years are 44%, 24% and 15%" for day traders who traded at least 10 days, losers and winners together (obs., round 27) |
+| **L4 Opportunity cost and overspecialisation** | the edge is gone; T-bills pay better after fixed costs | Page's CUSUM on monthly returns in excess of (risk-free + fixed costs ÷ capital); a signal retires the bot (it also catches regime-specific bots) | off. Basis: sequential analysis |
+| **L5 Peers** | – | other traders' behaviour | off for individuals; on for prop trader and hedge fund |
+
+- **Fixed yearly costs** of running the company (audit, accounting, MISO admin charges, data): $50k/year **assumed**. M0 estimates the real amount: MISO's published participant fees (hard numbers) plus clearly labelled assumptions for the rest.
+- **L3 caveat** (state it in reports): the data are Taiwanese stock day traders, not capitalised power traders. The calibration targets the direction and speed of quitting, not their overconfidence.
+- **Prop trader preset:** firm capital, a tight daily loss limit (e.g. 2 %), a maximum drawdown (e.g. 10 %), peers on.
+- **Hedge fund preset:** an investor-withdrawal hazard calibrated to about 14 % yearly attrition for managed futures (Getmansky, Lo & Mei 2004: attrition "to a high of 14.4% per year on average for managed futures funds", TASS 1994–2004; abstract read round 27); two losing years raise the risk; peers on.
+- **Citation status:** the earlier "Chan, Getmansky, Haas & Lo 2005" logit citation and "Brown, Goetzmann & Park 2001" were **not** verified in the design phase, and one was flagged as unsupported in review. Neither is relied on.
+
+### 10.2 Fitness
+$$F = \mathbb{E}_{\text{career}}\big[\ln(W_T/W_0)\big] - r_f T - \mu\cdot\text{size}$$
+- Expected log-growth of the account in excess of the risk-free rate, under the career model, minus a small parsimony penalty on formula size.
+- **Log-growth punishes over-leverage by itself:** growth ≈ μ − σ²/2, so excess growth is zero at 2× Kelly and negative beyond.
+- **L3 enters as an expected survival probability** `S = ∏(1 − h_t)`, so fitness stays deterministic (when L3 is switched on). L0 and, when switched on, L1, L2 and L4 are hard stops.
+- **QD gives choice, not protection.** Risk control comes from fitness and the career model.
+- **Storm sensitivity** (reporting only, `storms.py`): F with and without Uri (2021-02-15..19) and Elliott (2022-12-23..25).
+
+---
+
+## Formulation §4: the market simulator
+
+> **Source document:** `docs/maths.md`. Clearing, fees with netting, daily limits and removal.
+
+Notation: for trader k, day D, hour h and location n: side σ ∈ {+1 DEC, −1 INC, 0}, limit b, full-size power m (MW), position scale s, DA price P^DA, RT price P^RT.
+
+### 4.1 Clearing and P&L
+- **Cleared:** c = 1 when σ = +1 and P^DA ≤ b, or σ = −1 and P^DA ≥ b; else 0. Hours without both prices do not trade.
+- **Power bid:** q = ⌊10 · s · m⌋ / 10 MW (MISO's 0.1 MW step; below it is no bid).
+- **Gross P&L:** Σ_{h,n} c · σ · q · (P^RT − P^DA). DEC earns RT − DA, INC earns DA − RT.
+- **Function:** `evobots.simulate.settlement.settle` (fast) and `settle_reference` (readable).
+- **Tests:** `tests/test_settlement.py::test_fast_kernel_agrees_with_reference`, `::test_simulator_equals_the_calibrated_sizing_module`, `::test_real_benchmarks_reproduce_capital_sizing` (worst days $492,173 and $176,554; storm fitness 0.540 and −0.411).
+
+### 4.2 Fees with MISO's netting
+With net(n, h) = Σ cleared DEC MW − Σ cleared INC MW at node n:
+- admin = r_A · Σ_n |net(n, h)|; DA RSG = r_D · Σ_n max(net, 0); DDC = r_R(h) · max(−Σ_n net, 0) ([market_rules.md](#miso-market-rules-for-virtual-trading) §3.2).
+- **Worked example** (rates of 2024, estimates: r_A = $0.0902, r_D = $0.05, r_R = $0.11): 2 MW DEC at one hub and 5 MW INC at another in one hour pays 0.0902 × 7 + 0.05 × 2 + 0.11 × 3 = **$1.0614**. In 2010 (r_R = $1.80) the same hour pays **$6.1314**.
+
+  ```python
+  >>> import datetime
+  >>> from evobots.simulate.fees import CostTable, hourly_fees_usd
+  >>> table = CostTable.estimates()
+  >>> round(hourly_fees_usd([2.0, -5.0], table.rates_for_day(datetime.date(2024, 1, 1))), 4)
+  1.0614
+  >>> round(hourly_fees_usd([2.0, -5.0], table.rates_for_day(datetime.date(2010, 6, 1))), 4)
+  6.1314
+
+  ```
+- **Function:** `evobots.simulate.fees.hourly_fees_usd`, `CostTable`. **Test:** `tests/test_settlement.py::test_fee_netting_matches_the_rules`.
+
+### 4.3 Daily limits: the trader's cap and the Virtual MWh Limit
+The scale is cut so that submitted MWh (cleared or not) stay within both limits:
+s' = s · min(1, cap_k / (s · Σ m), c · W / (MPD · 2) / (s · Σ m)).
+- **Worked example:** W = $10,000, credit share c = 0.25, MPD $12: the limit is 2,500 / 24 = 104.2 MWh. Bidding 5 MW at 192 hub-hours (960 MWh) at s = 1 is cut to 0.5425 MW per bid, rounded down to **0.5 MW**, so **96 MWh** are submitted.
+- **Test:** `tests/test_settlement.py::test_credit_limit_cuts_bids_instead_of_refusing_them`.
+
+### 4.4 Death: out of money (L0)
+Dead from the day equity ≤ 0.1 MW × MPD × 2 days = **$2.40** (at the $12 floor): it can no longer post the smallest bid's collateral. Equity then stays frozen.
+- **Function:** `AccountRules.out_of_money_equity_usd`. **Test:** `tests/test_settlement.py::test_out_of_money_death_freezes_the_account`.
+
+## Formulation §5: the career model and fitness
+
+> **Source document:** `docs/maths.md`. Fitness, the quit hazard fitted by simulated moments, the CUSUM rule and its run length, quitting as optimal stopping, and survival analysis.
+
+### 5.1 Fitness
+F = E[ln(W_τ/W₀) − r_f·τ] − μ·size, with τ the end of the career (window end, a hard stop, or an L3 quit), r_f the FRED DTB3 log return per day summed over the days traded, and μ = 0.002 per tree node. With L3 on: E = Σ_m S_{m−1} h_m g_m + S_M g_M, where g_m is the excess log growth to month m and S_m = Π_{j≤m}(1 − h_j).
+- **Worked example:** a trader with 3 nodes ending at W_T = $1.65M from $1.5M, r_f = 0, no L3: F = ln(1.1) − 0.006 = **0.0893**.
+- **Function:** `evobots.career.model.apply_career`. **Tests:** `tests/test_career.py::test_default_career_is_out_of_money_only`, `::test_fitness_is_deterministic_with_the_quit_hazard`.
+
+### 5.2 L3 quit hazard, fitted by simulated moments
+h_m = logistic(β₀ + β₁·cum + β₂·r6 + β₃·dd + β₄·age). β₂ = −1, β₃ = 1 and β₄ = −0.3 per year are assumptions (three moments cannot identify five coefficients). β₀ and β₁ minimise Σ_k (S̄(12k) − target_k)² for targets 44 %, 24 % and 15 % (Barber et al. 2020), with bootstrap standard errors.
+- **Function:** `evobots.career.hazard.fit_quit_hazard`. **Test:** `tests/test_career.py::test_quit_hazard_reproduces_the_survival_targets` (within 2.5 points on a simulated losing population).
+
+### 5.3 L4: Page's CUSUM and its average run length
+S_m = max(0, S_{m−1} + k − z_m), signal when S_m > h, with z the standardised monthly excess return over (r_f + fixed costs ÷ capital). Siegmund: ARL ≈ (e^{−2Δb} + 2Δb − 1)/(2Δ²), Δ = k − μ, b = h + 1.166 (b² when Δ = 0).
+- **Worked example:** k = 0.5, h = 4: ARL 338 months while the edge is a full standard deviation (μ = 1), and 8.3 months once it is gone (μ = 0). 3,000 simulated careers per case agree within 6 %.
+
+  ```python
+  >>> from evobots.career.sequential import siegmund_average_run_length
+  >>> round(siegmund_average_run_length(1.0, 0.5, 4.0)), round(siegmund_average_run_length(0.0, 0.5, 4.0), 1)
+  (338, 8.3)
+
+  ```
+- **Threshold chosen for one false retirement per 10 years (ARL 120 months) when the edge is intact,** and the detection delay once it is gone:
+
+  | Edge (σ per month) | k | h | Delay (months) |
+  |---|---|---|---|
+  | 0.25 | 0.25 | 9.79 | 35.9 |
+  | 0.25 | 0.50 | 30.83 | 62.0 |
+  | 0.50 | 0.25 | 4.72 | 16.0 |
+  | 0.50 | 0.50 | 9.79 | 19.9 |
+  | 1.00 | 0.25 | 2.13 | 6.7 |
+  | 1.00 | 0.50 | 3.01 | 6.4 |
+
+  A small edge takes years to tell apart from none: the honest consequence of monthly data. The L4 default (k = 0.5, h = 5) is a documented choice, off unless switched on.
+- **Function:** `evobots.career.sequential` (CUSUM, Siegmund, simulation, Shiryaev–Roberts, Bayesian online change-point detection). **Tests:** `tests/test_career.py::test_siegmund_approximation_matches_simulation`, `::test_cusum_and_shiryaev_roberts_detect_a_lost_edge`, `::test_bocpd_puts_the_change_where_it_happened`.
+
+### 5.4 Quitting as optimal stopping
+V_n(m) = max(0, m + E[V_{n+1}(m′)]), m′ ~ N(m, s_n² − s_{n+1}²), s_n² = 1/(1/s₀² + n/σ²). The trader stops when its posterior mean edge falls below the threshold b_n.
+- **Worked example:** with two months left, b₀ solves m + mΦ(m/√v) + √v φ(m/√v) = 0. With one month left, b = 0.
+- **Function:** `evobots.career.stopping.stopping_thresholds`. **Test:** `tests/test_career.py::test_stopping_threshold_against_a_two_month_hand_solution`.
+
+### 5.5 Survival of careers
+Kaplan–Meier S(t) = Π(1 − d_i/n_i), Greenwood variance; Cox h(t|x) = h₀(t)e^{βx} (Breslow partial likelihood, Newton–Raphson); Schoenfeld-residual check of proportional hazards.
+- **Worked example:** durations 2, 3, 3⁺, 5, 6⁺, 6 give S = 0.833, 0.667, 0.444, 0.222.
+- **Function:** `evobots.career.survival`. **Tests:** `tests/test_career.py::test_kaplan_meier_and_greenwood_by_hand`, `::test_cox_recovers_a_known_coefficient`.
+
+# Part VII. The strategy representation
+
+A strategy has three components:
+- a **genome**: strongly typed, unit-checked formula trees and a small set of numeric genes;
+- **source code**: a standalone Python program generated from the genome, which parses back into the same genome and is required by test to bid exactly as the vectorised engine bids;
+- a **life**: an account, a history of bids, offspring and, possibly, a removal.
+
+The representation was chosen against a range of alternatives drawn from the genetic-programming literature, from neural networks to self-replicating machine code. Language-model mutation of source code was rejected because such a model has been trained on text describing the very period being simulated: a hindsight leak.
+
+## Specification §9: the strategy
+
+> **Source document:** `docs/design_spec.md`. The genome, the skeleton, the formula language, identity and lineage, the founding strategies, variation, and a size gene considered and not adopted.
+
+"Bot" and "trader" mean the same thing; the app says **trader**.
+
+### 9.1 The trader as an organism (round 19)
+A trader has three parts:
+
+| Part | What it is | Where it is shown |
+|---|---|---|
+| **Genome** | its slot trees (§9.2–9.3) and numeric genes, as canonical JSON; this is what evolution changes | Trader page → "Tree" |
+| **Source code** | a standalone, standard-library Python module `trader_<trader id>.py`, **generated from the genome when the trader is born**. It is the literal executable code: `python trader_R12-184213.py --inputs day.csv` prints that day's bids | Trader page → **View code** (syntax-highlighted, Download) |
+| **Life** | its account, bids, equity curve, offspring, and death cause and date if it died | Trader page → "Life" |
+
+- **Code and engine agree exactly.** The fast engine (NumPy/Numba) is an optimisation; the generated file is the reference. An equivalence test on many random days checks they give identical bids. This test moves from M9 to **M4**; the generator in M4 is the same one `export-bot` uses (§14.6).
+- **Why evolution edits the tree and not the text:** a random edit to Python text almost never gives a program that runs. Editing typed syntax trees guarantees every child is a valid, well-typed program (strongly typed GP: Montana 1995, *Evolutionary Computation* 3(2), doi 10.1162/evco.1995.3.2.199). The code is printed from the tree, so the two are always the same organism.
+- The generated file starts with a header: id, name, parents, the operator that created it, birth evaluation and run, the input list with units, and a plain-English reading of each slot.
+- **Code ⇄ genome round trip (round 20):** the generated dialect parses back into a genome. A trader's file can be edited, or a new one written; if it passes the grammar and unit checks it joins a Refine run as a founder labelled `founder:human`.
+- **The trader language** is one typed grammar file, `bots/grammar.py`, shown on its own Docs page. Typed GP (Montana 1995) and grammar-guided GP search the same way here; the grammar form doubles as documentation (`docs/design_rationale.md` A1).
+- **Rejected representations,** with reasons in `docs/design_rationale.md` A1: self-replicating machine code (Tierra, Avida), linear and Cartesian GP, PushGP, neural networks, and **language-model mutation** of source code (ELM, FunSearch), which has the same hindsight leak as news-reading (round 9) and breaks offline running and byte-identical resume.
+
+Example of the generated form (illustrative, not a real trader):
+```python
+"""Trader R12-184213 "amber-heron". Generated by evobots 0.1 from genome 7c2e9a41d0….
+Parents: R12-179022 (subtree mutation of `score`). Born at evaluation 18,402 of run R12.
+"""
+def decide(row):
+    """Return (side, limit_price_usd_per_mwh, size_mw) for one location-hour, or None."""
+    is_where = row.loc_type in {"Hub", "Loadzone"} and row.spread_std_28d > 18.0
+    is_when = 14 <= row.hour <= 19 and not row.holiday
+    if not (is_where and is_when):
+        return None
+    score = row.spread_mean_28d - 0.4 * row.cdd_fcst
+    ...
+```
+
+### 9.2 Skeleton (every bot has exactly these slots)
+```
+Bot "7c2e"
+  where : loc_type in {Hub, Loadzone} and spread_std_28d > 18.0 $/MWh     boolean formula
+  when  : hour in 14..19 and not holiday                                  boolean formula
+  score : spread_mean_28d - 0.4 $/MWh/°F·day * cdd_fcst                   number formula ($/MWh)
+  side  : DEC if score > +4.0, INC if score < -4.0, else no bid           evolved thresholds
+  price : limit = da_last ± 15 $/MWh                                      evolved offset
+  size  : 2 MW × min(1, |score| / 10)                                     evolved scale, ≤ cap
+  risk  : ≤ 50 MW/day total; pause 5 days after a 3 % daily loss          evolved within hard caps
+```
+- A positive `score` means the bot thinks RT will exceed DA.
+- Every bot prints exactly like this, in two modes (display names by default, code names optionally), and saves as JSON. JSON must round-trip exactly.
+- **No learning inside a bot.** It adapts only through its trailing inputs. Evolution does the learning.
+
+### 9.3 Formulas
+- **Strongly typed GP trees of at most about 15 nodes per slot.**
+- **Primitives:**
+  - feature names and constants;
+  - `+ − ×`, protected `÷` (÷0 → 0), `min`, `max`, `abs`;
+  - `> <`, `and or not`, `in {…}` (categories appear only inside `in`);
+  - `if … then … else`.
+- **Unit checking:** `+ − > <` need matching units; `× ÷` combine units. `spread + temperature` cannot be built.
+- **Evaluation:** vectorised over (day, hour, location), with sub-expression caching across the population.
+- **Operators:** see §9.6.
+- **Why not neural nets or a linear weight vector:** opacity and overfitting with about 20 years of data, versus no "only when" conditions (round 9).
+
+### 9.4 Identity, names and lineage (round 19)
+- **Trader id (changed round 20):** run number + birth number, e.g. `R12-184213`. Unique by construction and ordered by birth. (Round 19's 8-hex genome hash would give about 116 colliding pairs per million traders, and it confused twins: two traders with identical genes but different parents and births.)
+- **Genome id:** SHA-256 of the canonical genome JSON, shown as the shortest unique prefix of at least 10 hex characters. Identical genomes share it, and the Trader page says "same genes as R9-55120"; their evaluations on the same window are reused, not repeated.
+- **Behaviour id:** a hash of the trader's bids on a fixed reference window, so different code with identical behaviour is recognised. It is used to skip neutral children (§9.6) and to count **distinct behaviours** as trials in G2.
+- **Name:** two words derived from the trader id (e.g. `amber-heron`). It is for memory, not uniqueness; the id is always shown beside it, and search matches either.
+- **Phylogeny panel** on the Evolution page: surviving lineages, depth of the most recent common ancestor, lineage length, phenotypic volatility (Dolson et al. 2020, *Artificial Life* 26(1)). It warns when the archive descends from one recent ancestor.
+- **Birth record** for every evaluated trader, in `runs/<run>/lineage.sqlite`: trader id, genome id, behaviour id, name, run, evaluation number, **generation** (lineage depth = 1 + the deepest parent's), parent ids, operator, the random seed of the operation, founder origin, the training window, fitness, niche, offspring count, alive/dead, death cause and date. About 200 bytes per trader.
+- **Genomes stored** for every trader that ever entered the archive and all of its ancestors. Any other trader is **regenerated exactly** from its parents, operator and seed (runs are deterministic, §11.1), so nothing is lost.
+- **Lineage crosses runs:** a Refine run (§11.5) records the parent run's trader as a parent.
+- **Traders page:** search by id prefix, name, feature used, founder, operator, niche, generation, alive/dead and fitness range.
+- **Trader page:** View code, tree, life, "What did it see?" (§6.4), parents (clickable), a descendants tree, and the family's improvement history (each step where a descendant beat its ancestor, and which mutation did it).
+
+### 9.5 Starting population: founders (round 19; R19-3 in §17.3)
+**Decided (round 20): mixed**, about 90 % random and 10 % named founders.
+- **Random (changed round 20):** well-typed trees by **PTC2** (Luke 2000, *IEEE Trans. Evol. Comput.* 4(3)), which builds trees with a chosen size distribution: sizes spread evenly up to the slot limit. It replaces ramped half-and-half, which controls depth but not size.
+- **Control run (round 20):** every reported result includes a run **without founders**, so the report shows whether founders helped instead of assuming it (seeding helps some algorithms and not others: Friedrich & Wagner 2015).
+- **Human founders:** traders written or edited by hand (§9.1), labelled `founder:human`.
+- **Founders:** hand-written traders, each tagged `founder:<name>` with its reason:
+
+| Founder | Rule | Why |
+|---|---|---|
+| `always_inc` | INC at every hub-hour | mean DA − RT is slightly positive at every hub (§13); a DA premium persists in MISO (Birge, Hortaçsu, Mercadal & Pavlin 2017, MIT CEEPR WP 2017-003, read in round 18) |
+| `always_dec` | DEC at every hub-hour | the mirror; profits in RT spikes |
+| `persistence` | repeat the sign of the last visible spread | baseline (§12.1) |
+| `premium_follow` | side = sign of `spread_mean_28d` | bets the recent average premium continues |
+| `premium_fade` | the opposite | bets it reverses |
+| `heat_dec` | DEC on high-`cdd_fcst` afternoons | hypothesis: hot days surprise RT upward [unverified] |
+| `wind_inc` | INC when `wind_fcst × wind_cap_region` is high | hypothesis: windy days push RT down [unverified] |
+
+- Founders are small (a few nodes) so the parsimony penalty treats them fairly.
+- The report shows whether the winning lineages descend from founders or from random trees. That says whether human ideas helped.
+- The O2 optimizer joins as a further seed later (§20.5).
+
+### 9.6 Mutation and crossover (round 19)
+
+| Part of the genome | Operator | How random |
+|---|---|---|
+| tree structure (`where`, `when`, `score`) | **subtree mutation**: replace a random subtree by a new random well-typed subtree | node chosen at random; new subtree by ramped half-and-half |
+| single nodes | **point mutation**: swap a node for one of the same type and arity (`>`↔`<`, `+`↔`−`, a feature for another with the same unit) | uniform over the allowed swaps |
+| tree size | **hoist / shrink**: replace a subtree by one of its own subtrees, removing code | bloat control (Luke & Panait 2006 compare methods, *Evolutionary Computation* 14(3), doi 10.1162/evco.2006.14.3.309) |
+| two parents | **size-fair crossover** (round 20): subtrees of similar size swapped in the same slot, types matched | Langdon 2000, *Genet. Program. Evolvable Mach.* 1; limits growth. Plain subtree crossover is often no better than mutation (White & Poulding 2009, doi 10.1007/978-3-642-01181-8_19: crossover "does not significantly outperform mutation on most of the problems examined"; Angeline 1997, doi 10.1007/BFb0014804, on crossover as macromutation; checked round 27), so crossover stays a minority operator |
+| constants in trees | **Gaussian**, σ = 2 %, 10 % or 30 % of the feature's historical inter-quantile range (chosen by the bandit below), clipped to its range | |
+| category sets | add or remove one member | |
+| numeric genes (side thresholds, price offset, size scale, risk settings) | **iso+line-DD by default** (round 20): a step along the line between two elites plus a small Gaussian (Vassiliades & Mouret 2018, arXiv 1804.03906: "directional variation" accelerates MAP-Elites) | |
+| (later) all continuous genes | **CMA-ME** emitter (Fontaine, Togelius, Nikolaidis & Hoover 2019, arXiv 1912.02400) | |
+
+- **Never mutated:** hard caps (MW cap, out-of-money rule, data visibility), the skeleton shape, the type and unit system.
+- **Randomness is seeded:** NumPy PCG64, one stream per worker; the seed of each operation is stored with the child, so every mutation is random and exactly reproducible.
+- **Operator rates adapt (round 20):** a multi-armed bandit picks the operator (and one of three constant step sizes: 2 %, 10 %, 30 % of the inter-quantile range), rewarding operators whose children enter or improve the archive. Each keeps a floor probability of 5 %. Basis: bandit selection of emitters in MAP-Elites improves quality, diversity and data efficiency (Cully 2021, arXiv 2007.05352); adaptive operator selection (Thierens 2005; Fialho et al. 2010). The bandit's draws are seeded, so runs stay byte-reproducible. Starting weights: subtree 0.25, point 0.20, constant 0.30, hoist 0.10, crossover 0.15. The Evolution page shows each operator's success rate.
+- **Neutral children are skipped (round 20):** a child whose behaviour id equals its parent's is not evaluated; the operator retries up to 5 times.
+- **Rejected:** geometric semantic operators (children grow fast and become unreadable); gradient fitting of constants (fitness is not differentiable); language-model mutation (§9.1).
+- **Size limit** about 15 nodes per slot, plus the parsimony term in F (§10.2). The combination is the most effective bloat control in Luke & Panait 2006 (*Evol. Comput.* 14(3)).
+
+### 9.7 Size gene: proposed, not adopted
+- **Proposal:** g ∈ [0.05, 1], with `MW = floor_to_0.1(g × position_scale × cap)`, and 0 if below 0.1 MW.
+- Mixed-direction bots would need sizing on their own trailing p99. Their tail is up to 1.56× the single-direction benchmark (full sample; median 1.41×, maximum 8.79× trailing).
+- **Not added**, because F rises monotonically in g for always-INC (0.126 at g = 0.1 … 0.540 at g = 1), so the gene would likely saturate at 1.
+- **Before adopting it:** invariant property tests, a saturation test on synthetic MAP-Elites runs, a planted-signal test, and a storm-avoider check (`capital_sizing.md` §7c).
+
+---
+
+## Rationale: representation, initialisation, identity and variation
+
+> **Source document:** `docs/design_rationale.md`. The literature behind each element of the representation, with the alternatives considered and the reasons for each choice.
+
+### A1. What a trader is: representation and its own code (Q1)
+
+**The question:** What makes each trader an organism? Does it have its own executable code that can be opened with a button?
+
+**Options found in the literature:**
+
+| Option | What it is | For | Against |
+|---|---|---|---|
+| **Typed tree GP** (Montana 1995) | programs as syntax trees; every function has argument and return types, and only well-typed trees are created | "enforces data-type constraints", avoiding "unnecessarily large search times and/or unnecessarily poor generalization" (montana1995, abstract); trees print directly as readable code | bloat (trees grow without gain); crossover can act like random macro-mutation (angeline1997, "Comparing subtree crossover with macromutation": the experiments "support the hypothesis that the building block hypothesis is not descriptive of the operation of subtree crossover", abstract) |
+| **Grammar-guided GP** (whigham1995; survey mckay2010) | a grammar defines the language; trees are derivations of it | the whole trader language lives in one readable file; units are grammar categories | same search behaviour as typed GP; no extra benefit here beyond documentation |
+| **Grammatical evolution** (oneill2001) | an integer string is mapped through a grammar into a program | simple genome | small genome changes can make large program changes: "many neighboring genotypes do not correspond to neighboring phenotypes" (rothlauf2006, abstract); harder to trace why a child differs |
+| **Linear GP** (brameier2007) | a sequence of register instructions | fast to run | hard to read; much non-functional code |
+| **Cartesian GP** (miller2000) | a fixed-size graph of nodes | reuses sub-expressions; neutral drift | hard to read as a rule |
+| **PushGP** (spector2002) | stack-based programs with types, loops and self-modification | very general | far more power than a daily bid rule needs; hard to read |
+| **Self-replicating machine code** (Tierra: ray1991; Avida: ofria2004) | each organism *is* executable code that copies itself and mutates | the literal "organism with its own code"; Avida is a platform for "self-replicating and evolving computer programs" (ofria2004, abstract) | built to study evolution, not to find good trading rules; most mutants do not work; unreadable |
+| **Neural networks** (e.g. NEAT, stanley2002) | evolving network weights and topology | flexible | opaque. Rudin argues for "models that are interpretable in the first place" for high-stakes decisions (rudin2019, abstract). Rejected in round 9 for opacity and overfitting with ~20 years of data |
+| **Language-model mutation of source code** (ELM: lehman2022; FunSearch: romeraparedes2024) | a language model proposes code edits; an evaluator keeps the good ones | edits the literal source; ELM with MAP-Elites produced "hundreds of thousands of functional examples of Python programs" (lehman2022, abstract) | **hindsight leak**: a language model has read about 2005–2026 markets and can steer rules toward known history, the same reason news-reading was rejected in round 9; needs the internet or a large local model (breaks offline, §14.4); not byte-reproducible (breaks the resume test, §11.1) |
+
+**What GP trading studies report** (why readable, constrained rules and honest testing matter):
+- Allen & Karjalainen (1999) evolved trading rules for the S&P index: positive excess returns after costs in one test period (1970–89), but "using data for other periods since 1929, the rules … do not lead to excess returns after transaction costs" (allen1999, abstract).
+- Neely, Weller & Dittmar (1997, neely1997) found "strong evidence of economically significant out-of-sample excess returns" to GP rules for six exchange rates, 1981–1995 (working-paper abstract). Their 1999 intraday follow-up: "When realistic transaction costs and trading hours are taken into account, we find no evidence of excess returns" (Neely & Weller, 1999 draft, abstract; round 27), the same lesson as `paper_digest.md`: costs belong in the fitness.
+- Bhattacharyya, Pictet & Zumbach (2002, bhattacharyya2002) built domain knowledge into GP for FX trading models (a symmetry property, a risk-adjusted fitness) and report "more robust performance" (Semantic Scholar summary of the abstract; the claim is about robustness, not out-of-sample profit).
+- Chen & Navet (2007, chen2007) proposed testing GP traders against random-search baselines to tell an efficient market from an inefficient algorithm: if GP shows no ability "superior to a random search or a random trading behavior" there is no point investing further in it (Semantic Scholar summary). This supports the "random bots" baseline (§12.1).
+
+**Decision (changed r20 in detail, kept in substance):**
+1. **Typed tree GP with a fixed skeleton**, written as one **typed grammar file** (`bots/grammar.py`): the "trader language", readable on its own page. Types include units, so `spread + temperature` cannot be written. Typed GP and grammar-guided GP give the same search here; the grammar form is chosen because it doubles as documentation.
+2. **The organism's code:** each trader's genome is compiled into a standalone Python file the moment it is born. The **View code** button shows that file. The engine and the file must agree exactly, checked by a test.
+3. **New in r20: the code can be read back.** The generated dialect is parsed back into a genome. A trader's file may be edited (or a new one written), and if it passes the grammar and unit checks it becomes a **founder** in a Refine run, labelled `founder:human`. Seeding GP populations is studied (langdon2000seeding: populations seeded with "perfect" programs still evolve towards general solutions, abstract).
+
+**Rejected:** self-replicating machine code (not built for finding rules; unreadable); neural networks (opaque); language-model mutation (hindsight leak, not offline, not reproducible).
+
+### A2. What traders start with (Q2)
+
+**Options:**
+
+| Option | For | Against |
+|---|---|---|
+| **Ramped half-and-half** (koza1992) | the classic mix of tree shapes | poor control over tree *size*; with a ~15-node limit many trees are cut or rejected |
+| **PTC2** (luke2000ptc) | lets the user "request specific tree sizes" (luke2000ptc, abstract) | slightly more code |
+| **Random only** | no human bias | wastes early evaluations; may never find simple, known strategies |
+| **Seeded with known strategies** (langdon2000seeding; friedrich2015) | starts from sensible traders | seeds can take over the population and reduce diversity (burke2004 analyses diversity measures and their correlation with fitness; title and record checked); the benefit depends on the algorithm: "different optimization algorithms benefit very differently from seeding" (friedrich2015, abstract) |
+
+Why seeding is safer here than in plain GP: in MAP-Elites, a seed can only hold the cells its behaviour falls into; it cannot take over the whole archive (mouret2015 describes the archive as "a map of high-performing solutions at each point in a space defined by dimensions of variation", abstract). Seeds still get offspring through parent selection, which is why a control run is required.
+
+**Decision (changed r20):**
+- **Random trees by PTC2** with sizes spread evenly up to the slot limit, replacing ramped half-and-half;
+- **plus about 10 % named founders**, each with a stated reason (`docs/design_spec.md` §9.5), plus any traders written by hand, labelled `founder:human`;
+- **plus a required control:** every reported result includes a run **without founders** (O8). That shows whether the founders helped, rather than assuming it.
+
+### A3. Identity, names, parents and descendants (Q3)
+
+**Problems found in round 19's own proposal (fixed here):**
+1. **An 8-hex id collides.** With n traders and 32-bit ids, the expected number of colliding pairs is about n²/(2·2³²). For 1 million traders that is about **116**; for 10 million about 11,600 (arith.). Ids must be longer.
+2. **A genome hash is not an individual.** Two lineages can evolve the same genome at different times, from different parents. They are two organisms with identical genes (twins), and their histories must not merge.
+
+**What the literature offers on lineages:**
+- Lineage and phylogeny records are a standard way to understand evolutionary runs.
+- Dolson et al. propose "lineage length, mutation accumulation, and phenotypic volatility", plus phylogeny measures such as "phylogenetic richness … and depth of the most-recent common ancestor" (dolson2020, abstract).
+- Genealogy visualisation in GP: burlacu2013 tracks "genetic fragments" through mutation and crossover (abstract).
+- Population-history analysis: mcphee1999 measures diversity from genetic histories and finds final GP populations keep little of it (GP Bibliography record).
+
+**Decision (changed r20):**
+- **Trader id** = run number + birth number, e.g. `R12-184213`. It is unique by construction, ordered by birth, and short.
+- **Genome id** = SHA-256 of the canonical genome, shown as the shortest unique prefix of at least 10 hex characters (the way git shows commits). Identical genomes share a genome id, and the trader page says "same genes as R9-55120". The full hash is stored. With 10 hex characters (40 bits), 10 million traders give about 45 expected colliding pairs among the *displayed* prefixes, which is why the prefix grows until it is unique (arith.).
+- **Behaviour id** (new) = a hash of the trader's bids on a fixed reference window. Different code with identical behaviour gets the same behaviour id. GP research calls a program's outputs on the test cases its *semantics* (uy2011; moraglio2012). Uses:
+  - children whose behaviour equals their parent's are skipped (no wasted evaluation);
+  - the effective number of trials for the deflated Sharpe ratio (G2) is counted on distinct behaviours.
+- **Name** = two words derived from the trader id, e.g. `amber-heron`. Names are for memory, not uniqueness; the id is always shown next to the name, and search matches either.
+- **Lineage store**:
+  - every trader's birth record (id, parents, operator, seed, window, fitness, niche, death);
+  - full genomes for archive members and all their ancestors;
+  - everything else regenerated exactly from parents + operator + seed.
+- **Phylogeny panel** on the Evolution page: number of surviving lineages, depth of the most recent common ancestor, lineage length and phenotypic volatility (dolson2020). It warns when the whole archive descends from one recent ancestor, a sign the search has narrowed.
+
+### A4. How traders change: mutation and crossover (Q4)
+
+**What the literature says:**
+
+| Topic | Finding | Evidence |
+|---|---|---|
+| Crossover vs mutation | in GP, subtree crossover is often no better than mutation | angeline1997 (above); luke1998 (the revision of Luke & Spector 1997, whose results "were marred by statistical flaws"); white2009: crossover "does not significantly outperform mutation on most of the problems examined" (abstract) |
+| Size-fair crossover | swapping subtrees of similar size limits growth | langdon2000sizefair: "considerably reduced increases in program size and no detrimental effect on GP performance" (abstract) |
+| Bloat control | "the combination of depth limiting with such a punitive method is generally more effective than either alone" | luke2006bloat (abstract) |
+| Tarpeian bloat control | randomly zeroing the fitness of some oversized programs | poli2003tarpeian: "zeroing the fitness of a certain proportion of the offspring that have above average length" (abstract) |
+| Semantic operators | crossover guided by the subtrees' behaviour improves on standard crossover in regression | uy2011 (abstract). *Geometric* semantic GP (moraglio2012) makes children whose size grows fast: its operators "always produce offspring that are larger than their parents", giving "an exponential growth in the size of the individuals" (vanneschi2013, abstract), which would destroy readability |
+| Constants | local optimisation of numeric constants helps GP | kommenda2020 (abstract), but by gradient methods, which the clearing thresholds of this market make unusable |
+| Continuous genes in MAP-Elites | "directional variation" (iso+line-DD), using correlations between elites, accelerates MAP-Elites | vassiliades2018 (abstract) |
+| CMA-ME emitters | CMA-ES self-adaptation combined with a MAP-Elites archive | fontaine2019 (abstract); hansen2001 for CMA-ES itself |
+| Operator rates | adaptive operator selection: adaptive pursuit (thierens2005), bandits (fialho2010) [both memory, verify] | in MAP-Elites, "a bandit algorithm dynamically finds the best selection of emitters" and improves quality, diversity and data efficiency (cully2021, abstract) |
+
+**Decision (changed r20):**
+- **Operators:** subtree mutation, point mutation, hoist/shrink, **size-fair crossover** (replacing plain subtree crossover), Gaussian constant mutation, category-set mutation. For numeric genes, **iso+line-DD by default** (replacing plain Gaussian); CMA-ME emitters later (O8).
+- **Rates adapt:** a **multi-armed bandit** chooses among operators (and among three constant step sizes: 2 %, 10 % and 30 % of the feature's inter-quantile range), rewarding operators whose children enter or improve the archive. Each operator keeps a floor probability of 5 % so none dies out. The bandit's random draws are seeded, so runs stay byte-reproducible. The Evolution page shows each operator's success rate. That answers "how random" with data rather than a fixed table.
+- **Neutral children are skipped:** a child whose behaviour id equals its parent's is not evaluated; the operator retries (up to 5 times). This is a lightweight use of semantics (uy2011); it saves evaluations without growing programs.
+- **Bloat:** a hard size limit (about 15 nodes per slot) plus the parsimony term in fitness, the combination luke2006bloat found most effective.
+- **Rejected:**
+  - language-model mutation (A1);
+  - geometric semantic operators (unreadable children);
+  - gradient constant fitting (non-differentiable fitness).
+
+---
+
+## Initialisation and evolution of strategies
+
+> **Source document:** `docs/explanations/how_bots_evolve.md`. The structure of a strategy, the seventy initial strategies, the variation operators, and the measured lineage of the best strategy.
+
+What every trader is made of, where the first ones come from, how new ones are bred, and what actually happened in run R101 (30,000 traders on MISO data, 2005–2025). Code references are to `src/evobots/`; formulas are in [maths.md](#mathematical-formulation-purpose-and-notation) §5. The search itself is in [qd_explained.md](#the-search-as-implemented).
+
+### 1. One shape for every trader
+A bot does not change while it lives. Its genome is fixed at birth. *Evolution* means its children differ from it. Every trader has exactly the same shape (`bots/trader.py`):
+
+| Part | What it is | Kind |
+|---|---|---|
+| **where** | which location-hours it considers | a true/false formula tree |
+| **when** | a second condition, usually about time | a true/false formula tree |
+| **score** | its forecast, in $/MWh: above 0 means "RT will be above DA" | a number formula tree |
+| **side** | DEC if score > the DEC threshold; INC if score < −(the INC threshold); else no bid | 2 numbers, $0–20/MWh each |
+| **price** | limit = yesterday's DA ± an offset | 1 number, $0–100/MWh |
+| **size** | location cap × size fraction × min(1, \|score\| ÷ a score scale) | 2 numbers |
+| **risk** | the most of its daily footprint it may bid; after a day losing more than X % of equity, sit out N days | 3 numbers |
+
+- **Which parts evolve:** the three formula trees and the eight numbers.
+- **Which parts never do:** the hard limits. Each location's MW cap, death when out of money, and the rule that a bot sees only what was public at 10:30 the day before are outside the genome and cannot mutate.
+
+#### The formula language
+A formula tree is built from (`bots/grammar.py`):
+- **Inputs:** any of the 25 data inputs ([features.md](#feature-catalogue)), such as "average DA − RT spread, last 7 visible days" or "forecast cooling degree-days".
+- **Numbers:** constants, each carrying a unit.
+- **Arithmetic:** `+ − × ÷ min max abs` and `if … then … else`.
+- **Conditions:** `> <`, `and or not`, "location type in {Hub, Loadzone}", "is a holiday", "always".
+
+**Every tree is unit-checked.** °F cannot be added to $/MWh, and the score must come out in $/MWh. So every child that evolution makes is a valid program: evolution edits trees, never Python text. A tree slot holds at most 15 nodes.
+
+**A missing input means no bid.** For example, a hub that did not exist yet has no prices, so a bot never trades on it.
+
+#### The same bot, three ways
+Every bot can be shown three ways:
+- as plain English (the Trader page);
+- as a standalone Python file (`evobots export-bot`), which parses back into the same genome;
+- as canonical JSON, whose SHA-256 is its genome id.
+
+### 2. The starting population (the first 70)
+There is no single standard starting bot. A fresh run's first batch is 70 traders (`qd/run.py`, `starting_children`).
+
+#### 7 hand-written founders (`bots/founders.py`)
+Each is small and has a stated reason:
+
+| Founder | Rule | Why |
+|---|---|---|
+| always_inc | INC at every location-hour | DA has averaged slightly above RT at every hub |
+| always_dec | DEC at every location-hour | the mirror; profits in RT spikes |
+| persistence | follow the sign of the last visible week's spread | the standard baseline |
+| premium_follow | bet the last 28 days' premium continues | premiums persist |
+| premium_fade | bet it reverses | premiums mean-revert |
+| heat_dec | DEC on hot weekday afternoons (forecast cooling degree-days) | hot days may surprise RT upward [unverified hypothesis] |
+| wind_inc | INC when forecast wind × wind capacity is high | windy days may push RT down [unverified hypothesis] |
+
+#### 63 random traders
+- **The trees** are built by PTC2 (Luke 2000), which spreads tree sizes evenly up to 15 nodes. *where* and *when* are left empty ("always") 40 % of the time each; *score* always gets a random formula.
+- **The constants** are drawn from each input's real 5th–95th percentile range.
+- **The numbers** are uniform in their allowed ranges. 30 % of random traders also get a pause rule.
+
+A run without founders (`evobots run --no-founders`) starts from 70 random traders. That is the control experiment for "do the hand-written ideas help?"
+
+A **Refine** run instead starts from one chosen trader and 69 mutants of it.
+
+### 3. How a child is made
+After the first batch, every trader is bred from the map (`qd/run.py`, `bred_children`).
+1. **Pick the operator.**
+   - **What it is:** an adaptive "bandit" (`bots/variation.py`). Each operator has a score that rises when its children enter or improve the map; better operators get chosen more, but none drops below 5 %.
+   - **Starting weights:** constant tweaks 30 %, subtree 25 %, point 20 %, crossover 15 %, hoist 10 %.
+2. **Pick parents.** Two draws from the map's elites, ranked by fitness. With selection pressure p = 0.5, half the draw favours the better elites and half is uniform, so weaker kinds of trader still get children (§11.2).
+3. **Apply the operator:**
+
+   | Operator | What it does |
+   |---|---|
+   | constant (small 2 %, medium 10 %, large 30 %) | nudges one constant by that share of its range; for the numeric genes, also a step toward another elite's values (iso+line-DD, Vassiliades & Mouret 2018) |
+   | subtree | replaces a branch with a new random branch of the same type and unit |
+   | point | swaps one node for a compatible one: `+`↔`−`, `>`↔`<`, `and`↔`or`, an input for another with the same unit |
+   | hoist | replaces a branch with one of its own sub-branches (shrinks the code) |
+   | crossover | swaps in a similar-sized, unit-matched branch from the other parent (size-fair, Langdon 2000) |
+
+4. **Skip copies.** If the child bids exactly like its parent on a fixed reference period, its behaviour id is the same, and it is re-made (up to 5 tries), so no evaluation is wasted on a copy.
+5. **Record it.** Every child gets a birth record: id, parents, operator and random seed. Any trader can be rebuilt exactly from its parents, and a resumed run is byte-identical to an uninterrupted one.
+
+### 4. How a child is judged and kept
+1. **Score it as a career** on the current 5-year training window. It starts with $1.5M and sizes its bids by its own recent worst losses. It pays MISO's fees, can be cut by the daily cap and the credit limit, and dies if it runs out of money. Its fitness is its log growth beyond the risk-free rate, minus 0.002 per formula node, so a simpler rule wins a tie ([maths.md](#mathematical-formulation-purpose-and-notation) §5.1).
+2. **Place it on the map** (`qd/archive.py`). The map is a 10 × 8 grid by *behaviour*:
+   - across, from "only INC" to "only DEC";
+   - up, from "bids on 0.1 % of location-hours" to "bids on all of them".
+
+   The child takes its cell if the cell is empty or if it beats the elite there. That is MAP-Elites (Mouret & Clune 2015): the run keeps the best trader of each *kind*, not just one champion, so the search keeps many different ideas alive.
+3. **The window moves forward a year** once the window's share of the budget is spent (the budget ÷ the number of windows; 2,000 traders in R101). Every elite is re-scored on the new window and the cells are re-decided, so the population has to keep working as the market changes. Each elite is also scored on the year after its window, which the search never trains on.
+
+### 5. What happened in R101 (obs.)
+- **Who made the traders:**
+  - 70 starters: 7 founders and 63 random;
+  - 29,930 bred children.
+- **Operators used:**
+
+  | Operator | Children |
+  |---|---|
+  | small constant | 8,390 |
+  | medium constant | 7,250 |
+  | crossover | 3,762 |
+  | large constant | 3,467 |
+  | point | 2,445 |
+  | subtree | 2,436 |
+  | hoist | 2,180 |
+
+- **Family lines** reach generation 177.
+- **Fitness of traders entering the map rose.** Their average went from −0.12 in the first tenth of the run to +0.19 by the middle. After that it is about +0.1, because the window keeps moving forward every 2,000 traders, and fitness on different windows is not on the same scale.
+
+#### The best candidate's family tree
+R101-29627, "frosty-raven", was born 29,627th, at generation 173.
+- **Ancestors:** 2,035. They go back to 16 random starters and one founder, **premium_follow**.
+- **Its direct line from premium_follow:** 76 steps:
+
+  | Step | Count |
+  |---|---|
+  | small constant | 40 |
+  | medium constant | 19 |
+  | crossover | 8 |
+  | large constant | 4 |
+  | subtree | 2 |
+  | hoist | 1 |
+  | point | 1 |
+
+- **Where it started:** premium_follow's rule was "score = −1 × the last 28 days' average spread".
+- **Where it ended up** (11 nodes):
+
+  ```
+  score: −0.08 × (yesterday's DA price + 0.41 $/MWh per point × policy uncertainty)
+  side:  INC if score < −9.41 (i.e. yesterday's DA + 0.41 × EPU > about $117/MWh),
+         DEC if score > 1.3 (in practice rare: DA prices are almost always positive)
+  price: limit = yesterday's DA ∓ $93.9;   size: 99 % of the cap;   daily cap 84 %
+  ```
+
+  In words: **sell day-ahead power (INC) after expensive days in uncertain times.** Evolution swapped the spread input for yesterday's price, added the policy-uncertainty index through crossover, and spent most of its steps tuning the constants.
+- **Bloat:** the evolved formula still contains `max(EPU, EPU)`. It is harmless, and it is what the 0.002-per-node penalty and the hoist operator work against.
+
+#### Why it is not called deployable
+On its unseen year it made +5 %, survived every storm and stayed positive with doubled costs. It fails two tests:
+- **Luck (G2):** on its last training window it is not distinguishable from what the luckiest of ~1,000 effective trials would show.
+- **Overfitting (G3):** the run's in-sample winners usually were not its out-of-sample winners.
+
+[report_card.md](#the-report-card) explains the gates.
+
+### 6. Where to look
+- **Evolution page:** the map, the operator scores, family lines and the current decision.
+- **Traders page:** search 30,000 traders by id, name, origin or operator.
+- **Trader page:** the rules, the generated code, its life, what it saw on a day, and its family tree.
+- **Code:** `bots/trader.py` (shape), `bots/grammar.py` (language), `bots/founders.py`, `bots/random_trees.py`, `bots/variation.py` (operators and bandit), `qd/run.py` (the loop), `qd/archive.py` (the map).
+
+# Part VIII. The search: quality diversity over twenty years
+
+The search is MAP-Elites, a quality-diversity algorithm. It retains the best strategy in each cell of a behavioural map, defined by net trading direction and by selectivity, so that strategies of many kinds are maintained side by side.
+- **Training windows.** Strategies are scored on rolling five-year windows advanced one year at a time. Every retained strategy is re-scored when the window moves, so comparisons always use the same years.
+- **Why five years.** A one-year window gives an annual Sharpe ratio with a standard error of about 1, against about 0.45 on five years.
+- **Selection and variation.** Parents are drawn with adjustable selection pressure, and a multi-armed bandit adapts the choice of variation operator.
+- **Interruption.** Runs can be interrupted and resumed with byte-identical results.
+- **Life mode.** A complementary market-time ecology lets strategies live, reproduce and be removed day by day through the history.
+
+## Specification §11: the search
+
+> **Source document:** `docs/design_spec.md`. The map, the loop, long runs, reproduction, compute time against market time, the definition of the best strategy, refinement runs, and the reading of the map.
+
+- **Map** (2-D grid, shown as a heatmap):
+  1. **Net direction:** (DEC MWh − INC MWh) ÷ total cleared MWh, from −1 to +1.
+  2. **Selectivity:** the fraction of visible location-hours traded, on a log scale.
+- **Possible later third axis:** location concentration (CVT-MAP-Elites).
+- **Loop:**
+```
+archive = {}                                  # cell → best bot
+seed with N random bots
+repeat until the evaluation budget is used or the session time ends:
+    children = [mutate_or_crossover(select_parents(archive, selection_pressure))   # §11.2
+                for _ in range(batch)]
+    for child in evaluate_parallel(children, window):     # current 5-year training window
+        if child.dead: continue                            # natural selection
+        cell = descriptor_to_cell(child)
+        if cell empty or child.F > archive[cell].F: archive[cell] = child
+    when the window moves: re-evaluate every elite on the new window, re-decide cells   # round 20
+    every ~10 min: checkpoint
+```
+- **Training window (changed round 20): 5 years, rolling, stepped by 1 year** through 2005–2025; each elite is also scored on the next unseen year (walk-forward). It was 1 year, after the virtual-bidding papers (4 of 8 use ~1 year), but:
+  - those papers re-estimate a forecasting model online, a different task from selecting fixed rules;
+  - the standard error of an annualised Sharpe ratio is about 1/√years: ≈ 1.0 on 1 year, ≈ 0.45 on 5;
+  - this specification's MinBTL table allows ~3 independent trials at Sharpe 1 on 1 year versus ~45 on 5.
+  - Cost: about 5× fewer evaluations per hour at the same trader-years per hour. `training_window_years` stays configurable; O8 compares 1, 3 and 5 years at equal compute (`docs/design_rationale.md` C1).
+- **Fair comparisons (round 20):** when the window moves, every elite is re-evaluated on the new window before any child is compared with it. Otherwise a child scored on one window would be judged against an elite scored on another. Elitist QD handles noisy fitness badly (Justesen et al. 2019); "deep grids" (Flageat & Cully 2020) are an O8 option (`docs/design_rationale.md` C2).
+- **Optional later:** CMA-MAE emitter for continuous parameters; multi-fidelity racing (successive halving).
+
+### 11.1 Long runs on a laptop
+- `evobots run config.toml --hours 3` runs, checkpoints and exits; `evobots resume runs/<id>` continues.
+- **A checkpoint every ~10 minutes** holds the archive, RNG states, evaluation counter and window schedule.
+- **Determinism:** a resumed run must be **byte-identical** to an uninterrupted one. This is tested.
+- **Progress is counted in evaluations**, not wall-clock.
+- **Deployable bot at any time:** after each checkpoint, quick gates (G1, G2, G4, G6) run on the top elites. The best passing bot goes to `runs/<id>/deployable/current_bot.json`; if none passes, the file says **"do nothing"**.
+- **Overfitting guard that grows with compute:** the deflated Sharpe uses the true evaluation count, and the hold-out is opened once.
+
+### 11.2 Reproduction: who gets offspring (round 19; R19-1 in §17.3)
+- **Plain MAP-Elites** (Mouret & Clune 2015, arXiv 1504.04909) picks parents **uniformly at random** from the elites, and a child takes a cell only if it beats the incumbent. Profit then matters only through being an elite or not: an elite with ten times another's profit gets **no more offspring**.
+- **Decided (round 20): rank-weighted selection with a selection-pressure knob p ∈ [0, 1].**
+  - P(elite i is chosen) = (1 − p) · uniform + p · rank weight, where the rank weight grows with the elite's fitness rank.
+  - p = 0 is plain MAP-Elites; proposed default p = 0.5.
+  - More profitable traders then get more offspring. The Trader page shows each trader's offspring count.
+- Alternatives: uniform only; "curiosity" (favour elites whose children tend to enter the archive), the "curiosity score" of Cully & Demiris 2017 (arXiv 1708.09251, §III-B3: a parent gains 1 when its child enters the archive and loses 0.5 otherwise; read round 27); and wealth-driven reproduction in market time (Life mode, §11.3).
+- **When and how often:** continuously, in batches (§11 loop) for as long as the run lasts. O8 compares uniform, rank-weighted and **ε-lexicase on per-year results** (La Cava et al. 2016; Helmuth et al. 2015), which favours parents that are best on random subsets of years, at equal budget.
+
+### 11.3 Compute time vs market time; how many generations (round 19)
+- **Evolution runs in compute time, not market time.** Each evaluation replays one trader over a rolling 5-year window of history (plus the next year for walk-forward). The window steps through 2005–2025 as the run goes on. A single trader does not live through decades or reproduce mid-history.
+- **Why decades take seconds** (explanation; numbers are estimates until the M3/M6 benchmarks):
+  - history is recorded, so nothing waits for markets;
+  - traders are price-takers and do not interact, so each replays independently and in parallel;
+  - a hub trader-year is 8 × 24 × 365 = 70,080 location-hours of simple vectorised arithmetic.
+  - The target of 100,000 trader-years per hour on 20 cores (§14.3) is about 28 per second.
+- **Generations.** MAP-Elites has no strict generations, so the app shows two counters, both explained on screen:
+  - **batches done** (about 20 per hour at the target speed with ~1,000 children per batch on 5-year windows; estimate);
+  - **lineage depth**, the longest chain of ancestors (§9.4).
+- **Life mode (M6b, decided round 20):** a market-time ecology.
+  - A population lives through 2005-04 → 2025-09 day by day. Each trader trades every day it is alive and dies when out of money (§10.1).
+  - It **reproduces when its equity reaches k × its starting capital** (proposal k = 2), handing starting capital to a mutated child.
+  - A child trades only from the day after its birth, so its whole career is out-of-sample relative to its creation.
+  - Generations are limited by market time: a trader that doubles every 2–5 years gets about 4–10 generations in 20 years (arithmetic, not measured). That is too few for search, but it is the literal natural selection of §1.1 and an honest realism check.
+  - Related work: the Santa Fe artificial stock market (Arthur, Holland, LeBaron, Palmer & Tayler 1997, doi 10.2139/ssrn.2252), whose traders interact (those of evobots do not); Lo 2004, *The Adaptive Markets Hypothesis* (doi 10.3905/jpm.2004.442611).
+  - MAP-Elites stays the search engine; Life mode is a showcase and a comparison on the leaderboard.
+
+### 11.4 The best bot (round 19)
+- **Best** = the highest **out-of-sample** (walk-forward) fitness F among elites that pass the quick deployment gates G1, G2, G4 and G6; ties go to the smaller program. It is **not** the highest in-sample profit, which is usually the most overfitted trader.
+- A **Best bot** link at the top right of every page opens its Trader page, with a table of why it beat the next five candidates.
+- If none passes, the page says **"Do nothing: no trader passes the gates"**, and names the nearest candidate and the gate it failed. `current_bot.json` holds the same thing (§11.1).
+
+### 11.5 Refine runs (round 19)
+- A **Refine** button on any Trader page starts a new run seeded with that trader and mutants of it, on the evolution period **2005-04 → 2025-09 only**. Options: stay in its niche, or open the whole map.
+- Lineage continues across runs (§9.4).
+- **Trial counts carry over:** the deflated Sharpe counts every trial in the parent and child runs, because refining is more searching.
+- **If the trader's sealed test was already opened** (§12.4), the refine run is labelled **"hold-out already used"**: its sealed-test result no longer counts as clean. The only clean test left is forward data (2026-09-22 onward, growing daily), via the **Forward test** button.
+
+### 11.6 The grid map explained (round 19)
+- **Horizontal axis:** net direction, from −1 (only INC: always selling in DA, betting DA > RT) to +1 (only DEC).
+- **Vertical axis:** selectivity, the share of available location-hours the trader bids on, log scale from 0.1 % to 100 %.
+- **Each cell** holds the best surviving trader of that kind. **Colour** = its fitness F on a colour-blind-safe sequential scale. A **blank (white) cell** means no surviving trader of that kind has been found yet.
+- **Click** opens the trader; **hover** shows name, F, profit and trades per day.
+- A switch recolours by profit, maximum drawdown, lineage depth or founder origin.
+- **What it shows:** how many different kinds of strategy survive, where the profitable ones are (e.g. "selective INC traders"), and which kinds are empty. A legend and a short "how to read this map" note sit next to it.
+
+---
+
+## Rationale: the search and the remaining design questions
+
+> **Source document:** `docs/design_rationale.md`. The reasoning behind the search design, including the five-year window and the re-evaluation of retained strategies.
+
+| Q | Decision | Status | Logic |
+|---|---|---|---|
+| Q5 reproduction | parents drawn from the archive with **rank weighting**, selection pressure p = 0.5 (0 = plain MAP-Elites) | decided r20 (was R19-1) | gives more offspring to better traders, as the objective requires, while p < 1 keeps every elite in play. Plain MAP-Elites selects uniformly (mouret2015); the QD framework lists selection variants such as curiosity (cully2017, abstract mentions "the large variety of variants"). **ε-lexicase on per-year results** (la_cava2016, abstract: effective for continuous problems; helmuth2015) is added to O8 as a robustness alternative: it favours parents that are best on random subsets of years |
+| Q6 market time | evolution in compute time; **Life mode** (market-time ecology) added as M6b | decided r20 (was R19-2) | the realism check the objective requires; Santa Fe market: traders "continually hypothesize … and confirm or discard these according to their performance" (arthur1997, abstract). Few generations (arith.: 4–10 in 20 years), so it complements rather than replaces MAP-Elites |
+| Q6 training window | **changed r20: 5-year rolling training window** (step 1 year, walk-forward on the next year), was 1 year | changed r20 | see C1 |
+| Q6 window comparability | **changed r20: when the window moves, every elite is re-evaluated on the new window** before any child is compared with it | changed r20 | see C2 |
+| Q7 data | MISO DA and RT for every location downloaded (round 20); coverage in [data_coverage.md](#coverage-of-the-miso-price-archive) | done r20 | needed for the later location stages (Part XI) |
+| Q8 what bots see | past DA (to D−1) and final RT (to D−6) prices; gas, EPU, weather, capacity, calendar; **no futures** | decided r20 (was R19-5) | no keyless 2005–2026 futures source exists; EIA's free series stop 2024-04-05 |
+| Q8 decision time | **10:30 EPT on D−1 for every year** | decided r20 (was round-18 D1) | never later than the true deadline (11:00 EST before 2016-11-05; 10:30 EPT since), so no look-ahead; one rule, one test. MISO's price files use hour-ending EST all year (obs. r20), so features align on EST hours |
+| Q9 outside factors | gas, EPU as inputs; GPR, oil, World Bank as reporting only | kept | round 10–11 reasons (`docs/design_spec.md` §7.6–7.7) |
+| Q10 costs | cost table by month/hour and era, labelled measured or estimate; placeholder rates until MISO's Rates Factors file arrives | decided r20 (was round-18 D3) | building waits on nothing; labels keep it honest |
+| Q11 settings | badges: "Your choice", "From market data", "From the trader's account" | kept (r19) | MPD and fees were wrongly shown as inputs |
+| Q12 death | **out of money** = cannot post collateral for the smallest bid; other layers optional | decided (r19); definition decided r20 (was R19-4 (a)) | (a) is the realistic "cannot trade any more" point; (b) equity ≤ 0 ignores collateral; (c) is offered as a "MISO-eligible" preset |
+| Q13 best bot | highest **out-of-sample** fitness among gate-passing traders | kept (r19) | in-sample winners are the most overfitted (bailey2014charlatanism; bailey2017pbo) |
+| Q14 refine | Refine runs on 2005–2025 only; trial counts carry over | kept (r19) | the deflated Sharpe must count every trial (bailey2014dsr: *J. Portfolio Management* 40(5), 94–107) |
+| Q15 sealed test | once per run, logged, code-enforced separation; Forward test always available | kept (r19) | the hold-out's value is that nothing was tuned on it |
+| Q16 grid map | axes net direction × selectivity; colour = fitness; blank = empty | kept; **colours changed r20** to greys (see D) | |
+| Q17 explanations | every number has a one-line description; "What happened" paragraphs | kept; layout taken from the reference image (title, one-line description, value) | |
+| Q18 UI separation | `app/` imports only `service`; import test | decided (r19) | |
+| Q19 documentation | change ledger; every function/constant documented; locals by names + comments; **this rationale file** | decided (r19); locals decided r20 (was R19-6) | |
+| Q20 visual style | reference received in round 20; style in part D | decided (r20) | |
+
+### C1. Why the training window changed from 1 year to 5 years
+- **Statistical noise:** for roughly independent daily returns, the standard error of an annualised Sharpe ratio is about 1/√(years) (arith., from SE of a mean). On a 1-year window it is about **1.0**, so a trader with no edge routinely shows a Sharpe of ±1. On 5 years it is about **0.45**.
+- **Trial budget:** the specification's MinBTL table (a reimplementation, unchecked against bailey2014charlatanism) allows about **3** independent trials at Sharpe 1 for 1 year, versus **45** for 5 years. Evolution runs hundreds of thousands of evaluations, so a 1-year window makes the archive's ranking mostly noise.
+- **The 1-year choice came from the virtual-bidding papers** (4 of 8 use ~1-year windows; §11). Those papers re-estimate a forecasting model online, which is a different task from selecting a fixed rule that must survive many regimes.
+- **Cost:** each evaluation replays 5 years instead of 1, so evaluations per hour fall about 5× at the same trader-years per hour. Accepted: fewer, more meaningful evaluations.
+- **Kept configurable** (`training_window_years`); O8 compares 1, 3 and 5 years at equal compute.
+
+### C2. Why elites are re-evaluated when the window moves
+- The specification's original loop compares `child.F` with `archive[cell].F`. With a rolling window, the child may be scored on window W₂ and the elite on W₁, an unfair comparison.
+- Elitist QD algorithms also handle noisy fitness badly. Justesen et al.: "current algorithms are all elitist, which make them unable to cope with stochastic fitness functions" (justesen2019, abstract). Flageat & Cully propose "deep grids" (flageat2020).
+- **Fix:** at each window step, every elite is re-evaluated on the new window, and cells are re-decided. This is cheap: the archive has at most a few hundred elites, against thousands of children per step. Deep grids (several candidates per cell) stay an O8 option.
+
+---
+
+## The search as implemented
+
+> **Source document:** `docs/qd_explained.md`. How the search operates in the implementation.
+
+Explanation document for M6 (`docs/design_spec.md` §11). Code: `src/evobots/qd/`.
+
+### 1. Why a map, not a single winner
+A plain genetic algorithm keeps the fittest traders and converges on one kind of strategy. MAP-Elites (Mouret & Clune 2015) instead keeps **the best trader of each kind**. Kinds are cells of a map with two axes:
+- **Net direction** (horizontal): (DEC MWh − INC MWh) ÷ cleared MWh, from −1 (only INC: bets that DA prices exceed RT) to +1 (only DEC).
+- **Selectivity** (vertical): the share of priced location-hours the trader bids on, log scale from 0.1 % to 100 %.
+
+A white cell means no surviving trader of that kind has been found yet. The map shows how many different kinds of strategy survive and where the profitable ones are. Diversity gives choice, not protection: risk control comes from the fitness and the career model (§10.2).
+
+### 2. One batch
+1. **Parents** are drawn from the elites with rank-weighted selection, P(i) = (1 − p)/n + p × rank weight. Pressure p = 0.5 (round 20): fitter traders get more offspring, and p = 0 is plain MAP-Elites.
+2. **An operator** is chosen by the bandit (`src/evobots/bots/variation.py`): subtree, point, hoist, size-fair crossover, or a constant step of 2 %, 10 % or 30 %. Operators whose children enter the archive are chosen more often, and every operator keeps at least 5 %.
+3. **Neutral children are skipped:** a child that bids exactly like its parent on the reference window (same behaviour id) is redrawn, up to 5 times.
+4. **Children are scored** on the current 5-year window: bids, settlement, career, fitness. Dead traders are discarded (natural selection).
+5. **A child takes a cell** if the cell is empty or it beats the incumbent's fitness.
+
+### 3. Windows move through history
+The training window is 5 years, stepped by 1 year (round 20): 1 year gives a Sharpe ratio's standard error of about 1.0, 5 years about 0.45. When the window moves, every elite is **re-evaluated on the new window before any child is compared with it**, so no trader is judged against a score from different data. Each elite is also scored on the **next unseen year** (walk-forward) at checkpoints.
+
+### 4. Two counters instead of generations
+MAP-Elites has no strict generations, so the app shows two counters:
+- **batches done**: how many rounds of children;
+- **lineage depth**: the longest chain of ancestors (generation = 1 + the deepest parent's).
+
+### 5. Determinism, resume and lineage
+- Every random draw comes from the run's seeded generator. Each child's variation uses its own stored seed.
+- A resumed run is byte-identical to an uninterrupted one (`tests/test_search.py::test_resume_is_byte_identical`). The number of worker processes does not change the result.
+- The lineage store (`runs/<id>/lineage.sqlite`) keeps a birth record for every trader. It stores the genomes of archive entrants and their ancestors; every other trader is regenerated exactly from its parents, operator and seed (`::test_every_trader_regenerates_from_its_birth_record`).
+
+### 6. The best bot, or "do nothing"
+At every checkpoint the top 10 elites are scored on the next unseen year and run through the quick gates (`src/evobots/qd/gates.py`):
+- **G1 survival:** stationary-bootstrap paths stay within a 50 % loss mandate in 95 % of paths.
+- **G2 skill vs trials:** deflated Sharpe ≥ 0.95, with the effective number of trials (participation ratio of a reservoir of the run's P&L streams, scaled to all distinct behaviours, plus a Refine run's prior trials). The benchmark variance is the null sampling variance 1/(T − 1) (round 37).
+- **G4 cost stress:** positive growth on the unseen year with doubled costs.
+- **G6 walk-forward:** positive growth on the unseen year with drawdown within the mandate.
+
+The **best bot** is the passing elite with the highest walk-forward fitness; ties go to the smaller program. It is never the highest in-sample profit, which is usually the most overfitted. If none passes, `runs/<id>/deployable/current_bot.json` says **"do nothing"** and names the nearest candidate and the gate it failed.
+
+### 7. Does it find real signals, and nothing in noise?
+`tests/test_search.py` plants a rule in synthetic data: RT is raised by $6/MWh in hours 14–19 when the forecast high exceeds 85 °F, at 2.5 % of hub-hours.
+- After 2,400 traders, the best bot DECs in afternoon hours scaled by cooling degree-days. It bids on 100 % of planted hub-hours, and 19 % of its DEC bids land on them (7.6× the base rate). The archive also holds a precise variant (precision 100 %, recall 43 %).
+- On pure noise the same search answers "do nothing".
+
+### 8. Life mode (M6b)
+`src/evobots/qd/life.py` lets a population live through the history day by day:
+- traders trade every day they are alive;
+- they die when out of money;
+- they reproduce when their equity reaches 2× the starting capital, handing that capital to a mutated child that starts trading the next day.
+
+It is the literal natural selection of the project's goal and a realism check, not the search engine. Compute time is not market time, so the MAP-Elites search replays history in seconds, while Life mode gets only a handful of generations in 20 years.
+
+### 9. Commands
+- `evobots run --evaluations 20000 --workers 4 [--hours 3]` starts a run; it checkpoints every 10 minutes and exits.
+- `evobots resume runs/R12` continues a run.
+- `evobots life` runs the ecology.
+
+# Part IX. Evaluation: the deployment gates and the sealed year
+
+When tens of thousands of rules are tried, a profitable backtest is to be expected by chance alone. Every candidate is therefore judged by eight gates:
+- **G1:** survival under resampled histories;
+- **G2:** skill relative to the effective number of trials (the deflated Sharpe ratio, with the minimum backtest length);
+- **G3:** the probability of backtest overfitting;
+- **G4:** profitability under doubled costs;
+- **G5:** scale-up;
+- **G6:** an unseen year;
+- **G7:** historical shock periods;
+- **G8:** the sealed final year.
+
+Across strategies, White's Reality Check, Hansen's test of superior predictive ability, the Romano–Wolf step-down procedure and the model confidence set test whether any strategy outperforms inactivity.
+
+## Specification §12: evaluation
+
+> **Source document:** `docs/design_spec.md`. Baselines, the gates, the lessons of the literature, and the procedure for the sealed year.
+
+### 12.1 Baselines (fixed anchor bots)
+- do nothing;
+- 1 MW at one hub;
+- always INC at every hub;
+- always DEC at every hub;
+- persistence (repeat the sign of the last visible spread);
+- random bots with matched trading frequency.
+
+### 12.2 Gates
+
+| Gate | Test |
+|---|---|
+| G1 Survival | survival over 1,000 stationary block-bootstrap paths of the validation period (document the block-length choice) |
+| G2 Skill vs trials | deflated Sharpe ratio with the **effective** number of trials (cluster or PCA the bots' daily P&L streams), plus the MinBTL bound |
+| G3 Overfitting | probability of backtest overfitting (CSCV) across the archive |
+| G4 Cost stress | still profitable with fees and uplift doubled |
+| G5 Scale-up | re-scored on all locations (stage C) and at the MW cap |
+| G6 Walk-forward | positive growth in next-period tests; drawdown within the mandate |
+| G7 Shock periods | results per event-calendar period (COVID, Uri, Elliott, the 2022 gas crisis, the 2026 Iran war, …) and per global-gas-shock month |
+| G8 Hold-out | the sealed 12 months, once, at the end |
+
+- **Output:** `assess/report_card.py` returns **JSON**. One renderer draws it in the app and exports a single self-contained HTML file. This replaces the spec's separate matplotlib `report.html`.
+- **Report contents:** gates, equity, drawdown, MW by location type, features read, shock-period results, the with/without-storms F, the hindsight check, global gas context (World Bank), and an honest-expectation note.
+
+### 12.3 What the literature says (round 5; `virtual_bidding_literature.csv`)
+The 8 arXiv papers were downloaded and read in full, and 24 quotes were checked against the text:
+- 1703.02567 (NYISO)
+- 1802.03010 (NYISO, PJM)
+- 2012.00076 (CAISO: of 2,265 nodes, only 475 ever held a convergence bid)
+- 2104.02754 (PJM, ISO-NE, CAISO; CAISO the least efficient)
+- 2109.09238 (CAISO)
+- 2210.06543 (CAISO, correlation clustering)
+- 2303.02303 (CAISO)
+- 2412.00062 (ERCOT, assumes $5/MWh costs)
+
+Only two model fees or uplift; the rest use the raw spread, which flatters results.
+
+**MinBTL** (a reimplementation of Bailey et al. 2014, unchecked against the paper): independent trials allowed at Sharpe 1 / 2 are 3 / 25 for 1 year, 15 / 3,265 for 3.2 years, 45 / 145,785 for 5 years, and 724 at Sharpe 1 for 10 years. For the option-D history (20.5 in-sample years), about 187,000 at Sharpe 1.
+
+**Lessons from the 11 papers of the initial survey** (`paper_digest.md`):
+- the better the validation and cost model, the weaker the result;
+- a three-way split is the minimum;
+- costs belong in the fitness (train at a higher cost than the test cost);
+- parsimony pressure matters;
+- report distributions over seeds, not the best run;
+- compare against random-rule and bootstrap nulls;
+- edges decay, so use walk-forward.
+
+### 12.4 The sealed 12-month test in practice (round 19)
+- **Button:** **Final test (sealed 12 months)** on the Trader page of a run's chosen trader (normally the best bot, §11.4).
+  - A confirmation explains that it can be used once per run and is logged.
+  - The result page puts sealed-test metrics next to the walk-forward metrics, with the "What happened" summary (§15.2).
+- **Separation from training, enforced in code:**
+  1. the hold-out (2025-09-22 → 2026-09-21) is a separate file under `data/holdout/`;
+  2. only the `final_test` module knows its path;
+  3. evolution workers are given a data root that does not contain it;
+  4. a test fails if any other module imports the hold-out reader or opens that path;
+  5. every opening is logged (who, when, run, trader).
+- **Status is visible:** the Home page shows "Sealed: never opened" or "Opened on <date> for <trader> in <run>".
+- **Once seen, it is spent for that lineage:** a run that refines a trader whose sealed test was opened is labelled "hold-out already used" (§11.5). The **Forward test** (2026-09-22 onward) stays clean and grows every day.
+
+---
+
+## The report card
+
+> **Source document:** `docs/report_card.md`. The contents of a strategy's report card and how they are read.
+
+Explanation document for M7 (`docs/design_spec.md` §12). Code: `src/evobots/assess/`. Command: `evobots report runs/R12` writes `runs/R12/report_<trader>.json` and `.html`.
+
+### What it answers
+How deployable one trader is: does it survive, is its edge more than luck after counting every trial the search made, does it survive doubled costs, the year after its training window, the named shocks, and, once, the sealed 12 months?
+
+### The gates
+| Gate | Question | How it is measured |
+|---|---|---|
+| G1 survival | would it survive a different ordering of history? | 1,000 stationary-bootstrap paths of its daily returns over the evolution period, mean block length by Politis–White; ≥ 95 % must stay within a 50 % loss |
+| G2 skill vs trials | is its Sharpe ratio more than the luck of the search? | deflated Sharpe ratio ≥ 0.95 against the run's effective trials; MinBTL years needed ≤ years available |
+| G3 overfitting | does the in-sample best stay good out of sample? | PBO by CSCV across the archive's elites ≤ 0.5 |
+| G4 cost stress | is the edge bigger than the costs' uncertainty? | positive with fees and uplift doubled, on the unseen year and the whole period |
+| G5 scale-up | does it survive at full size, and on every location? | at the MW cap without position scaling; Stage C rescoring at M8 |
+| G6 walk-forward | did it work on the year after its training window? | positive log growth, drawdown within the 50 % mandate |
+| G7 shock periods | how did it do in COVID, Uri, Elliott, the 2022 gas spike, the 2014 polar vortex? | each event's return; alive through all of them |
+| G8 hold-out | the sealed 2025-09-22 → 2026-09-21, once per run | `evobots final-test`, logged; the lineage's sealed test is then spent |
+
+### Also in the report
+- **Rolling next-year results.** One row per window. Only the last row is unseen by the trader's lineage, and the report says so.
+- **Storm sensitivity.** Fitness with all days, and with Uri and Elliott set flat.
+- **Hindsight check.** The trader re-scored with `epu` and the gas features missing (their history may hold revised values).
+- **O7 inference:** the Reality Check and SPA p-values for "some elite beats doing nothing" on the unseen year, and the Romano–Wolf list of elites that beat it at 5 %.
+- **A 90 % bootstrap interval** on the yearly log growth, and the smallest annual Sharpe the data can detect.
+- **MW by hub and location type**, the features read, equity and drawdown charts (thinned to 2,000 points, spikes kept), the caveats and an honest-expectation note.
+
+### The first real report
+See round 38 for the 30,000-trader run R101 and its report card.
+
+## Formulation §6: the gates and inference
+
+> **Source document:** `docs/maths.md`. The deflated Sharpe ratio and minimum backtest length, the effective number of trials, the stationary bootstrap, the probability of backtest overfitting, and the multiple-testing procedures.
+
+### 6.1 Expected maximum Sharpe ratio, deflated Sharpe ratio and MinBTL
+- E[max of N unskilled trials] = σ((1 − γ)Φ⁻¹(1 − 1/N) + γΦ⁻¹(1 − 1/(Ne))), γ = 0.5772.
+- DSR = Φ((ŜR − SR₀)√(T − 1) / √(1 − γ₃ŜR + (γ₄ − 1)ŜR²/4)), with SR₀ the expected maximum for the effective trials and per-day σ = √(1/(T − 1)) (the null; round 37).
+- MinBTL = (E[max of N] / SR)² years for annual SR.
+- **Worked example:** N = 100 gives E[max] = 2.531σ. At annual SR = 1, 45 trials need **5.0 years**, the figure of §12.3.
+
+  ```python
+  >>> from evobots.assess.statistics import expected_maximum_sharpe, minimum_backtest_length_years
+  >>> round(float(expected_maximum_sharpe(1.0, 100)), 3), round(float(minimum_backtest_length_years(1.0, 45)), 1)
+  (2.531, 5.0)
+
+  ```
+- **Function:** `evobots.assess.statistics`. **Test:** doctests there; `tests/test_report_card.py`.
+
+### 6.2 Effective number of trials
+N_eff = (Σλ)²/Σλ² × distinct behaviours ÷ reservoir size, with λ the eigenvalues of the correlation matrix of a reservoir of the run's daily P&L streams. Identical streams give a ratio of 1; independent ones give the number of streams.
+- **Function:** `evobots.qd.gates.effective_trials`.
+
+### 6.3 Stationary bootstrap and its block length
+Blocks start at random positions; their lengths are geometric with mean b. b comes from the automatic rule of Politis & White (2004, corrected 2009): b = (2Ĝ²/D̂)^{1/3} n^{1/3}, with flat-top lag-window estimates of Ĝ = Σ|k|γ(k) and the spectral sum.
+- **Worked example:** for an AR(1) series with φ = 0.7 and n = 3,000, b ≈ 34 days; for white noise, b = 1.
+- **Function:** `evobots.assess.statistics.politis_white_block_length`, `stationary_bootstrap_indices`.
+
+### 6.4 Probability of backtest overfitting (CSCV)
+Split the days into S = 8 blocks. For each of the C(8, 4) = 70 ways to train on half of them, take the in-sample best by Sharpe and find its out-of-sample relative rank ω. The logit is λ = ln(ω/(1 − ω)), and PBO = P(λ ≤ 0).
+- **Function:** `evobots.assess.statistics.probability_of_backtest_overfitting`.
+
+### 6.5 Reality Check, SPA, Romano–Wolf, model confidence set, power
+- **Reality Check:** V = max_k √T·d̄_k against the bootstrap of max_k √T(d̄*_k − d̄_k).
+- **SPA:** studentised; strategies far below the benchmark are recentred to 0 rather than d̄_k.
+- **Romano–Wolf step-down:** adjusted p-values by sequentially removing the strongest rejections.
+- **Model confidence set:** eliminate the worst model by T_max until the equal-performance hypothesis is not rejected at α = 0.10.
+- **Smallest detectable annual Sharpe:** (z₀.₉₅ + z₀.₈₀)/√years, plus E[max of N]/√years for N trials.
+- **Worked example:** with one trial and 20.5 years, **0.549**. The project's whole history can only reliably detect a strategy with an annual Sharpe above about 0.55, before any search.
+
+  ```python
+  >>> from evobots.assess.inference import minimum_detectable_sharpe
+  >>> round(minimum_detectable_sharpe(years=20.5), 3)
+  0.549
+
+  ```
+- **Function:** `evobots.assess.inference`.
+
+# Part X. Operations research and financial engineering
+
+Ten modules complement the evolutionary engine:
+- **O0:** optimal power flow;
+- **O1:** stochastic price scenarios;
+- **O2:** an optimisation-based bidder and a published online bidding algorithm;
+- **O3:** portfolios of evolved strategies;
+- **O4:** battery storage;
+- **O5:** risk measurement and its backtesting;
+- **O6:** sequential analysis and survival;
+- **O7:** statistical inference;
+- **O8:** the search treated as a problem of simulation optimisation;
+- **O9:** price impact.
+
+Each module states its model formally, uses only point-in-time information, is solved with open-source solvers, settles through the same simulator, and is ranked on one leaderboard under one protocol. The central comparison is between what formal optimisation finds, what evolution finds, and why the two differ.
+
+## Specification §20: the operations-research modules
+
+> **Source document:** `docs/design_spec.md`. The purpose of the modules, the rules they follow, the design of each, and their dependencies.
+
+### 20.1 Why, and the one rule every module follows
+The project is intended to demonstrate the methods of Operations Research and Financial Engineering (ORFE). Evolution and MAP-Elites are closer to computer science than to OR. So the project also gets a set of **formal optimization, stochastic-modelling, risk and statistics modules**. They use the same data, simulator and report card as the evolved bots, and they are **compared head-to-head with them**.
+
+The centrepiece question becomes: **"What does an optimizer find, what does evolution find, and why do they differ?"**
+
+Every ORFE module must:
+1. **State its model formally** in `docs/maths.md`: decision variables, objective, constraints, information available at decision time. Include a worked numeric example, the function that implements it, and the test that checks it (same three-way link as §14.2).
+2. **Use only point-in-time information.** Scenarios, forecasts and fitted parameters are built from `visible()` data. Perfect-foresight models are allowed only as labelled **upper bounds**.
+3. **Be solved with open-source, offline solvers** (§20.2).
+4. **Settle through the same simulator** (M3): same clearing rule, fees, RSG, caps, sizing rule, career model and hold-out rules.
+5. **Appear on the methods leaderboard** (§20.11) under the same protocol as everything else.
+6. **Meet the engineering standards** (§14): naming, docstrings, offline tests, benchmarks, an app page, docs.
+
+### 20.2 Solvers and libraries
+Use open-source tools only. Before adding each, check its licence and record it in `docs/dependencies.md`:
+- **LP and MILP:** HiGHS, through `scipy.optimize.linprog` / `milp` or `highspy`.
+- **Convex models** (CVaR, quadratic programs, log-utility): `cvxpy` with Clarabel (handles exponential cones for log-growth), OSQP or SCS.
+- **Statistics:** `scipy.stats` (e.g. `genpareto` for extreme-value fits), `statsmodels` (quantile regression, Markov switching, Cox models if suitable). `arch` for GARCH only if its licence fits.
+- **Short implementations written for the project are preferred** for the algorithms being showcased (NSGA-II, CUSUM, Shiryaev–Roberts, successive halving, the dynamic-programming solvers). Check them against a library in a test where one exists, the same "readable reference plus check" rule as §14.3.
+- **No commercial or licence-keyed solvers** (§18).
+
+### 20.3 O0: Why prices differ by location (DC optimal power flow)
+An explanatory module, so the report shows where LMPs come from.
+- **Model:** a 3-bus (then 5-bus) network with generator costs, loads and one line limit. Solve the DC-OPF linear program: minimise generation cost subject to power balance at each bus, line flows from a PTDF (power transfer distribution factor) matrix, and line limits.
+- **Show:**
+  - the LMP at each bus is the **dual (shadow price)** of its balance constraint;
+  - when the line limit binds, LMPs separate, and the difference is the congestion component (MISO's MCC);
+  - losses (MLC) are left out of the DC model, and the doc says so.
+- **Link to the project:** connect this to the `congestion_share_28d` feature and to why virtual spreads are larger at congested nodes.
+- **Done when:** the duals match a hand-derived answer in a test, and `docs/explanations/lmp_from_opf.md` walks through it with figures.
+- **Timing:** with M0 (docs only, no data needed).
+
+### 20.4 O1: Stochastic price models and scenario generation
+One scenario generator, used by the synthetic tests (M4), the G1 stress paths (M7), the optimization bidder (O2) and the battery policies (O4).
+- **Models for the hub spread s = DA − RT and for the (DA, RT) pair**, each fitted on visible data only and refitted on a rolling schedule:
+  1. **Stationary block bootstrap** of historical days, the model-free baseline. Choose the block length with a documented rule.
+  2. **Regime-switching model:** a hidden Markov chain with calm and stress regimes and heavy-tailed (Student-t) emissions, fitted by EM.
+  3. **Mean-reverting jump model** for price levels: Ornstein–Uhlenbeck plus compound-Poisson jumps, with seasonality in hour and month. Use levels, not logs, because MISO prices go negative.
+  4. **Conditional (analogue) scenarios:** the K most similar past days by visible features (weather forecast, gas, season), or quantile regression of the spread on features.
+- **Validation:**
+  - compare simulated against real spreads on mean, variance, tail quantiles (p99, p99.9), excess kurtosis, autocorrelation, cross-hub correlation and the frequency of spike days;
+  - score forecasts with proper scoring rules (CRPS, pinball loss) and probability-integral-transform histograms;
+  - use rolling-origin evaluation only.
+- **Stress scenarios:** replay the worst real days (Uri, Elliott, the 2014 polar vortex (2014-01-06 → 07 in the project's data: hub mean RT $189.9/MWh on the 7th, peak $1,966; obs. round 27)) scaled up, and sample from the stress regime. These test survival, and the report says so.
+- **Done when:** each model has a validation table against real data, the generator is seeded and deterministic, and the look-ahead test covers every fitted parameter.
+
+### 20.5 O2: An optimization-based virtual bidder (the main benchmark for evolution)
+A bidder built by solving a stochastic program each day, instead of evolving a formula.
+- **Decision (day D, made at the DA deadline on D−1):** MW at each hub-hour, split into DEC quantity q⁺ ≥ 0 and INC quantity q⁻ ≥ 0, optionally at several limit prices.
+- **Scenarios:** K joint (DA, RT) scenarios for day D from O1, built from data visible at D−6 or earlier.
+- **Base model (sample average approximation, mean-CVaR, a linear program via Rockafellar & Uryasev 2000, *J. Risk* 2(3), doi 10.21314/JOR.2000.038):**
+  - profit in scenario k: π_k = Σ_{n,h} (q⁺ − q⁻)·(RT − DA)_k − fee·(q⁺ + q⁻)
+  - maximise (1/K) Σ_k π_k − λ·CVaR_α(−π)
+  - CVaR written as ζ + 1/((1−α)K) Σ_k u_k, with u_k ≥ −π_k − ζ and u_k ≥ 0
+  - subject to: 0 ≤ q⁺, q⁻ ≤ cap(n); total MW per day ≤ the risk-budget limit; optionally CVaR ≤ daily_risk_budget × equity as a hard constraint.
+- **Bid-curve extension:** offer quantities at a fixed grid of limit prices b_j. Whether a block clears in scenario k is a known 0/1 number given that scenario's DA price, so the model stays a linear program, and the bidder chooses its own clearing rate.
+- **Second benchmark from the literature:** implement the online bidding algorithm of arXiv 1802.03010 (Baltaoglu, Tong & Zhao) as described in the paper. Read the paper first; do not reconstruct it from memory.
+- **Variants to report:**
+  - risk-neutral (λ = 0);
+  - several λ values, tracing an efficient frontier of mean vs CVaR;
+  - scenarios from each O1 model;
+  - doubled costs.
+- **Comparison with evolution:** report on the same windows (§20.11). Also add the optimizer as a **seed** for MAP-Elites (its daily decisions summarised as a bot whose "score" slot is the optimizer's expected spread) and as a **niche reference** on the heatmap.
+- **Done when:**
+  - the LP matches a brute-force answer on small cases;
+  - point-in-time is tested;
+  - the backtest runs through the M3 simulator;
+  - the frontier and leaderboard rows exist.
+- **Timing:** after M3 and O1.
+
+### 20.6 O3: A CVaR portfolio of elites
+Instead of deploying one bot, choose weights over the archive's elites.
+- **Data:** a T × m matrix of daily P&L at unit weight for the m elites on the training window. Positions are kept so netting can be modelled.
+- **Models:**
+  - **mean-CVaR linear program** (main);
+  - mean-variance (a quadratic program);
+  - **growth-optimal** (maximise Σ_t log(1 + r_t·w), a convex exponential-cone program), plus fractional Kelly;
+  - risk parity;
+  - equal weight, and the best single elite (baselines).
+- **Constraints:**
+  - w ≥ 0;
+  - |Σ_i w_i·q_i(n,h,t)| ≤ cap(n) for every hub-hour in the window (the combined net position respects the liquidity cap; linear);
+  - fees charged on the **net** position, since one trader nets its own bids (settled in round 18: admin fees and DA RSG on the net position per node-hour; RT RSG on net virtual supply summed over nodes; `market_rules.md` §3.2);
+  - the daily risk budget.
+- **Protocol:**
+  - rolling re-optimisation (e.g. monthly) and walk-forward out-of-sample evaluation;
+  - weight shrinkage or turnover penalties as documented options;
+  - the portfolio counts as one more selection step in the deflated-Sharpe trial count.
+- **Report:** weights over time, the frontier, diversification benefit vs the best single elite, and how much netting saves in fees.
+- **Done when:** LP and QP answers match on small cases, the portfolio is evaluated out-of-sample through the simulator, and it appears on the leaderboard.
+- **Timing:** after M6.
+
+### 20.7 O4: Battery storage arbitrage (sequential decisions under uncertainty)
+A second, physical decision problem on the same price data: a small battery buying low and selling high.
+- **Label it as a study, not a deployable strategy.** A real battery is a physical resource that needs MISO registration and interconnection.
+- **Parameters** (configurable `[battery]` table; defaults are an open decision §17.2):
+  - power P MW and energy E MWh (e.g. 5 MW / 20 MWh, small enough to be a price-taker under the same cap logic);
+  - charge and discharge efficiencies η_c, η_d (EIA, Today in Energy 2021-02-12: the US battery fleet averaged a monthly round-trip efficiency of 82 % in 2019; **default 82 %**, decided round 28);
+  - degradation cost κ $/MWh throughput;
+  - start-of-day and end-of-day state of charge.
+- **Dynamics:** e_{t+1} = e_t + η_c·c_t − d_t/η_d, with 0 ≤ e_t ≤ E and 0 ≤ c_t, d_t ≤ P. Revenue Σ p_t·(d_t − c_t) − κ·(c_t + d_t).
+- **Simultaneous charge and discharge:** with negative prices an LP may charge and discharge at once to waste energy. Either forbid it with a binary (a MILP) or show it is unprofitable under the parameters. Test both.
+- **Policies, from simplest to most advanced** (organised by a policy-class framework, Powell's four policy classes: Powell 2019, *EJOR* 275(3), doi 10.1016/j.ejor.2018.07.014):
+  1. **Perfect-foresight LP:** the upper bound, never a strategy.
+  2. **Deterministic look-ahead / rolling intrinsic:** re-solve each day using a point forecast of tomorrow's prices.
+  3. **Stochastic dynamic programming:** a value function over a state-of-charge grid, with prices from the O1 regime model (backward induction).
+  4. **Approximate DP / policy-function approximation:** a parameterised policy (e.g. charge below price θ₁, discharge above θ₂, depending on SoC) tuned by simulation optimisation.
+  5. **Evolved policy:** the GP engine evolves the battery's decision rule, using the same feature catalogue.
+- **Two settlements:** schedule in DA at D−1, then adjust in RT, with the deviation settled at the RT price. State exactly what is known at each RT decision (e.g. RT prices up to hour h−1) and test it.
+- **Report:** profit as a share of the perfect-foresight bound for each policy, by year and season; behaviour around Uri and Elliott; sensitivity to efficiency and degradation cost.
+- **Done when:**
+  - the LP matches a hand-solved 3-hour example;
+  - the dynamic program agrees with brute force on a tiny grid;
+  - every policy runs point-in-time;
+  - the bound-ratio table exists.
+- **Timing:** after M3 and O1.
+
+### 20.8 O5: Risk measurement and VaR backtesting
+The sizing rule uses an empirical trailing p99 that was exceeded on **2.2 % of days instead of 1 %** (§13). Treat this as a formal risk-model problem.
+- **Estimators of the 1-in-100-day loss and of expected shortfall,** all point-in-time:
+  - trailing empirical quantile (current);
+  - **extreme value theory:** peaks-over-threshold with a generalised Pareto tail; document the threshold choice and show a mean-excess plot;
+  - GARCH-filtered historical simulation;
+  - Cornish–Fisher;
+  - a regime-conditional estimate from O1.
+- **Backtests:**
+  - Kupiec's proportion-of-failures test;
+  - Christoffersen's independence and conditional-coverage tests (breaches cluster in volatile years such as 2022);
+  - the expected-shortfall backtests of Acerbi & Székely (MSCI, December 2014; three model-independent tests).
+  - Report p-values by period, 2015–2025.
+- **Consequence:** if an estimator passes where the current one fails, **propose** switching the sizing rule to it, with the effect on storm-day losses and fitness. Do not switch silently; it is a decided design point (§17.2).
+- **Done when:** every estimator is look-ahead-tested, the backtest table exists, and the Risk app page shows the estimators side by side.
+- **Timing:** after M3 (needs benchmark P&L), or earlier on the calibration sample.
+
+### 20.9 O6: Sequential analysis, optimal stopping and survival statistics (the career model, done rigorously)
+- **CUSUM calibration** (L4):
+  - choose the threshold from a target **average run length** under "edge still present" (false-retirement rate), and report the detection delay when the edge vanishes;
+  - compute ARLs by simulation and check them against Siegmund's approximation (Siegmund 1985, *Sequential Analysis*, Springer);
+  - compare with **Shiryaev–Roberts** (Roberts 1966, *Technometrics*, doi 10.1080/00401706.1966.10490374) and Bayesian online change-point detection (Adams & MacKay 2007, arXiv 0710.3742).
+- **Quitting as optimal stopping:** a Bayesian trader with a prior on their edge updates it from monthly P&L and quits when the value of continuing falls below the outside option (T-bills minus fixed costs). Solve the stopping problem by dynamic programming, and compare its decisions with the CUSUM rule and with the calibrated L3 hazard.
+- **L3 calibration as an estimation problem:**
+  - fit β by the **method of simulated moments**, matching the 1-, 2- and 3-year survival points (44 / 24 / 15 %);
+  - report standard errors (bootstrap) and identification problems: three moments for five parameters means some β are fixed by assumption, and the doc must say which.
+- **Survival analysis of the archive:**
+  - Kaplan–Meier curves of bot careers by niche;
+  - a **Cox proportional-hazards model** of which bot traits (selectivity, net direction, formula size, features read) predict death;
+  - test the proportional-hazards assumption.
+- **Done when:** ARL tables, the stopping-rule comparison, the moment fit with standard errors and the survival figures exist, each with tests on simulated data with known answers.
+- **Timing:** with M5.
+
+### 20.10 Order and dependencies
+
+| Module | Starts after | Main milestone it attaches to |
+|---|---|---|
+| O0 DC-OPF explanation | nothing | M0 |
+| O9 price impact (§20.12) | M1 (cleared-bids data) | M1–M2 |
+| O1 scenario generation | M1, M2 | M2–M3 |
+| O5 risk measurement | M3 (earlier on the calibration sample) | M3 |
+| O2 optimization bidder | M3, O1 | M3–M4 |
+| O4 battery | M3, O1 | M4–M5 |
+| O6 sequential analysis and survival | M5 | M5 |
+| O3 CVaR portfolio | M6 | M6–M7 |
+| O7 inference upgrades (§20.11) | M7 | M7 |
+| O8 search as OR (§20.11) | M6 | M6–M8 |
+| O-write-up (§20.13) | O2, O3, O4, M7 | M9 |
+
+Design M1–M3 interfaces with these in mind:
+- `visible()` must serve fitted models and scenario sets;
+- the simulator must accept a **decision matrix** (MW per hub-hour per day) from any source, not only from a bot;
+- the report card must take any strategy's daily P&L.
+
+### 20.11 O7 and O8: inference and search, plus the methods leaderboard
+
+**O7. Inference upgrades** (with M7):
+- Next to the deflated Sharpe ratio, add:
+  - **White's Reality Check** and **Hansen's SPA test** against the do-nothing benchmark;
+  - **Romano–Wolf step-down** for multiple strategies;
+  - the **model confidence set** for the leaderboard (Hansen, Lunde & Nason 2011, *Econometrica* 79(2), doi 10.3982/ECTA5771).
+- **Bootstrap confidence intervals** on every strategy's F.
+- **Power analysis:** the smallest annual edge (in $/MWh and in Sharpe) that 20.5 years of walk-forward data could detect at 5 % significance, given the measured trial count. This says how much a "no edge" result actually means.
+
+**O8. Search treated as an OR problem** (after M6):
+- **Evaluation budget allocation:**
+  - successive halving / Hyperband racing as the multi-fidelity option;
+  - **optimal computing budget allocation (OCBA)** (Chen, Lin, Yücesan & Chick 2000, *Discrete Event Dyn. Syst.* 10, doi 10.1023/A:1008349927281) for deciding which noisy elites to re-evaluate.
+  - Measure the speed-up against plain MAP-Elites at equal quality.
+- **Multi-objective comparison:** a project-written **NSGA-II** over (log-growth, maximum drawdown, CVaR) vs MAP-Elites, under an equal evaluation budget and several seeds. Compare hypervolume, QD score, archive coverage and the best out-of-sample F.
+- **CMA-ES / CMA-MAE** on continuous constants as an emitter (already listed as optional in §11).
+
+**The methods leaderboard** (report card and app page), one protocol for all:
+- the same walk-forward windows, costs (and doubled costs), point-in-time data, career model and gates G1–G7;
+- **trial counts tracked per strategy class**, so the deflated Sharpe is fair to each;
+- strategy classes:
+  - the baselines;
+  - the best evolved elite;
+  - the evolved portfolio (O3);
+  - the optimization bidder at each λ (O2);
+  - the online bidder from 1802.03010;
+  - the battery policies (O4) on their own leaderboard tab, as a separate problem;
+- **one hold-out opening per finished run** scores every class's chosen strategy together (G8), logged as usual.
+
+### 20.12 O9: Price impact and the price-taker assumption
+The design assumes the system's bids do not move prices and enforces it with the 5 MW cap. Test that assumption with data.
+- **Data:** the cleared-bids reports (2023+) with the hub attribution method from `capital_sizing.md` §2 (observable hub-hours only, 25–48 %).
+- **Estimate:**
+  - how the hub's DA − RT spread relates to net cleared virtual MW (virtuals are supposed to push DA toward RT);
+  - a linear impact coefficient λ ($/MWh per MW), with confidence intervals.
+- **Caveats** (state them): endogeneity (traders bid more when they expect a spread), and selection into observable hours. Propose an identification strategy before claiming causality, and mark the result as associational otherwise.
+- **Use:** report what spread change 5 MW would cause under the estimate, and add an **optional linear impact** to the simulator as a sensitivity run. Price-taking stays the default.
+- **Done when:** the estimate, its intervals, the caveats and the sensitivity run are in `docs/explanations/price_impact.md`.
+
+## Methods by area
+
+> **Source document:** `docs/project_dossier.md`. Every method mapped to its area of operations research and financial engineering, and to its implementation.
+
+Every module states its model in `docs/maths.md` §7 (variables, objective, constraints, information set) with a worked example, the function and the test. Every module uses point-in-time data and open-source solvers (HiGHS via SciPy), and settles through the same simulator.
+
+| Area | Module (file) | Method |
+|---|---|---|
+| **Optimisation (LP/MILP/QP, duality)** | O0 `orfe/dc_opf.py` | DC optimal power flow on a 3-bus network: LMPs as duals of the power-balance constraints, congestion as the dual of the line limit; duals checked against a hand derivation |
+| | O2 `orfe/optimizer.py` | sample-average-approximation **mean-CVaR LP** (Rockafellar & Uryasev 2000) for daily bids, with bid curves; perfect-foresight bound; **DPDS** dynamic program (Baltaoglu, Tong & Zhao) |
+| | O3 `orfe/portfolio.py` | mean-CVaR LP, mean-variance QP, growth-optimal (Kelly) and fractional Kelly, risk parity over evolved elites; walk-forward |
+| | O4 `orfe/battery.py` | battery schedule LP; MILP with binaries against simultaneous charge and discharge; end-of-day energy settlement |
+| **Stochastic processes and probability** | O1 `orfe/scenarios.py` | stationary block bootstrap; two-state **HMM with Student-t emissions fitted by EM**; Ornstein–Uhlenbeck price levels with compound-Poisson jumps; analogue-day scenarios |
+| | O6 `career/` | logistic monthly **quit hazard fitted by the simulated method of moments**; Page's **CUSUM** with average run length by simulation; Bayesian **optimal stopping** by dynamic programming; **Kaplan–Meier** and Cox survival |
+| **Sequential decisions under uncertainty** | O4 | Powell's policy classes: rolling intrinsic, **stochastic dynamic programming** over a state-of-charge grid, tuned and evolved threshold policies |
+| **Statistics and inference** | O7 `assess/inference.py`, `assess/statistics.py` | **deflated Sharpe ratio** and **MinBTL** (Bailey & López de Prado); **effective number of trials** by participation ratio; **stationary bootstrap** with the Politis–White block length; **PBO by CSCV**; **White's Reality Check**, **Hansen's SPA**, **Romano–Wolf** step-down, **model confidence set**; minimum detectable Sharpe ratio |
+| | O1 | proper scoring rules: **CRPS**, **pinball loss** |
+| | O9 `orfe/price_impact.py` | fixed-effects regression of the spread on net cleared virtual MW, **day-clustered standard errors**, bootstrap over days; stated endogeneity and selection caveats |
+| **Financial mathematics and risk** | O5 `orfe/risk.py` | VaR/ES by empirical quantile, **EVT peaks-over-threshold** (generalised Pareto), **GARCH(1,1)-filtered historical simulation**, Cornish–Fisher; **Kupiec**, **Christoffersen** and **Acerbi–Székely** backtests |
+| | simulator, `sizing.py` | point-in-time tail-loss position sizing; collateral and credit limits from MISO's tariff; log-utility fitness F = E[ln(W_T/W_0)] − r_f·T − μ·size (excess growth is zero at 2× Kelly) |
+| **Computation, algorithms, simulation optimisation** | O8 `orfe/search_or.py` | **successive halving**; **OCBA** (Chen, Lin, Yücesan & Chick 2000); own **NSGA-II** vs MAP-Elites by Monte Carlo **hypervolume**; own **CMA-ES** |
+| | `qd/`, `bots/` | MAP-Elites; strongly typed GP; PTC2; size-fair crossover; iso+line-DD; adaptive operator bandit |
+| **Unsupervised learning on market data** | `data/clusters.py` | Spearman correlation, **average-linkage hierarchical clustering** of 2,600 locations into yearly representatives, with point-in-time windows |
+
+---
+
+## Formulation §7: the operations-research models
+
+> **Source document:** `docs/maths.md`. Scenarios and scoring rules, the CVaR program and the online algorithm, portfolios, the battery, value at risk and its backtests, search as simulation optimisation, price impact, and the location groups of Part XI.
+
+Results of every section: [orfe_report/report.md](#evaluation-report), computed by `tools/build_orfe_results.py` into [data/orfe/](data/orfe/).
+
+### 7.1 Scenarios (O1) and how they are scored
+- **Stationary block bootstrap:** whole visible days (spreads up to D − 6) resampled in blocks of geometric length with the Politis–White mean (§6.3).
+- **Regime model:** a two-state hidden Markov chain on the daily mean spread m_t with Student-t emissions, ν = 4: m_t | (state j) ~ μ_j + σ_j·t_ν. It is fitted by EM, writing t_ν as a normal scale mixture (weights w_t = (ν + 1)/(ν + z_t²)).
+- **Mean-reverting jumps (levels):** P_{t+1} − P_t = κ(θ − P_t) + σε_t + J_t, fitted by least squares on the AR(1) form P_{t+1} = a + b·P_t + residual, so κ = 1 − b (per day) and θ = a/κ; residuals beyond 3 standard deviations are the jumps: J_t ~ Bernoulli(their share) × Normal(their mean, their deviation); σ is the deviation of the rest. Each hour adds its average shape.
+- **Analogue days:** the K visible days nearest tomorrow in standardised (forecast high, gas price, month) space.
+- **CRPS of an ensemble** x₁…x_K against the outcome y: CRPS = (1/K)Σ|x_k − y| − (1/(2K²))Σ_{j,k}|x_j − x_k|. For one member it is the absolute error.
+- **Pinball loss at quantile τ:** max(τ(y − q_τ), (τ − 1)(y − q_τ)), with q_τ the ensemble's τ-quantile, averaged over τ ∈ {0.1, 0.5, 0.9}.
+- **Function:** `evobots.orfe.scenarios`. **Tests:** `tests/test_orfe.py::test_scenarios_see_nothing_after_the_newest_visible_day`, `::test_regime_model_recovers_two_scales`, `::test_crps_of_a_point_ensemble_is_the_absolute_error`.
+
+### 7.2 The mean-CVaR bidder, the perfect-foresight bound and DPDS (O2)
+- **Sample-average LP** over K scenarios of the gain g = RT − DA (Rockafellar & Uryasev 2000):
+
+  max (1/K)Σ_k π_k − λ·[ζ + (1/((1 − α)K))Σ_k u_k]
+  subject to u_k ≥ −π_k − ζ, u_k ≥ 0, π_k = Σ_{h,n}(q⁺ − q⁻)g_{k,h,n} − f·Σ(q⁺ + q⁻), 0 ≤ q± ≤ cap_n, Σ(q⁺ + q⁻) ≤ the daily MWh limit.
+- **Perfect foresight:** the same LP with the realised day as its only scenario; an upper bound.
+- **DPDS** (Baltaoglu, Tong & Zhao 2018): for each option k (hub, hour, side), the translated bid x′ clears when x′ ≥ λ′ and pays π′ − λ′. The empirical payoff r̄_k(x′) = (1/t)Σ_s (π′_s − λ′_s)·1{x′ ≥ λ′_s} is a step function. The budget B is spread by dynamic programming on the grid {0, B/α, …, B}: V_k(b) = max_{x ≤ b} r̄_k(x) + V_{k−1}(b − x). The risk-averse variant maximises r̄_k − ρ·(sample variance).
+- **Function:** `evobots.orfe.optimizer`. **Tests:** `tests/test_orfe.py::test_mean_cvar_lp_matches_brute_force`, `::test_dpds_budget_allocation_matches_brute_force`, `::test_perfect_foresight_is_an_upper_bound`.
+
+### 7.3 Portfolios of elites (O3)
+With R the (T × m) matrix of the elites' daily returns and w ≥ 0, Σw = 1:
+- **mean-CVaR:** max mean(Rw) − λ·CVaR_α(−Rw), the LP of 7.2 with returns for gains;
+- **mean-variance:** max mean(Rw) − (γ/2)·wᵀΣw;
+- **growth-optimal:** max Σ_t ln(1 + R_t·w); **fractional Kelly** puts the share f of it in the elites and 1 − f in cash. For one asset with mean μ and variance σ², w ≈ μ/σ²;
+- **risk parity:** w_i(Σw)_i equal for every i;
+- **why the caps still hold:** |Σ_i w_i q_i| ≤ Σ_i w_i|q_i| ≤ cap.
+- **Function:** `evobots.orfe.portfolio`. **Tests:** `tests/test_orfe.py::test_portfolio_models_agree_on_small_cases`, `::test_growth_optimal_weight_matches_kelly_for_one_asset`.
+
+### 7.4 The battery (O4)
+- **Dynamics:** e_{t+1} = e_t + η_c·c_t − d_t/η_d, 0 ≤ e_t ≤ E, 0 ≤ c_t, d_t ≤ P, with η_c = η_d = √0.82.
+- **Revenue of a day:** Σ_t p_t(d_t − c_t) − κΣ_t(c_t + d_t), plus the end-of-day energy settled at the day's mean price p̄: a surplus Δ = e_24 − e_0 > 0 earns Δ·p̄·η_d, a deficit costs |Δ|·p̄/η_c. Without it a policy that ends the day emptier than it started is paid for energy it never bought, and could beat the perfect-foresight bound.
+- **Stochastic DP:** V_t(e) = E_p[max_{c,d} p(d − c) − κ(c + d) + V_{t+1}(e′)] on a grid of states, with V_24 the end-of-day settlement value.
+- **Bound ratio** of a policy: its revenue ÷ the perfect-foresight revenue over the same days.
+- **Worked example** (`schedule_lp` docstring): prices 10, 50, 30, a 1 MW / 1 MWh lossless battery starting empty: charge at 10, sell at 50, revenue $40.
+- **Function:** `evobots.orfe.battery`. **Tests:** `tests/test_orfe.py::test_battery_lp_matches_a_hand_solved_three_hours`, `::test_exclusive_milp_and_lp_differ_only_when_prices_turn_negative`, `::test_dynamic_program_agrees_with_brute_force_on_a_tiny_grid`.
+
+### 7.5 Value at risk, expected shortfall and their backtests (O5)
+- **EVT peaks over threshold:** above u (the 90th percentile of losses), excesses follow a generalised Pareto(ξ, β). With N_u exceedances of n: VaR_p = u + (β/ξ)[((n/N_u)(1 − p))^{−ξ} − 1] and ES_p = (VaR_p + β − ξu)/(1 − ξ).
+- **GARCH(1,1) filtered historical simulation:** σ²_t = ω + αL²_{t−1} + βσ²_{t−1}; VaR = σ̂_{t+1}·quantile_p(L_s/σ_s).
+- **Cornish–Fisher:** z_CF = z + (z² − 1)S/6 + (z³ − 3z)K/24 − (2z³ − 5z)S²/36, with S the skewness and K the excess kurtosis. It stops being monotone in z at extreme K; the 2022–2025 failure in the results is that breakdown.
+- **Kupiec:** LR = −2 ln[(1 − p)^{T−x}p^x / ((1 − x/T)^{T−x}(x/T)^x)] ~ χ²₁, with x breaches in T days.
+- **Christoffersen independence:** a likelihood ratio of a two-state Markov chain of breaches against independence, χ²₁. Conditional coverage adds Kupiec, χ²₂.
+- **Acerbi–Székely Z₂:** Z₂ = Σ_t L_t·1{L_t > VaR_t}/(T(1 − p)·ES_t) − 1. Its significance is simulated under the estimated tail.
+- **Worked example:** 2 breaches in 100 days at p = 0.01 give Kupiec significance 0.376 (the `risk` module doctest).
+- **Function:** `evobots.orfe.risk`. **Tests:** `tests/test_orfe.py::test_kupiec_and_estimators_on_normal_losses`, `::test_evt_tail_on_pareto_losses`.
+
+### 7.6 The search as an OR problem (O8)
+- **Successive halving:** at each rung keep ⌈η⁻¹·n⌉ candidates; cost = Σ_rungs n_r × fidelity_r (trader-years).
+- **OCBA** (Chen et al. 2000): for non-best i, j, N_i/N_j = (σ_i/δ_i)²/(σ_j/δ_j)², δ the gap to the best b; N_b = σ_b·√(Σ_{i≠b} N_i²/σ_i²).
+- **NSGA-II:** fast non-dominated sorting, then crowding distance d_i = Σ_objectives (f_{i+1} − f_{i−1})/(f_max − f_min) inside a front; (μ + μ) survival by (rank, −distance).
+- **Hypervolume** against a reference point r: the Monte Carlo share of the box [r, max] dominated by the front, times its volume.
+- **CMA-ES** (Hansen 2016): rank-one and rank-μ covariance updates with cumulative step-size adaptation.
+- **Function:** `evobots.orfe.search_or`. **Tests:** `tests/test_orfe.py::test_ocba_picks_the_best_more_often_than_equal_allocation`, `::test_cma_es_minimises_rosenbrock`, `::test_nsga2_returns_a_spread_non_dominated_front`, `::test_successive_halving_counts_cost`.
+
+### 7.7 Price impact (O9)
+- **Regression with hub × hour fixed effects:** s_{h,d,t} = a_{h,t} + β·net_{h,d,t} + ε, estimated on values demeaned within each (hub, hour); net = DEC − INC cleared MW. Standard errors are clustered by day, with a bootstrap over days for the interval.
+- **Implied spread change** of the system's own position of q MW: β·q. Under linear impact its cost is β·q² per hub-hour, which `AccountRules.price_impact_usd_per_mwh_per_mw` charges in a sensitivity run.
+- **Worked example:** β = −0.00077 $/MWh per MW (obs.) and q = 5 MW give −0.004 $/MWh.
+- **Function:** `evobots.orfe.price_impact`. **Test:** its doctest (a planted β is recovered within 3 clustered standard errors).
+
+### 7.8 Stage D groups (M8)
+Spearman correlation ρ of the daily mean spreads over the 365 visible days before a year; average-linkage clustering on 1 − ρ, cut at 0.25; one representative per group of at least 2 (a trading hub if there is one, else last year's representative, else the medoid argmax_i mean_j ρ_ij).
+- **Function:** `evobots.data.clusters`. **Test:** `tests/test_scale_up.py::test_clusters_find_the_groups_point_in_time_and_prefer_hubs`.
+
+## Evaluation report
+
+> **Source document:** `docs/orfe_report/report.md`. The full evaluation: problem, rules, data, models, protocol, results, limitations, and the interpretation of a finding of no demonstrable edge.
+
+*A write-up of the evobots project and its operations-research and financial-engineering (ORFE) track. Every number is computed by a script in this repository and links to its output. Citations are to [references.md](#bibliography), where each was checked against Crossref, arXiv or a named record; anything else is marked [verify].*
+
+### 1. Problem
+- **The market.** A virtual bid in MISO's day-ahead market is a financial position at one location and hour.
+  - A **DEC** (virtual demand) buys at the day-ahead price (DA) and sells back at the real-time price (RT): it earns RT − DA per MWh.
+  - An **INC** (virtual supply) does the opposite: it earns DA − RT.
+  - Bids carry a limit price, clear only if DA is on the right side of it, and pay fees and uplift.
+- **The question.** Can a search over small, readable trading rules find one that would have survived and grown as a *career*, with real capital, sizing and death, and that still works on data the search never saw? And when it cannot, can the system say so instead of shipping an overfitted rule?
+- **Why MISO.** None of the eight arXiv papers on electricity virtual bidding read in full studies MISO, and none uses evolutionary or quality-diversity search (`docs/design_spec.md` §1).
+
+### 2. Market rules
+Settlement, fees with MISO's netting, collateral, the Virtual MWh Limit, and the timing of what is public when are in [market_rules.md](#miso-market-rules-for-virtual-trading). The simulator implements them ([maths.md](#mathematical-formulation-purpose-and-notation) §4).
+- **Decision time:** 10:30 Eastern on D − 1.
+- **What a trader sees:** DA prices through D − 1 and final RT prices through D − 6.
+- **Fees:** labelled estimates until MISO's Rates Factors file is in `data/inbox/`.
+
+### 3. Data and point-in-time design
+- **Prices:**
+  - MISO DA and final RT LMPs, 2005-04-01 → 2025-09-21, every priced location, parsed from MISO's own files;
+  - Stage A is the trading hubs; Stage C is all 1,471–2,594 locations; Stage D is yearly cluster representatives ([data_coverage.md](#coverage-of-the-miso-price-archive); round 40).
+  - MISO data is used non-commercially, with credit, and is never redistributed.
+- **Other inputs:** NWS forecast highs and lows (IEM archive), Henry Hub gas, policy uncertainty (EPU), the EIA-860M fleet. The 25 features are in [features.md](#feature-catalogue).
+- **Sealed hold-out:** 2025-09-22 → 2026-09-21 (§7.2 of the spec). Only `assess/final_test.py` can open it, and every opening is logged. It is scored once per finished run.
+- **Forward data:** 2026-09-22 on is for paper trading.
+- **Point-in-time:** every input goes through `visible()`, and a test checks that no feature changes when future data is altered.
+
+### 4. Models
+#### 4.1 The trader and the search
+- **The trader:**
+  - a typed genetic-programming program with three slots: *where* (a location filter), *when* (a day and hour filter) and *score*;
+  - numeric genes: side thresholds, limit offset, size, pause rule, daily cap.
+  - Its standalone Python source is generated, and parses back into the same genome.
+- **The search:** MAP-Elites (mouret2015) over a 10 × 8 map of net direction × selectivity.
+  - parents by rank-weighted selection; an adaptive bandit over the operators;
+  - 5-year rolling windows stepped by a year, with every elite re-evaluated when the window moves;
+  - each elite also scored on the next unseen year.
+- **Fitness:** F = E[ln(W_T/W_0) − r_f·τ] − 0.002·nodes, after a career model ([maths.md](#mathematical-formulation-purpose-and-notation) §5):
+  - L0, death when out of money;
+  - L3, a quit hazard fitted to 44 / 24 / 15 % survival at 1 / 2 / 3 years (barber2020);
+  - L4, a CUSUM edge check (page1954).
+
+#### 4.2 The deployment gates (O7)
+A trader is deployable only if it passes:
+- **G1 survival:** stationary bootstrap (politis1994).
+- **G2 skill against the number of trials:** the deflated Sharpe ratio (bailey2014dsr) with the effective number of trials, and MinBTL (bailey2014charlatanism).
+- **G3 overfitting:** the probability of backtest overfitting (bailey2017pbo).
+- **G4 doubled costs.**
+- **G5 scale-up:** at the MW cap, and on every location.
+- **G6 walk-forward year.**
+- **G7 shock periods.**
+- **G8 the sealed year.**
+
+Across strategies:
+- White's Reality Check (white2000);
+- Hansen's SPA (hansen2005spa);
+- Romano–Wolf step-down (romano2005);
+- the model confidence set (Hansen, Lunde & Nason 2011 [verify]).
+
+Formulas: [maths.md](#mathematical-formulation-purpose-and-notation) §6.
+
+#### 4.3 The ORFE modules
+Formulas for each: [maths.md](#mathematical-formulation-purpose-and-notation) §7.
+- **O1 scenarios:** block bootstrap, a two-state regime model with Student-t emissions, mean-reverting jumps, analogue days; scored by CRPS and pinball loss.
+- **O2 optimisation bidders:**
+  - a sample-average mean-CVaR linear program (rockafellar2000), solved by HiGHS;
+  - its perfect-foresight bound;
+  - DPDS (baltaoglu2018), read from the paper, with its stated deviations.
+- **O3 portfolios of elites:** mean-CVaR, mean-variance, growth-optimal and fractional Kelly, risk parity, equal weight.
+- **O4 a battery:** perfect foresight (LP/MILP), rolling intrinsic, stochastic dynamic programming, tuned and evolved threshold policies (powell2019's policy classes).
+- **O5 risk:** VaR₉₉/ES₉₉ by empirical, EVT peaks-over-threshold, GARCH-filtered historical simulation and Cornish–Fisher; backtested by Kupiec (kupiec1995), Christoffersen (christoffersen1998) and Acerbi–Székely (acerbi2014).
+- **O8 the search as an OR problem:**
+  - successive halving;
+  - OCBA (chen2000ocba);
+  - NSGA-II (deb2002) against MAP-Elites by hypervolume;
+  - CMA-ES (hansen2001; Hansen's 2016 tutorial [verify]).
+- **O9 price impact:** a fixed-effects regression of the spread on net cleared virtual MW ([explanations/price_impact.md](#price-impact-o9)).
+
+### 5. Experimental protocol
+- **Common rules:** every strategy class is scored under one protocol ([orfe/leaderboard.py](../src/evobots/orfe/leaderboard.py)):
+  - the same days and the same point-in-time data;
+  - the same sizing rule, credit limit, fees and doubled-fee stress;
+  - the same career model;
+  - trial counts kept per class, so each class's deflated Sharpe is fair to it.
+- **The unseen year** for the leaderboard is the year after R101's last training window: 2024-03-28 → 2025-03-27.
+- **The evolution run R101:** 30,000 traders over 15 rolling windows (round 37).
+
+### 6. Results
+#### 6.1 The evolution run: "do nothing" ([round 38](rounds/round38_m7_report_card.md))
+- **No trader passed the quick gates.** The nearest candidate, R101-29627 ("frosty-raven"), INCs every hub-hour where yesterday's DA + 0.41 × EPU exceeds about $117/MWh.
+- **Its unseen year:** +0.050 log growth with a 3 % drawdown.
+- **Why it still fails:**
+  - G2 on its last window: deflated Sharpe 0.28 against 1,024 effective trials;
+  - G3 across the archive: PBO 0.76;
+  - Reality Check p = 0.50;
+  - its edge disappears without EPU, a series whose history may hold revised values.
+- **Report card:** [data/report_R101-29627.json](data/report_R101-29627.json).
+
+#### 6.2 The methods leaderboard ([data/orfe/leaderboard.json](data/orfe/leaderboard.json))
+![log growth](orfe_report/figures/leaderboard_log_growth.svg)
+
+| Strategy | Class | Trials | Log growth | Deflated Sharpe |
+|---|---|---|---|---|
+| perfect foresight (bound, not a strategy) | bound | 1 | +1.101 | – |
+| evolved elite R101-29627 | evolved | 27,167 | +0.084 | 0.00 |
+| DPDS ρ = 0.002 | online | 2 | +0.057 | 0.98 |
+| persistence | baseline | 1 | +0.049 | 0.79 |
+| always INC | baseline | 1 | +0.037 | 0.66 |
+| DPDS ρ = 0 | online | 2 | +0.011 | 0.47 |
+| mean-CVaR LP λ = 0 | optimisation | 2 | +0.009 | 0.37 |
+| 1 MW INC at one hub | baseline | 1 | +0.003 | 0.84 |
+| do nothing | baseline | 1 | 0.000 | – |
+| mean-CVaR LP λ = 1 | optimisation | 2 | −0.054 | 0.02 |
+| always DEC | baseline | 1 | −0.124 | 0.10 |
+
+- **Highest growth is not skill.** The evolved elite has the highest growth, but against 27,167 trials its Sharpe ratio is what luck would produce.
+- **The best deflated Sharpe** belongs to DPDS with variance aversion: a two-setting online algorithm from the literature.
+- **The model confidence set (α = 0.10) keeps every strategy:** one year cannot separate them.
+
+![deflated Sharpe](orfe_report/figures/leaderboard_deflated_sharpe.svg)
+
+#### 6.3 Scenarios ([data/orfe/scenarios.json](data/orfe/scenarios.json); 189 test days, 2022-02 → 2025-09)
+| Generator | CRPS | Pinball | Excess kurtosis | Cross-hub correlation |
+|---|---|---|---|---|
+| analogue days | **4.38** | **2.03** | 297 | 0.65 |
+| regime (t emissions) | 4.67 | 2.19 | 2,122 | 0.02 |
+| block bootstrap | 4.78 | 2.20 | 226 | 0.54 |
+| real data | – | – | 296 | 0.63 |
+
+- **Analogue days forecast best** and reproduce the tails and the cross-hub correlation.
+- **The regime model's t tails are far too heavy.** Its hour-and-hub pattern, drawn from a different day, loses the correlation between hubs.
+
+![CRPS](orfe_report/figures/scenario_crps.svg)
+
+#### 6.4 Portfolios of elites ([data/orfe/portfolio.json](data/orfe/portfolio.json))
+Walk-forward, re-weighted monthly over R101's 80 elites, 2015-03 → 2025-03. The elites were evolved through these years, so this is out of sample for the weights only.
+
+| Model | Log growth | Annual Sharpe | Worst day | Average holdings |
+|---|---|---|---|---|
+| best single elite (trailing) | +0.590 | 1.07 | −14.0 % | 1.0 |
+| mean-variance γ = 10 | +0.568 | 0.98 | −15.8 % | 1.2 |
+| growth-optimal, half Kelly | +0.301 | 1.07 | −7.0 % | 1.1 |
+| equal weight | +0.289 | 0.89 | −3.9 % | 80 |
+| risk parity | +0.184 | 0.62 | −3.8 % | 50.2 |
+| mean-CVaR λ = 1 | +0.114 | 0.42 | −4.7 % | 1.7 |
+
+- **The concentrated models win on growth and lose on worst day.**
+- **Diversification halves growth and cuts the worst day by three quarters.**
+
+![portfolio](orfe_report/figures/portfolio_walk_forward.svg)
+
+#### 6.5 The battery ([data/orfe/battery.json](data/orfe/battery.json))
+- **Setup:** 5 MW / 20 MWh at ILLINOIS.HUB, 82 % round trip, $2/MWh wear, 3,858 days. End-of-day energy is settled at the day's mean price.
+
+| Policy | Revenue | Share of the bound |
+|---|---|---|
+| perfect foresight | $875,452 | 1.00 |
+| rolling intrinsic (yesterday's DA as forecast) | $659,488 | 0.75 |
+| stochastic DP | $225,122 | 0.26 |
+| threshold, tuned | $101,779 | 0.12 |
+| threshold, evolved | $100,305 | 0.11 |
+
+- **Yesterday's price shape is most of the value.**
+- **The single-threshold policies lose money in 2021 and 2022**, when price levels jumped.
+- **Evolution matched tuning but did not beat it.**
+
+![battery](orfe_report/figures/battery_bound_ratio.svg)
+
+#### 6.6 Risk backtests ([data/orfe/risk.json](data/orfe/risk.json))
+The series is always-INC at full size, 99 % one-day VaR. Each cell gives the breach rate and the Kupiec p-value.
+
+| Estimator | 2015-06 → 2018 | 2019 → 2021 | 2022 → 2025-09 |
+|---|---|---|---|
+| empirical (the sizing rule) | 1.15 %, p 0.60 | 1.09 %, p 0.76 | 1.76 %, p 0.01 |
+| EVT peaks-over-threshold | 1.22 %, p 0.43 | 1.00 %, p 0.99 | 1.69 %, p 0.02 |
+| GARCH-filtered HS | 1.61 %, p 0.04 | 1.64 %, p 0.05 | 2.06 %, p 0.001 |
+| Cornish–Fisher | 0.38 %, p 0.01 | 16.1 %, p 0.00 | 27.9 %, p 0.00 |
+
+- **EVT passes every test in 2019–2021.**
+- **Every estimator fails in 2022–2025,** where breaches cluster (Christoffersen independence p < 0.01).
+- **Cornish–Fisher breaks down** at the data's excess kurtosis.
+
+![breaches](orfe_report/figures/risk_breach_rates.svg)
+
+#### 6.7 The search as an OR problem ([data/orfe/search.json](data/orfe/search.json))
+- **Same budget:** 1,500 evaluations, window 2014-03 → 2019-03.
+- **Hypervolume:** NSGA-II 0.259 against MAP-Elites 0.245; NSGA-II's front has 50 points against 23.
+- **The unseen next year:** MAP-Elites' best scores +0.004 and NSGA-II's −0.021. A wider front is not a better deployable trader.
+- **Successive halving** costs 224 trader-years against 320 for scoring everyone fully, and keeps the full ranking's top three.
+- **OCBA** puts 56 of 60 re-evaluations on the best elite and its closest rival.
+
+#### 6.8 Price impact ([explanations/price_impact.md](#price-impact-o9))
+- **Estimate:** β = −0.0008 $/MWh per MW, 90 % interval −0.008 to +0.006. There is no detectable impact, and the estimate is associational.
+- **Sensitivity:** at the interval's upper end, impact costs R101-29627 0.0014 of log growth on its unseen year.
+
+#### 6.9 Scale-up (M8; round 40)
+- **G5 at every location:** the trader re-scored over its unseen year with ≈ 2,500 locations (`evobots.assess.scale_up`).
+- **Stage D against Stage A** (same seed, 2,000 traders, windows from 2013; [round 40](#implementation-and-results-of-the-scale-up)):
+  - both runs decide "do nothing" for the same reason, G2: deflated Sharpe 0.11 against 205 effective trials at Stage D, 0.01 against 204 on the hubs;
+  - the Stage D search finds higher training fitness (+0.389 against +0.110 in the last window) at about 45 times the cost per trader (1.3 s against 0.03 s per trader-window).
+- **G5 at every location** (R104's nearest candidate, unseen year 2023-12-31 → 2024-12-29): +0.191 log growth on 2,642 locations (it traded at 2,531), against +0.206 on its own 263. The edge survives scaling up, but the trader still fails G2 and G3.
+
+### 7. Limitations
+- **Fees and uplift are estimates** until MISO's Rates Factors file is supplied.
+- **Hub attribution.** The cleared-bids attribution covers only observable hub-hours.
+- **Revised series.** EPU and the gas series are today's histories, not vintages. `evobots paper --fetch` keeps daily vintages from now on.
+- **Short battery comparison.** The battery's stochastic DP uses one scenario model; better forecasts would raise its share.
+- **Portfolio results** are out of sample only for the weights.
+- **One evolution run** (plus the Stage D comparison) on one seed. Search variance is not yet measured across seeds.
+
+### 8. What an honest "no edge" means
+"Do nothing" is the deployable decision of R101. It is a result, not a failure:
+- **The search found a rule that looks profitable**, survived storms and made money on its unseen year.
+- **The gates found why that is not enough:**
+  - after 27,167 tries, a Sharpe ratio of its size is what the best of many random rules reaches;
+  - in-sample winners are usually not out-of-sample winners (PBO 0.76);
+  - its edge rides on a revisable series.
+- **The detection limit.** Even 20.5 years of history can only detect an annual Sharpe above about 0.55 with one trial (maths §6.5). Every extra trial raises that bar.
+
+An edge may exist. This history, with this many tries, cannot show one with confidence. The sealed year, and paper trading from 2026-09-22, are the clean tests left.
+
+### Methods map
+| Module | ORFE area | Implemented in |
+|---|---|---|
+| DC optimal power flow (O0) | optimisation | `src/evobots/orfe/dc_opf.py` (see `docs/explanations/lmp_from_opf.md`) |
+| Scenarios (O1) | stochastic processes, statistics | `src/evobots/orfe/scenarios.py` |
+| Mean-CVaR LP, perfect foresight, DPDS (O2) | optimisation, financial mathematics | `src/evobots/orfe/optimizer.py` |
+| Portfolios of elites (O3) | financial mathematics, optimisation | `src/evobots/orfe/portfolio.py` |
+| Battery (O4) | stochastic optimisation, dynamic programming | `src/evobots/orfe/battery.py` |
+| VaR/ES and backtests (O5) | risk, statistics | `src/evobots/orfe/risk.py` |
+| Career model, CUSUM, optimal stopping (O6) | probability, stochastic processes | `src/evobots/career/` |
+| Deployment gates and multiple testing (O7) | statistics and inference | `src/evobots/assess/` |
+| Search as OR: halving, OCBA, NSGA-II, CMA-ES (O8) | computation and algorithms, simulation optimisation | `src/evobots/orfe/search_or.py` |
+| Price impact (O9) | econometrics | `src/evobots/orfe/price_impact.py` |
+| MAP-Elites and typed GP | computation and algorithms | `src/evobots/qd/`, `src/evobots/bots/` |
+| Market simulator | financial engineering | `src/evobots/simulate/` |
+
+### Figures and reproducibility
+- **Results:** `uv run python tools/build_orfe_results.py --sections scenarios risk battery leaderboard portfolio impact search` writes `docs/data/orfe/*.json`.
+- **Figures:** `uv run python tools/build_orfe_figures.py` draws the figures above from those files.
+- **Not drawn yet** (the data exists in the runs, not in the JSON files):
+  - the MAP-Elites heatmap with optimiser reference points (the app's Evolution page draws the map);
+  - the mean-CVaR frontier over time;
+  - portfolio weights over time;
+  - battery state of charge on a storm day;
+  - VaR breach timelines;
+  - Kaplan–Meier curves (the Career page draws them);
+  - the NSGA-II and MAP-Elites fronts.
+
+## Price impact (O9)
+
+> **Source document:** `docs/explanations/price_impact.md`. Whether the strategies' bids move prices: the estimate, its limitations and a sensitivity analysis.
+
+evobots assumes its bids do not move prices: a price taker. The 5 MW cap per hub-hour enforces it. This page tests that assumption with MISO's own data (`docs/design_spec.md` §20.12).
+
+### Data
+- **Source:** MISO's cleared-bids reports, with the hub attribution of [capital_sizing.md](#analysis-of-starting-capital-and-position-sizing) §2.
+- **Which hub-hours count:** a bid counts for a hub only when that hub alone has the bid's ex-ante price and the Region field is blank. Only these "observable" hub-hours are used (25–48 % of them).
+- **Sample:** every fifth day with a cleared-bids file, 2023-01-01 → 2025-09-17. That is 199 days and 12,085 hub-hours, all inside the evolution period.
+
+### Estimate
+For each observable hub-hour, the regression is
+
+  spread = a_{hub,hour} + β · net MW + ε
+
+- **spread:** DA − RT, in $/MWh.
+- **net MW:** cleared DEC − INC.
+- **a:** hub-by-hour fixed effects, removed by demeaning.
+- **Uncertainty:** standard errors are clustered by day; a bootstrap over days gives the 90 % interval.
+- **Code:** `evobots.orfe.price_impact`; `tools/build_orfe_results.py --sections impact` writes [data/orfe/impact.json](data/orfe/impact.json).
+
+| | Value (obs.) |
+|---|---|
+| β, $/MWh per MW | −0.00077 |
+| clustered standard error | 0.0042 |
+| 90 % bootstrap interval | −0.0079 to +0.0060 |
+| spread change from the 5 MW cap, β × 5 | −0.004 $/MWh |
+
+**Reading:**
+- **No detectable impact.** The interval contains zero.
+- **Small at the system's size.** Even the interval's upper end moves the spread by 3 cents per MWh at 5 MW.
+- **Expected sign.** Virtual demand raises DA, so a positive β is the expected sign. The estimate is not distinguishable from zero.
+
+### Caveats (they apply to every use of this number)
+- **Endogeneity.** Traders bid more DEC when they expect RT above DA. β therefore mixes any impact with anticipation, so it is an **association, not a causal effect**.
+- **A causal estimate would need an instrument.** It must move virtual volume but not the spread directly. Candidates to study:
+  - changes in MISO's virtual-bid fees or credit rules;
+  - outages of a large virtual participant (not observable in public data);
+  - weather-forecast surprises that change volume through risk limits.
+
+  None is used here.
+- **Selection.** Only observable hub-hours are used, and they may differ from the others.
+
+### Sensitivity run
+The simulator has an optional linear impact (`AccountRules.price_impact_usd_per_mwh_per_mw`). A cleared bid of q MW moves its own DA price by β·q against itself, which costs β·q² per hub-hour. Price-taking stays the default.
+
+The run uses R101's nearest candidate, R101-29627, on its unseen year (2024-03-28 → 2025-03-27), with the same decisions and the same sizing:
+
+| Impact assumed | β | Log growth | Fees and impact cost |
+|---|---|---|---|
+| price-taking | 0 | +0.0503 | $16,972 |
+| upper end of the 90 % interval | 0.0060 | +0.0489 | $19,109 |
+| 10 × that (stress) | 0.060 | +0.0366 | $38,335 |
+
+**Conclusion:** at evobots' size, price impact is not what decides whether a trader is worth deploying. Costs and selection bias (the gates G2 and G3) are.
+
+# Part XI. Scaling from the trading hubs to every location
+
+The search was first conducted on MISO's eight trading hubs and then extended in three ways:
+- **every location:** about 2,600 a year, held in a memory-mapped store that was verified against the hub data on more than one million hub-hours;
+- **yearly groups:** locations whose prices move together, identified point in time by correlation clustering, so that a search can cover the market's distinct price patterns at a fraction of the cost;
+- **gate G5:** every candidate is now re-scored on every location before it can be called deployable.
+
+## Implementation and results of the scale-up
+
+> **Source document:** `docs/rounds/round40_m8_scale_up.md`. The stores, the location groups, the benchmark against the hub search, and the first evaluation of G5 on every location.
+
+Date: 2026-11-07. Part of "finish all of this" (round 32).
+
+### What was built
+- **Stage C, every location** (`src/evobots/data/location_store.py`; spec §7.11).
+  - **Layout:** each calendar year of the evolution period gets float32 DA and RT arrays [day, hour, location] and a float16 DA congestion array, written as `.npy` files and memory-mapped when read. A JSON index holds the year's locations, MISO types and first day.
+  - **Build:** resumable (a year with a complete index is skipped) and write-then-rename. It uses the era reader, which refuses hold-out days.
+  - **Built here (obs.):** 21 years, 1,471–2,594 locations a year, 3.8 GB, about 6½ minutes with 4 workers.
+  - **Check (obs.):** read back for the trading hubs, it equals the Stage A table on every one of 1,043,832 hub-hours with prices, to float32 precision (DA within $0.00006, RT within $0.00012). The gaps are the same.
+  - **Precision:** float16 congestion is within $0.25, which is enough for the 28-day congestion-share feature it feeds.
+- **Stage D, yearly cluster representatives** (`src/evobots/data/clusters.py`; spec §7.10; the grouping step after arXiv 2210.06543).
+  - **Point-in-time:** for year Y, the daily mean DA − RT spread of every location over the 365 visible days ending 6 days before 1 January Y.
+  - **Grouping:**
+    - Spearman correlation;
+    - average-linkage clustering on 1 − ρ, cut at 0.25;
+    - groups of one location dropped.
+  - **One representative per group:** a trading hub if the group has one, else last year's representative if it is in the group, else the medoid.
+  - **The market of a period** holds the trading hubs plus every location that represents a group in any year of the period. A representative's prices are kept for its features in every year, but it can trade only in the years it represents a group (blanked in place after the features are built, which saves a second copy).
+  - **Built here (obs.):** 7–85 groups a year from 1,201–2,350 candidate locations; 287 distinct representatives over 2006–2025 (457 before representatives carried over between years).
+- **Choosing the stage.**
+  - `Evaluator.from_store(stage="A" | "D" | "C", first_day, last_day)`;
+  - `SearchSettings.stage` (checkpointed, so resume, refine and report rebuild the same data);
+  - `evobots run --stage D --first-day YYYY-MM-DD`;
+  - `evobots data build --stage C | D`.
+- **G5 at every location** (`src/evobots/assess/scale_up.py`).
+  - **What it does:** when the Stage C store is built, the report card re-scores the trader over its unseen year on every location (about 2,500), with 432 warm-up days for the features, the hub-area codes and the sizing history. It reports log growth, survival, drawdown, cleared MWh and the number of locations traded, beside its own stage.
+  - **What G5 needs:** alive at the MW cap, and alive at every location.
+- **Hidden "8 hubs" assumptions, fixed at the source.**
+  - The report card's MW table lists the 20 largest locations and sums the rest.
+  - Charts are thinned to 600 points per line on the server.
+  - The location type comes from the store, not from "Hub".
+- **App.**
+  - a **Locations** selector (A or D) on the Evolution page's start form;
+  - pagination on the Traders page (100 at a time);
+  - a "Location stages" table on the Data page;
+  - a `select` field kind in the page template.
+
+### Measured cost (obs.)
+| Stage | Locations | Peak memory (2005 → 2025) | One trader, one 5-year window |
+|---|---|---|---|
+| A | 8 | 0.5 GB | 0.03 s |
+| D | 288 | 11.2 GB | 1.3 s |
+
+- **Stage D from 2005** needs 11 GB, so runs on this 15 GB machine start later: `--first-day 2013-01-01` loads from 2011-11 (warm-up included), and the main process used about 4 GB.
+- **Stage C** for the whole period would need about ten times Stage D. It is used one year at a time (G5).
+
+### Benchmark: Stage A against Stage D (same seed 7, same budget of 2,000 traders, windows from 2013)
+| Run | Stage | Time | Decision | Nearest candidate and failed gate |
+|---|---|---|---|---|
+| R105 | A | 1½ min (1 worker) | do nothing | R105-1770: G2, deflated Sharpe 0.01 against 204 effective trials |
+| R104 | D | 35 min (2 workers) | do nothing | R104-1929: G2, deflated Sharpe 0.11 against 205 effective trials |
+
+- **Same decision, for the same reason.** Neither run finds skill beyond what its number of trials would give by luck.
+- **The Stage D search finds higher fitness on its training windows:** the best elite in the last window has F +0.389, against +0.110 on the hubs. It also gets slightly closer to G2. With 288 locations a trader has more places to apply its rule, so a fair comparison needs more budget and seeds than this benchmark.
+- **Cost:** about 50 traders a minute with 2 workers at Stage D, against about 1,300 a minute with 1 worker on the hubs.
+
+#### The first G5 at every location (obs., `evobots report runs/R104`)
+R104's nearest candidate, R104-1929 ("silent-marmot"):
+- **Its rule:** on weekdays, DEC where the 7-day average spread is above $15.2, INC where it is below −$10.3, with the limit $66.6 from yesterday's DA.
+- **Its own stage (263 locations that year):** +0.206 log growth on the unseen year 2023-12-31 → 2024-12-29, 4 % drawdown.
+- **Every location (2,642):** +0.191 on the same year, alive, 2 % drawdown, trading at 2,531 of them. The same capital, risk budget and credit limit spread over more places, so it cleared 41,072 MWh instead of 130,691.
+- **G5 passes.** It still fails G2 (deflated Sharpe 0.05; annual Sharpe 0.31 would need 80 years of data) and G3 (PBO 0.74), so the decision stays "do nothing".
+
+**Memory, measured:**
+- Scoring every location for one year peaks at 9.4 GB, prices held as float32 (Stage C markets are float32 from the store).
+- The report scores it from the checkpoint before it loads the run's own evaluator, then frees it, so the two never share the machine's 15 GB.
+- The first attempt, holding both at once in float64, ran out of memory.
+
+### Design choices made during the scale-up
+| Topic | Decision | Reason |
+|---|---|---|
+| Stage C precision | float32 prices, float16 congestion | 3.8 GB instead of 7.6; prices exact to float32, congestion only feeds a 28-day ratio |
+| Stage D threshold (§17.2, M8) | 1 − ρ ≤ 0.25, Spearman, average linkage | 0.5 leaves 3–13 groups (MISO's spreads share system-wide RT shocks); 0.15 gives up to 154 with many singletons |
+| Singletons | dropped | a group of one is an outlier, not a pattern |
+| Representative choice | hub, else last year's, else medoid | hubs are the liquid points; carrying over keeps a multi-year market at 287 columns, not 457 |
+| Trading outside a representative's years | blocked (prices blanked for settlement only) | §7.10 recomputes the groups every year; features keep the full history |
+| G5 at every location | the unseen year only, 432 warm-up days, float32 prices, scored before the run is loaded | the whole period does not fit in memory; one year peaks at 9.4 GB |
+| Paper and final test at Stage D | the sealed test and paper trading stay at the hubs | the hold-out store is hub-level; extending it is left open |
+
+### Measured vs assumed
+- **Measured:** every count, size, time and memory figure above.
+- **Assumed:** that Stage D's groups capture the distinct congestion patterns well enough to stand in for Stage C during the search. G5 checks this at the end.
+
+# Part XII. Implementation and product
+
+The system is delivered in four forms:
+- **a local application,** started with a single action, which installs its own data and runs offline in a web browser;
+- **a public website,** which runs the same Python code inside the visitor's browser on real MISO prices;
+- **standalone strategy files:** any strategy can be exported as one standard-library Python program, verified to bid exactly as the engine does;
+- **paper trading** on data published after the sealed year.
+
+Every metric in the application carries a one-line plain-language description, and every result page opens with a generated account of what happened. This part gives the engineering standards, the application design, the visual design, the architecture, the guides and the dependencies.
+
+## Deliverables
+
+> **Source document:** `docs/project_dossier.md`. The application, the command line, the website and the release procedure.
+
+- **Download and run.**
+  - Unzip and double-click `Start evobots (Windows).bat` (or the macOS/Linux script). It installs `uv` and the packages once, installs the bundled MISO data on first start, and opens the app in the browser.
+  - Everything then runs offline.
+  - An optional single-file engine (`.pyz`, 115 MB, built with shiv) was checked outside the repository.
+- **The app** (localhost, FastAPI + Jinja2, one stylesheet, no build step). It has 20+ pages, among them:
+  - Home: data status, sealed-year status, runs, the deployable bot;
+  - Capital: sliders computed in Python;
+  - Evolution: start, stop and resume; the map; operator success rates; lineage;
+  - Traders: search with pagination;
+  - Trader: rules in plain English, the generated code, life, "What did it see?" on any day, family tree, Refine, Final test, Download;
+  - Career, Life, Data, Simulator;
+  - Report: the gates and a self-contained HTML export;
+  - Paper trading: ledger and next-day bids;
+  - one page per ORFE module, Docs and Gallery.
+
+  Every metric has a one-line plain-English description, and every result page opens with a deterministic "What happened" paragraph written by Python.
+- **Command line:**
+  - `evobots run` and `resume`: checkpointed, byte-identical, `--stage A|D`;
+  - `refine`: lineage and trial counts carry over;
+  - `report`;
+  - `final-test`: once per run, logged;
+  - `export-bot`: one standard-library file after the 200-day equivalence check;
+  - `paper`;
+  - `life`;
+  - `data build --stage A|C|D` and `data pack`.
+- **The website** (GitHub Pages). The same page runs evobots' Python in the visitor's browser through Pyodide, on real MISO hub prices (about 35 MB on a first visit), with MISO credited and the reproduction conditions linked. A browser test serves it with the internet blocked, loads the data and runs a 100-trader search.
+- **Release engineering.**
+  - Pull requests from `development` to `main`; the Pages workflow publishes from `main`.
+  - Before going public, the full git history was scanned: no email address, no local config, no sealed-year file, no raw MISO archive, and no keys.
+  - A Windows start-script bug was found in use and fixed. A `)` inside an `if ( … )` block ended the block early, so the window closed on first run. A regression test now checks the script's line endings and parentheses.
+
+---
+
+## Specification §14: engineering standards
+
+> **Source document:** `docs/design_spec.md`. Naming, documentation, efficiency, offline operation, an editable interface, single-file deliverables, and the definition of done.
+
+### 14.1 Natural naming
+- Full words. Abbreviate only with the approved list: DA, RT, LMP, MW, MWh, INC, DEC, MPD, RSG, VMEW, ISO, MISO, EIA, NWS, EPU, GPR, HDD, CDD, pnl, p99, QD, GP, CUSUM, PBO, CSCV, id, config.
+- **Units in names:** `_usd`, `_mw`, `_mwh`, `_usd_per_mwh`, `_days`, `_hours`, `_fraction` (never percent in code), `_degf`.
+- **Functions:** those returning a value are named for what they return (`trailing_p99_daily_loss`); those doing something are verb phrases (`build_price_store`).
+- **Other names:** booleans start `is_`, `has_` or `can_`; collections are plural; mappings are `value_by_key`; constants are UPPER_CASE with a unit.
+- **One word per idea everywhere;** `docs/glossary.md` is the dictionary.
+- Maths symbols stay in `maths.md`; docstrings map words to symbols.
+- **Enforcement:** ruff with pep8-naming, plus `tests/test_naming.py` and an editable `naming_allowlist.txt`.
+- **Naming pass in M0, with behaviour unchanged and all 40 tests passing:**
+  - `s`, `g`, `w` in `cli.py`;
+  - `pts`, `c0, f0, c1, f1`, `out` in `capital.py`;
+  - `v`, `d` in `sizing.py`;
+  - `C, rb, F, ff, absF, q, D` in the explorer.
+
+### 14.2 Documentation (Diátaxis: four kinds)
+
+| Kind | Where |
+|---|---|
+| Tutorial | `docs/tutorial.md` (M9; stub at M1.5) |
+| How-to guides | `docs/how_to/`: change default capital; add a feature; add a GP primitive; add a career preset; change colours and fonts; add a page; add a chart; add a data source; run offline; export a bot |
+| Reference | generated from docstrings, plus `docs/config_reference.md` (every TOML key: meaning, unit, default, bounds, source) |
+| Explanation | `maths.md`, `market_rules.md` (M0); `data_sources.md` (M1); `features.md` (M2); `qd_explained.md` (M6); `report_card.md` (M7); `architecture.md` (M1.5); `glossary.md`; the round docs and the decisions log |
+
+- **Every public function** has a fixed-format docstring: summary; arguments with units; return value with unit; "Maths:" and "Decision:" pointers; an example. Comments explain why and cite their source.
+- **Formula ↔ function ↔ test are linked three ways.** The test's numbers are `maths.md`'s worked example.
+- **Docs are tested:** doctests in modules and in `*.md`, an internal-link checker, and ruff docstring rules.
+
+**Complete documentation and the change ledger (decided in round 19):**
+- **`docs/design_rationale.md`:** the logic behind every decision: literature, options, pros and cons, status. Updated with every decision (round 20).
+- **`docs/change_ledger.md`:** one row per change (date, round, commit, what changed, why, files, decision link), updated with every commit. A test checks that every round doc is listed.
+- **Every module, class and function, public and private,** has a docstring in the fixed format above.
+- **Every constant** has a comment: meaning, unit, source.
+- **Every config key** is in `config_reference.md`.
+- **Every library** is in `docs/dependencies.md`: purpose, licence, version.
+- **Every input and output file** is in `data_sources.md` or the file-format reference.
+- **Every dataclass field** is documented.
+- **A generated symbol index** (`docs/reference/`) lists every module, function, class and constant with its purpose. A test fails when one lacks documentation.
+- **Local variables** are explained by full-word names (§14.1) plus comments where not obvious, not by one doc entry each (decided round 20, R19-6): one entry per local would roughly double the code and drift out of date.
+
+### 14.3 Efficiency
+- Measure, do not guess: `benchmarks/run.py` appends to `benchmarks/results.csv` every milestone. Profile before optimising.
+- **A readable reference plus a fast version**, with an agreement test on random inputs (e.g. the Numba engine against a plain-Python reference).
+- **Compute once and reuse:** memory-maps, features computed once, sub-expression caches, parallel cores, Numba `cache=True`.
+- **The UI never does heavy work.** A worker process handles long jobs. Series are thinned on the server to ≤ 2,000 points, keeping each bucket's min and max so spikes survive.
+- **Targets** (proposed):
+
+| What | Target |
+|---|---|
+| Hub-stage evolution | ≥ 100,000 bot-years/hour on 20 cores (a hub bot-year ≈ 8 × 24 × 365 ≈ 70,000 location-hours) |
+| `serve` to first page | ≤ 3 s |
+| Any page's data request | ≤ 300 ms |
+| UI server memory | ≤ 500 MB |
+
+### 14.4 Offline
+- Nothing needs the internet at run time.
+- The network-using actions are named, optional and labelled "needs internet", each with an offline alternative: `data build --download` (or drop archives into `data/inbox/`), `paper fetch`, first install.
+- **No CDN scripts, web fonts, telemetry or update checks.** Third-party browser files are vendored in `app/static/vendor/`, with `VENDORED.md` (version, licence, SHA-256). FastAPI's built-in docs page loads from a CDN, so switch it off.
+- **Enforcement:**
+  - the whole suite runs under pytest-socket (localhost only);
+  - Playwright page tests run with non-localhost requests blocked;
+  - a static test rejects `http(s)://` in templates outside an allowlist.
+
+### 14.5 An easily editable interface
+- **Option A (recommended):** FastAPI + Jinja2 templates, one `theme.css` (every colour, font, size and spacing as a named variable, light and dark), one small script per page, `pages.toml` for navigation. No Node and no build step.
+- **Option B:** NiceGUI, Python only.
+- **Rules:**
+  - one place per kind of change;
+  - **the UI never computes results** (it calls `service.py`; this retires the explorer's duplicated JavaScript formulas and the Python twin `explorer_expected()`);
+  - every template starts with a comment naming its endpoints and doc section;
+  - a component gallery page;
+  - `serve --dev` live reload;
+  - a colour-blind-safe palette;
+  - keyboard access;
+  - a screenshot per page on each test run.
+- **Not Streamlit or Gradio:** full reruns, limited layout, telemetry and font workarounds.
+
+**UI separated from everything else (decided in round 19):**
+- All presentation lives in `src/evobots/app/`: `server.py`, templates, `theme.css`, page scripts, `pages.toml`, vendored files.
+- **Enforced by an import test:** `evobots.app` may import only `evobots.service`; no trading, accounting, data or evolution module may import `evobots.app`. Templates and page scripts contain no formulas (§18).
+- `docs/how_to/change_the_ui.md` says which single file to edit for each kind of change (colour, font, spacing, label, page, chart, navigation).
+
+**Visual style (decided in rounds 19–20): minimally colourful and fully utilitarian.**
+- **Reference:** `docs/design/visual_reference/reference_dashboard.png` (supplied in round 20), made **simpler and less colourful**. Reasons in `docs/design_rationale.md` part E.
+- **Taken from the reference:**
+  - a left navigation of text items with nested sub-items;
+  - page title with search and the **Best bot** link at top right;
+  - one line of filters and actions as plain words;
+  - every metric and chart as **title, one-line plain-English description, then value or chart**. That is the explanation rule of §15.2.
+- **Changed from the reference:**
+  - **white everywhere**: no black sidebar, no grey backgrounds, fills or panels;
+  - sections separated by whitespace and 1-px hairlines, square corners, no shadows or gradients;
+  - **no button boxes: every action is a clickable word**, underlined on hover; the search field is a single bottom rule;
+  - charts and the grid map in **ink and greys only**; one signal colour (muted red) reserved for losses and deaths;
+  - no icons except a "?" for help.
+- **Tokens** (`docs/design/theme.css` now, `app/static/theme.css` at M1.5): ink `#111111`, secondary text `#5f5f5f`, hairline `#e4e4e4`, background `#ffffff`, signal `#a3271f`; system fonts only; type 12/14/16/22 px; spacing 4/8/16/24/40 px; numbers in tabular figures.
+- **Preview on real data:** `docs/design/preview_data_page.html`, built by `tools/build_design_preview.py` from the downloaded archive. Static HTML and inline SVG; no JavaScript, no network requests (checked headlessly, round 20).
+- A dark theme is optional and later; the light theme is the reference.
+
+### 14.6 Single-file deliverables
+1. **Engine:** `evobots build-single-file` → `evobots-<version>-<os>.pyz`, built with `shiv` (code, dependencies, bundled data).
+   - Run: `python evobots-….pyz serve`.
+   - Windows first.
+   - Check that Numba's cache works from the unpacked location.
+   - No PyInstaller .exe: it hides the code.
+2. **Each bot:** `evobots export-bot <id>` → `bot_<id>.py`, standard library only, containing only the features it uses.
+   - The input spec is at the top of the file. Run: `python bot_7c2e.py --inputs today.csv`.
+   - **Equivalence test:** on many random days, the file's bids equal the engine's exactly.
+
+### 14.7 Definition of done (every milestone)
+- [ ] Tests pass, including look-ahead, determinism and equivalence tests where they apply.
+- [ ] The full suite passes **with networking blocked**.
+- [ ] ruff and the naming test pass.
+- [ ] New public functions have docstrings; new formulas are in `maths.md` with the worked example as a test.
+- [ ] Explanation docs, how-to guides and glossary terms are written; doc tests pass.
+- [ ] Benchmarks are appended; any missed target is explained.
+- [ ] From M1.5 on, the app page passes the offline browser test, and its screenshot has been looked at.
+- [ ] Round doc written, decisions log and workflow status updated, committed.
+
+---
+
+## Specification §15: the application
+
+> **Source document:** `docs/design_spec.md`. The application's architecture, pages and actions, and the explanation of results.
+
+```
+browser page (template + theme.css + page script + vendored charts)
+        │  JSON over localhost only
+        ▼
+server.py   routes only
+        ▼
+service.py  the single bridge: validates input, calls the core, returns plain data
+        ├──► core: data · features · market · bots · career · qd · assess · deploy
+        └──► worker process (evolution runs, data builds, report cards) → checkpoints + status.json
+```
+
+| Page | Arrives | Shows / does |
+|---|---|---|
+| Home | M1.5 | data status, runs, deployable bot, which actions need internet |
+| Capital | M1.5 | replaces `capital_explorer.html`; sliders call `CapitalSettings`; save to config |
+| Docs | M1.5 | all docs with search, KaTeX maths, "?" deep links |
+| Gallery | M1.5 | every component in the current theme |
+| Settings | M1.5, grows | edits config with the CLI's validation |
+| Data | M2 | coverage, prices, feature distributions with units |
+| Simulator | M3 | baselines against `capital_sizing.md`'s numbers |
+| Traders | M4 (lineage from M6) | search by id, name, feature, founder, operator, niche, generation, alive/dead, fitness (§9.4) |
+| Trader | M4, grows | View code, tree, printed rules, life, "What did it see?", parents and descendants, offspring; actions (words) Refine, Final test, Forward test, Download |
+| Career | M5 | survival-curve fit, outcomes, storm sensitivity |
+| Evolution | M6 | start/resume/stop, progress, heatmap, deployable bot |
+| Report card | M7 | gates and charts; export to one HTML file |
+| Paper trading | M9 | today's bids, ledger, running P&L |
+| Scenarios | O1 (§20) | fitted price models, simulated vs real spread distributions, stress scenarios |
+| Optimizer | O2 | the optimization-based bidder: today's optimal bids, the efficient frontier, its backtest |
+| Portfolio | O3 | CVaR portfolio of elites: weights, frontier, rolling out-of-sample results |
+| Battery | O4 | storage policies: state of charge, profit vs the perfect-foresight bound |
+| Risk | O5 | VaR/ES estimators side by side, backtest test results, tail plots |
+| Methods leaderboard | O7–O8 | every strategy class on the same windows, costs and gates |
+| Life | M6b | the market-time ecology: population over 2005–2025, births, deaths, family trees |
+
+### 15.1 Actions that must be obvious (round 19; all are clickable words, round 20)
+
+| Button | Where | Does |
+|---|---|---|
+| **Best bot** | top right, every page (a word, not a box) | opens the best bot's Trader page (§11.4), or the "Do nothing" page |
+| **View code** | Trader page | shows the generated source file (§9.1); Download |
+| **What did it see?** | Trader page | inputs and bids for any chosen day (§6.4) |
+| **Parents / Descendants** | Trader page | lineage navigation (§9.4) |
+| **Refine** | Trader page | new run seeded with this trader (§11.5) |
+| **Final test (sealed 12 months)** | Trader page of a run's chosen trader | the once-per-run sealed test (§12.4) |
+| **Forward test** | Trader page | scores on data after 2026-09-21, always allowed |
+
+### 15.2 Explaining results and controls (round 19)
+- **Every metric, setting and outcome** has:
+  - a plain-English one-liner, its unit and why it matters;
+  - a formula link into `maths.md`;
+  - a "?" tooltip fed from `docs/glossary.md`. One source, so the app and the docs never disagree.
+- Every setting shows its badge (§13.1).
+- **"What happened"** opens every result page (trader, run, report card, sealed test). It is a paragraph written from templates by Python: deterministic, no language model, no formulas in JavaScript. Example of the form: "amber-heron made $412k over 2019–2024; 70 % came from INC bids at Indiana hub on summer afternoons; it died on 2022-12-23 (Winter Storm Elliott) when …"
+- Every chart has a one-sentence "how to read this" note (e.g. the grid map, §11.6).
+
+- The CLI stays a full alternative.
+- A desktop window via pywebview is optional and later.
+- No multi-user or cloud version.
+
+---
+
+## Visual design
+
+> **Source document:** `docs/design_rationale.md`. The visual design: the reference adopted, the departures from it, and the colour and typography tokens.
+
+**The reference image** shows:
+- a narrow left navigation of text items with a nested sub-menu;
+- a page title with a search field and the user at the top right;
+- a filter line with plain-text actions ("Add filter", "Edit data");
+- content panels, each with a **title, a one-line plain-English description, and the value or chart**.
+
+**Direction adopted:** even simpler, less colourful, no large boxes for buttons, only clickable words. Grey backgrounds were already excluded in round 19.
+
+**What is taken from it:**
+- the **title + one-line description + value** pattern for every metric. It is exactly the explanation rule of Q17;
+- a left text navigation with a nested sub-list;
+- filters and actions as plain words on one line.
+
+**What is changed:**
+
+| Reference | evobots |
+|---|---|
+| black navigation panel | white; navigation is text, separated from content by one hairline |
+| panels with grey fill and rounded borders | no fills: panels are separated by whitespace and 1-px hairlines, square corners |
+| boxed buttons and inputs | **clickable words only** (underlined on hover); the one text input (search) is a single bottom rule |
+| coloured chart lines and bars | **ink only**: primary series in near-black, a second series dashed, gridlines hairline. **One signal colour** (a muted red) is reserved for losses and deaths |
+| coloured heat bars | grid map in **greys** (white = empty, darker = higher fitness); a profit view uses the same greys with red only for negative values |
+
+**Tokens** (`app/static/theme.css`; all values in one place):
+- **ink** `#111111`; **secondary text** `#5f5f5f`; **hairline** `#e4e4e4`; **background** `#ffffff`; **signal** `#a3271f`. There are no other colours.
+- **Fonts:** the system font stack only (offline; no web fonts); numbers in tabular figures.
+- **Type sizes:** 12 / 14 / 16 / 22 px. **Spacing:** 4 / 8 / 16 / 24 / 40 px.
+- **No** shadows, gradients, rounded boxes, or icons (except the one-character "?" for help).
+
+A static preview of these rules, built by Python from the real downloaded data, is in `design/preview_data_page.html` (round 20).
+
+---
+
+## Application architecture
+
+> **Source document:** `docs/architecture.md`. How a page is assembled and where each kind of element resides.
+
+Explanation document for M1.5 (`docs/design_spec.md` §15). How the pieces fit, and where each kind of change goes.
+
+```
+browser page (template + theme.css + app.js)
+        │  HTML, and JSON for actions, over localhost only
+        ▼
+app/server.py      routes only
+        ▼
+service.py         the single bridge: validates input, returns plain data
+        ├──► pages.py  builds every page as sections (metrics, tables, SVG charts…)
+        ├──► core: data · features · simulate · bots · career · qd · assess · orfe · deploy
+        └──► worker processes: `evobots run | resume | refine | report | final-test | life`
+             (`export-bot` and `paper` are command-line only)
+             (each writes runs/<id>/status.json, checkpoints and a log in runs/logs/)
+```
+
+### Rules the code enforces
+- **The UI imports only the service.** `evobots.app` imports `evobots.service` and nothing else from evobots, and no core module imports the app. `tests/test_app_pages.py` checks both.
+- **The browser never computes a result.** Templates place values and SVG charts computed in Python. `app.js` only posts forms and polls job status, and a test rejects arithmetic in it.
+- **Nothing loads from the internet.** There are no CDN scripts, web fonts or telemetry, and FastAPI's docs pages are off. A headless-browser test loads every page with non-local requests blocked, and fails on any console error or blocked request.
+- **Long work runs in worker processes.** Searches, reports, Life mode and the final test run as `evobots …` subprocesses, so the app stays responsive. They can be stopped (a stop request; the run checkpoints first) and resumed.
+
+### Where things live
+| Kind | Where |
+|---|---|
+| A page's data | `src/evobots/pages.py` (`<name>_page`) |
+| A route | `src/evobots/app/server.py` |
+| The navigation | `src/evobots/app/pages.toml` |
+| The layout and the section template | `src/evobots/app/templates/base.html`, `page.html` |
+| Colours, fonts, spacing | `src/evobots/app/static/theme.css` |
+| Charts | `src/evobots/charts.py` (SVG in ink and greys; lines thinned to 600 points on the server) |
+| Hub prices (Stage A) | `src/evobots/simulate/market.py` from `data/store/hub_prices.csv.gz` |
+| Every location (Stage C) | `src/evobots/data/location_store.py`: `data/store/prices/{year}_*.npy`, memory-mapped |
+| Yearly groups (Stage D) | `src/evobots/data/clusters.py`: `data/store/stage_d_clusters.json` |
+| Choosing the stage | `Evaluator.from_store(stage=…)` in `src/evobots/qd/evaluation.py`; `SearchSettings.stage` |
+| Exported bot files | `src/evobots/deploy/export.py` (with `bots/source.py`) |
+| Paper trading | `src/evobots/deploy/paper.py`; daily vintages `deploy/vintages.py` |
+| The single-file engine | `tools/build_single_file.py` (shiv) |
+| The quick-run page (also the website) | `templates/index.html`, `results.html`, `static/page.js`, `static/site.js`, `static/worker.js`; engine `evobots.service.Service` |
+
+### The quick run and the website
+The one-page quick run is the preview of round 29. It has a simplified rule genome and a test year with quick gates. The website (round 30) runs it in the browser with Pyodide, where Numba is not available. The full engine (rounds 33–38) drives the multi-page app and the command line.
+
+## Procedures for common changes
+
+> **Source document:** `docs/how_to/index.md`. Short procedures for common modifications.
+
+Short recipes for common changes (`docs/design_spec.md` §14.2). Each says which file to edit and how to check the change.
+
+- **[Change the app's look and pages](#modifying-the-interface).**
+- **Change the default capital.** Open the Capital page, move the sliders, and choose "Save as my defaults". This writes `config/capital.local.toml`. Or edit `[capital]` in `configs/10_miso_hubs.toml` (`src/evobots/config/capital.py` holds the bounds). Check: `uv run evobots capital`.
+- **Add a feature.**
+  1. Add a `Feature(...)` to `FEATURES` in `src/evobots/features/catalogue.py`.
+  2. Compute it in `src/evobots/features/store.py`, through its publication rule: what was public at 10:30 on D−1.
+  3. Add a case to the corruption test in `tests/test_features.py`.
+  4. Regenerate `docs/features.md` with `uv run python tools/build_feature_docs.py`.
+  
+  Keep the count at 25; a swap is a recorded design change (§17.2).
+- **Add a GP primitive.**
+  1. Add a node dataclass in `src/evobots/bots/grammar.py`, with its unit rule in `unit_of` and `check`, and its forms in `to_data`/`from_data`, `display`, `python_source`/`tree_from_ast` and `evaluate_uncached`.
+  2. Add the matching helper to the generated file's runtime (`RUNTIME` in `src/evobots/bots/source.py`).
+  3. Offer it in `src/evobots/bots/random_trees.py`.
+  
+  Check: `uv run pytest tests/test_traders.py`. The equivalence test must stay exact.
+- **Add a career preset.** Add a `CareerSettings(...)` to `PRESETS` in `src/evobots/career/model.py`. Check: `uv run pytest tests/test_career.py`.
+- **Add a chart.** See the chart row of [change the UI](#modifying-the-interface).
+- **Add a data source.**
+  1. Write a reader in `src/evobots/data/sources/`, with a hold-out guard like `series_from_observations`.
+  2. Add its publication lag to `PUBLICATION_LAG_DAYS_BY_SERIES`.
+  3. Record its URL and terms in `docs/data_sources.md` and its files in `data/manifest.toml`.
+  
+  Keyless sources only (§18).
+- **Run offline.** After the first install, everything runs offline: `uv run evobots serve`, `evobots run`, `evobots report`. Instead of `--download`, drop files into `data/inbox/` (paper trading) or `data/raw/…`.
+- **Export a bot.**
+  - `uv run evobots export-bot runs/R12 --trader R12-184213` writes a standalone, standard-library `bot_R12-184213.py` after checking, on 200 random days, that it bids exactly what the engine bids. Without `--trader` it exports the run's deployable bot.
+  - Run it with `python bot_R12-184213.py --inputs day.csv [--scale 0.5]`.
+  - The Trader page's "Download code" gives the same code (without the check).
+- **Paper-trade a bot.** Drop MISO's daily DA and final RT files for 2026-09-22 onward into `data/inbox/miso/`, then `uv run evobots paper runs/R12` (or `--trader <id>`). See the ledger and the next day's bids on the Paper trading page.
+- **Scale up to more locations.** `uv run evobots data build --stage D` builds every location (Stage C) and the yearly groups (Stage D); `uv run evobots run --stage D --first-day 2013-01-01` searches on them. A report card then re-scores its trader on every location (gate G5).
+
+## Modifying the interface
+
+> **Source document:** `docs/how_to/change_the_ui.md`. The single file to edit for each kind of interface change.
+
+One file per kind of change (`docs/design_spec.md` §14.5). Start the app with `uv run evobots serve` and reload the page after each edit.
+
+| Change | Edit | Example |
+|---|---|---|
+| A colour | `src/evobots/app/static/theme.css`, the `--colour-…` variables at the top | `--colour-signal: #a3271f;` is the losses colour |
+| The font or sizes | the same file, `--font-family`, `--font-size-…` | `--font-size-body: 15px;` |
+| Spacing | the same file, `--space-1` … `--space-5` | |
+| A label or a page's text | `src/evobots/pages.py`, in that page's function (`home_page`, `trader_page`, …) | `section("Status", "What this copy … has done.", …)` |
+| The navigation | `src/evobots/app/pages.toml` | add `{ title = "My page", path = "/mine" }` |
+| A new page | a `mine_page()` function in `pages.py`, `"mine": "mine_page"` in `service.PAGE_BUILDERS`, the path in `pages.toml`, and a route (pages without arguments: add the name to `SIMPLE_PAGES` in `server.py`) | |
+| A chart | `src/evobots/charts.py` (`line_chart`, `bar_chart`, `grid_map`); use it from a page as `section(…, "chart", svg=…)` | |
+| How a kind of section is drawn | `src/evobots/app/templates/page.html` | |
+
+Check: `uv run pytest tests/test_app_pages.py` loads every page in a headless browser with the internet blocked and saves screenshots to `tests/screenshots/`.
+
+## Tutorial
+
+> **Source document:** `docs/tutorial.md`. From installation to an evaluated, exported strategy, step by step.
+
+Each step names the command, what it does and what should appear. Steps 1–6 work on synthetic demo data with no downloads, so everything can be tried first. Steps 7–10 use real MISO data, downloaded by hand.
+
+Commands are shown with `uv run` (the project's environment). With the single-file engine (step 11), replace `uv run evobots` by `python evobots-0.1.0-<os>.pyz`.
+
+### 1. Install
+```
+git clone <this repository> && cd evobots
+uv sync
+uv run pytest -q -m "not slow"      # the fast suite, offline
+```
+The tests block the network, so a pass means nothing needed the internet.
+
+### 2. Look at the capital settings
+```
+uv run evobots capital
+```
+It prints what $1.5 million of starting capital implies:
+- the full-size capital (about $1.39 million);
+- the collateral at full size;
+- the daily MWh limit the pledged credit supports.
+
+Change a setting with flags, for example `--starting-capital 500000`. Every number comes from [capital_sizing.md](#analysis-of-starting-capital-and-position-sizing).
+
+### 3. Open the app on demo data
+```
+uv run evobots serve --demo
+```
+The browser opens at `http://127.0.0.1:8765/`, and the left navigation groups the pages:
+- **Start:** Home, Quick run.
+- **Evolve:** Evolution, Traders, Career, Life.
+- **Market:** Data, Simulator, Capital.
+- **ORFE:** the leaderboard and each module.
+- **Reference:** Docs, Settings.
+
+Every page says in one line what it shows.
+
+### 4. Run a search
+On the Evolution page, choose **Traders to evaluate** (try 2,000), **Worker processes** and **Locations** (A, the trading hubs), then **Start a run**. Or use the command line:
+```
+uv run evobots run --demo --evaluations 2000 --workers 2
+```
+- **Progress:** each batch prints a line with the traders scored, the current window, the archive size and the best fitness.
+- **Pausing:** **Stop** (or `Ctrl+C`) checkpoints, and `uv run evobots resume runs/R1` continues byte-identically.
+- **The decision:** the run ends with `trade` (a bot passed the quick gates) or `do nothing`.
+
+### 5. Inspect traders and the report card
+- **Traders page:** search a run's lineage by id, name, origin or operator, 100 at a time.
+- **One trader:** click it to see:
+  - its rules in plain English and its generated Python file;
+  - its life (equity, drawdown);
+  - what it saw on a chosen day;
+  - its family tree.
+- **The report card:**
+  ```
+  uv run evobots report runs/R1 --demo
+  ```
+  It writes `runs/R1/report_<trader>.json` and `.html`, with the eight gates G1–G8, rolling years, shock periods and the inference tests. The Report page shows the same.
+
+### 6. Export a trader as one file
+```
+uv run evobots export-bot runs/R1 --demo                # the deployable bot
+uv run evobots export-bot runs/R1 --trader R1-57 --demo # or any trader
+python bot_R1-57.py --inputs day.csv
+```
+- **The file uses only the standard library.** It lists its rules and the inputs it needs at the top.
+- **It is checked before it is written:** on 200 random days the file must bid exactly what the engine bids.
+- **The inputs:** one CSV row per location-hour: `location, hour, cap_mw`, then the features the file lists. The Trader page's "What did it see?" table shows a day's values; `evobots.bots.source.rows_to_csv(input_rows(...))` writes them in this format.
+
+### 7. Build the real data (MISO)
+MISO's terms allow non-commercial use with credit. They forbid redistribution and automated downloads, so:
+1. Download the day-ahead and final real-time LMP reports through misoenergy.org's Market Reports pages.
+2. Save them, named as MISO publishes them, in `data/raw/miso/`. [data_coverage.md](#coverage-of-the-miso-price-archive) lists the names by era.
+3. Build and check the stores:
+   ```
+   uv run evobots data build --stage A   # the trading hubs, checked against recorded statistics
+   uv run evobots data build --stage D   # every location (Stage C, ≈ 4 GB) and the yearly groups (Stage D)
+   ```
+   Stage C took about 7 minutes with 4 workers here and needs about 4 GB of disk.
+
+The other inputs come from `uv run python tools/fetch_series.py`: gas, policy uncertainty and the risk-free rate. It needs internet, and a contact email in `config/local.toml` for the User-Agent.
+
+The sealed year 2025-09-22 → 2026-09-21 goes to `data/holdout/`, and nothing but the final test reads it.
+
+### 8. Run on real data
+```
+uv run evobots run --evaluations 20000 --workers 3
+uv run evobots run --stage D --first-day 2013-01-01 --evaluations 2000 --workers 2
+```
+Stage D trades the yearly cluster representatives (about 290 locations over the whole period). It needs about 11 GB of memory from 2005; from 2013 the main process used about 4 GB here, with workers sharing most of it. Each trader costs about 45 times more than at Stage A.
+
+### 9. The sealed test (once per run)
+```
+uv run evobots final-test runs/R7 --yes
+```
+- **It opens the sealed year once** for the run's chosen trader, logs who opened it and when, and writes `runs/R7/final_test.json`.
+- **The Home page** then says "Opened on <date> for <trader> in <run>".
+- **Refining** a trader whose sealed test was opened labels the new run "hold-out already used".
+
+### 10. Paper trading on forward data
+Drop MISO's daily files for 2026-09-22 onward (`YYYYMMDD_da_expost_lmp.csv`, `YYYYMMDD_rt_lmp_final.csv`) into `data/inbox/miso/`, then:
+```
+uv run evobots paper runs/R7                       # the run's deployable bot
+uv run evobots paper runs/R7 --trader R7-1234      # or a named trader
+uv run evobots paper --fetch                       # save today's EPU, GPR and Henry Hub files (internet)
+```
+- **The ledger:** each forward day with final RT is settled, and later days are "waiting for RT".
+- **The next day's bids:** listed in `runs/paper/<id>/bids_<day>.csv` and on the Paper trading page.
+- **What it costs to keep the seal:** features that look back into the sealed year are missing, never read. Until a few weeks of forward data exist, a trader trades only on the inputs it has.
+
+### 11. One file for the whole engine (optional)
+```
+uv run --with shiv python tools/build_single_file.py
+python dist/evobots-0.1.0-linux.pyz serve
+```
+- **Contents:** the code and its dependencies for this operating system and Python version (3.13). There is no data in it; each user builds their own store.
+- **Where to build it:** on each operating system it is for.
+
+## Dependencies
+
+> **Source document:** `docs/dependencies.md`. Every library, with its licence and purpose.
+
+Every library evobots uses: purpose, licence and version (`docs/design_spec.md` §14.2, §20.2). Versions are pinned in `uv.lock`. Licences are read from each installed package's metadata (obs., round 23: `importlib.metadata`, the `License-Expression` field). Add a row whenever `pyproject.toml` gains a dependency.
+
+### Runtime
+
+| Library | Version | Licence | Purpose |
+|---|---|---|---|
+| numpy | 2.5.4 | BSD-3-Clause (bundled parts: 0BSD, MIT, Zlib, CC0-1.0) | arrays for prices, P&L and the trailing 1-in-100-day loss |
+| scipy | 1.18.1 | BSD-3-Clause (obs.: the three-clause licence text in the package metadata) | linear programs (HiGHS) for the DC-OPF explanation (O0), then O2 and O4 |
+| numba | 0.68.1 | BSD (obs.: package metadata `License: BSD`) | compiles the settlement loop and the trailing-percentile window (M3); the code falls back to the NumPy reference without it (Pyodide) |
+| llvmlite | 0.50.0 | BSD-2-Clause AND Apache-2.0 WITH LLVM-exception | Numba's compiler back end (installed with Numba) |
+| xlrd | 2.0.2 | BSD-3-Clause (obs., round 27: the LICENSE file has the endorsement clause) | old-format `.xls` spreadsheets: Henry Hub (EIA) and GPR |
+| openpyxl (with et-xmlfile 2.0.0) | 3.1.5 | MIT | `.xlsx` spreadsheets: EIA-860M and the World Bank Pink Sheet |
+| FastAPI | 0.162.0 | MIT | the local app's routes (UI option A, round 17; added round 29) |
+| uvicorn (with click 8.5.0, h11 0.16.0) | 0.54.0 | BSD-3-Clause (click BSD-3-Clause, h11 MIT) | serves the app on localhost |
+| Jinja2 (with MarkupSafe 3.0.4) | 3.1.6 | BSD-3-Clause (MarkupSafe BSD-3-Clause) | page templates |
+| starlette, pydantic, anyio | 1.10.0, 2.14.1, 4.15.1 | BSD-3-Clause, MIT, MIT | pulled in by FastAPI |
+
+### Development and tests
+
+| Library | Version | Licence | Purpose |
+|---|---|---|---|
+| pytest | 9.1.1 | MIT | test runner; doctests in `src/` |
+| pytest-socket | 0.8.1 | MIT | blocks networking in tests, apart from localhost (§14.4) |
+| httpx | 0.28.1 | BSD-3-Clause | FastAPI's test client (app route tests) |
+| ruff | 0.17.2 | MIT | lint (pycodestyle, pyflakes, pep8-naming, docstrings, import order) and format |
+| playwright | 1.64.1 | Apache-2.0 | headless-browser tests of pages: no console errors, no network requests, values shown (§14.4) |
+| pluggy, iniconfig, packaging, Pygments | 1.7.0, 2.3.1, 26.3, 2.21.0 | MIT, MIT, Apache-2.0 OR BSD-2-Clause, BSD-2-Clause | pulled in by pytest |
+| pyee, greenlet, typing_extensions | 14.0.0, 3.5.6, 4.16.0 | MIT, MIT AND PSF-2.0, PSF-2.0 | pulled in by playwright |
+
+**Browser for the page tests.**
+- Playwright drives a Chromium that is not a Python package. On a new machine, run `uv run playwright install chromium` once (needs internet).
+- `tests/conftest.py` also accepts `EVOBOTS_CHROMIUM_PATH`, or the cloud container's pre-installed browser.
+- Without a browser, the page tests are skipped and say why.
+
+### Website (vendored, not Python dependencies)
+
+| Library | Version | Licence | Purpose |
+|---|---|---|---|
+| Pyodide (with its numpy 2.0.2, Jinja2 3.1.3 and MarkupSafe 2.1.5 wheels) | 0.27.7 | MPL-2.0 (obs., round 30: the npm package's licence field); numpy, Jinja2 and MarkupSafe BSD-3-Clause | runs evobots' Python in the visitor's browser on the GitHub Pages website. Downloaded once by `tools/build_website.py`, checked against pinned SHA-256 values, and served from the site, not from a CDN |
+
+### Build
+
+| Tool | Licence | Purpose |
+|---|---|---|
+| hatchling | MIT (obs., PyPI metadata of 1.32.4, round 27) | builds the `evobots` package from `src/evobots` |
+
+### Planned (added when first used; licences checked in round 27, re-read from the installed metadata when added)
+
+| Library | Milestone | Licence | Purpose |
+|---|---|---|---|
+| numba | M3 | BSD-2-Clause (obs., round 27: PyPI says "BSD"; the repository's LICENSE has the two redistribution clauses and no endorsement clause) | the fast simulator engine (§14.3) |
+| pyarrow or polars | M1 | Apache-2.0 / MIT (obs., PyPI metadata, round 27) | CSV ingestion |
+| cvxpy, Clarabel | O2–O3 | Apache-2.0 (obs., PyPI metadata, round 27) | convex models (CVaR, log-growth) |
+| statsmodels | O1, O6 | BSD-3-Clause (obs., PyPI metadata, round 27) | regime switching, quantile regression, Cox models |
+
+# Part XIII. Methodology and verification
+
+This part describes how the system was specified, recorded and verified:
+- **decision records:** the options considered, the evidence and the rationale behind each decision;
+- **evidence conventions:** every factual statement carries its provenance;
+- **verification:** primary sources for market rules and literature, and exact reproduction of the reference calculations;
+- **the implementation plan and its milestones;**
+- **the register of design decisions taken during implementation;**
+- **the bibliography.**
+
+## Development methodology
+
+### Decision records
+- **What is recorded.** Every substantive design decision was recorded with the options considered, the evidence for each, the choice made and its rationale.
+- **Where:**
+  - a design-rationale document holds the literature and the alternatives behind each decision, and marks each one as kept, changed or superseded;
+  - a change ledger records every change with its reason, the files affected and the decision it implements. A test requires every design iteration to appear in it.
+
+### Evidence conventions
+- **Provenance.** Every factual statement carries one: **(obs.)** for values measured or computed in the project, with the producing script named, and **[verify]** for statements not yet confirmed against a primary source.
+- **The marker register.** A generated register lists every [verify] marker by group, and a test fails when the register is out of date.
+- **Measured and assumed quantities** are reported separately at the end of every analysis.
+
+### Engineering standards
+- **Names.** Identifiers are full words, with units in names (`_usd`, `_mw`, `_fraction`), enforced by a linter and a naming test.
+- **Formulas.** Every formula is linked three ways: to its statement with a worked example, to the function that implements it, and to the test that checks it. The worked examples in the documentation run as tests.
+- **Readable reference, fast version.** Performance-critical code exists in two forms, a readable reference and a fast version, with a test that they agree on random inputs.
+- **No network.** The test suite runs with network access blocked. Browser tests block every non-local request and fail on any console error.
+- **Determinism.**
+  - A run that is interrupted and resumed is byte-identical to an uninterrupted one.
+  - Any strategy can be regenerated exactly from its parents, its variation operator and its random seed.
+- **Scale.** The suite comprises more than 470 automated tests, including tests of look-ahead, determinism, equivalence between engine and generated code, the seal on the final year, and offline operation.
+
+## Verification of facts, data and calibration
+
+### Market rules
+The market rules (Part III) were established from thirteen primary documents:
+- MISO's tariff (Attachment L, versions 56.0.0 and 57.0.0);
+- Business Practices Manuals, obtained as copies filed with state commissions;
+- the Independent Market Monitor's annual reports;
+- MISO's *Minimum Participation Requirements*.
+
+The items resolved this way include:
+- the bid deadline by era;
+- the absence of an archive of preliminary real-time prices;
+- the mechanics of fees and uplift, including their netting, and three historical regimes of RSG uplift;
+- the collateral formula and its $12/MWh floor;
+- the minimum capitalisation for non-FTR participants.
+
+### Literature
+- **Scripted checks.** 77 references were first checked by script against Crossref and arXiv: 66 verified, 2 partially verified and 9 not found. The nine were later resolved against named primary records.
+- **Stored evidence.** Abstracts are stored with the project, and claims about each paper's content are marked by the evidence on which they rest: the abstract, the paper, or recollection marked [verify].
+
+### Full verification (round 27)
+Every [verify] marker in the project (112 at the time) was checked against a primary source. The corrections included:
+- a study on crossover and mutation that its authors later described as "marred by statistical flaws", replaced by their revision;
+- a cited title with no bibliographic record, replaced by the same author's verifiable paper;
+- the finding that the geopolitical risk index archives every daily vintage, whereas the policy-uncertainty index revises the previous thirty days and keeps no vintages. The policy-uncertainty history therefore contains revised values, which the hindsight check of Part IX addresses;
+- a battery round-trip efficiency of 82 %, the measured US fleet average for 2019, replacing an assumed 85 %;
+- the population behind a cited survival rate of day traders (all traders, not only losing ones);
+- the scope of a cited claim about genetic-programming trading models (robustness, not out-of-sample profit).
+
+### A method that could not be reproduced
+- **The attempt.** MISO's published collateral price difference (MPD) was tested against the tariff's wording on the full archive.
+- **The result:** $4.87 for 2021 against MISO's $4.89, but $18.54 for 2006 against $13.33. The 2021 agreement is therefore coincidental.
+- **The consequence.** The simulator uses the tariff's $12/MWh floor, labelled as an estimate.
+
+### Reproduction of the reference calculations
+The capital and sizing analysis of Part VI was reproduced exactly from the raw archive:
+- all 176 hub price statistics;
+- the point-in-time tail-loss estimate on every one of 2,456 days, to the dollar;
+- every full-size benchmark figure. For example, the always-INC 1-in-100-day loss is $27,897, and its worst day is $492,173, on 2022-12-23.
+
+133 tests check these values. The raw archive and the reference sample are thereby shown to be the same data, and the sizing rules are fixed independently of the original calculation.
+
+## Implementation plan
+
+> **Source document:** `docs/design_spec.md`. The milestones M0–M9 and the operations-research track, with the completion criterion for each.
+
+**M0. Rules, maths, standards, fixes**
+- Run the 40 tests first.
+- Resolve the [verify] list against MISO's documents: bid deadline; admin fee and RSG rates; holiday list; published MPD; settlement timing; preliminary-RT archive depth (probe the server); IMM volume limits; whether Attachment L v56.0.0 is current; the individual's fixed yearly costs.
+- Check redistribution terms for every bundled source.
+- Write `docs/market_rules.md` and `docs/maths.md`. Every formula gets a worked example, its function and its test.
+- Standards tooling: ruff config, `test_naming.py`, pytest-socket, doctests, link checker, `benchmarks/run.py`.
+- Docs skeleton; seeded glossary; `config_reference.md`.
+- The naming pass.
+- Fix `capital_explorer.html` and add a Playwright test that fails on any console error.
+- Record the four open decisions.
+- Mark the $1.5M default final in the spec.
+- **Done when:** no [verify] markers remain (or each remaining one is explicitly accepted), the 40 tests pass after renames, the new checks pass, and the explorer loads cleanly.
+
+**M1. Data builder (the long pole)**
+- `data/sources/`: `miso_eras.py` (one reader per era, same normalised schema, date-range dispatch), `nws_pfm.py`, `eia_gas.py`, `epu.py`, `gpr.py` (reporting), `eia860m.py`, `worldbank.py` (reporting), `asos.py` (reporting).
+- `build.py`: resumable, checksummed, offline by default, `--download` explicit, `data/inbox/`.
+- `store.py` (yearly memory-maps plus `locations.csv`), `visible.py`, and `synthetic.py` (random walk / GARCH / regime switching, with an optional planted rule).
+- The hold-out split and its logged accessor; `manifest.toml`; `docs/data_sources.md`.
+- Settle the hub→office table.
+- Round 20 head start: the MISO price archive is downloaded and parsed by `tools/fetch_miso_prices.py` and `tools/build_miso_hub_prices.py` (§7.0); M1 moves this logic into `src/evobots/data/sources/miso_eras.py` with tests, and adds the other sources.
+- **Done when:**
+  - `evobots data build --stage A` runs offline from bundled files and reproduces `hub_price_stats.csv` and `hub_volume_stats.csv`;
+  - the look-ahead test passes;
+  - the hold-out is sealed.
+
+**M1.5. App shell.** Needs M1 and the interface decision.
+- `service.py`, `server.py`, templates, `theme.css`, vendored libraries.
+- Pages: Home, Capital, Docs, Gallery, Settings. Theme from the visual reference if supplied (§14.5), white surfaces, the badges of §13.1 and the explanations of §15.2 from the first page on.
+- `serve`, `--dev`, the worker scaffold, offline browser tests, `architecture.md`, UI how-to guides.
+- **Done when:** a colour and a label can be changed by hand, and both changes appear.
+
+**M2. Feature layer**
+- The catalogue (25 features, display names, units), price/weather/region features, the Data page, `docs/features.md`.
+- **Done when:** all 25 features are computed, unit-tagged and look-ahead-clean, and their 2005–2025 distributions show no unexplained breaks (unit errors, a source going stale, format-swap steps).
+
+**M3. Market simulator**
+- `clearing.py`, `fees.py`, `collateral.py`, `settlement.py`; a Numba engine plus a Python reference with an agreement test; `batch.py`; the Simulator page.
+- **Done when:** the baselines reproduce `capital_sizing.md` §4 and §7b, and the speed benchmark is recorded.
+
+**M4. Bot representation**
+- Units, primitives, trees, skeleton, printing, JSON, operators (§9.6), the Traders and Trader pages.
+- Round 19 additions: the **source-code generator** and its equivalence test (§9.1); ids and names (§9.4); the founders (§9.5); the View code and "What did it see?" panels.
+- **Done when:**
+  - the planted-signal test passes (the GP recovers a planted rule and finds nothing in pure noise);
+  - JSON round-trips exactly;
+  - every trader's generated file gives exactly the engine's bids on many random days.
+
+**M5. Career model and fitness**
+- **Out-of-money death (L0, the default)** and credit-limited bid cutting (§10.1); the optional layers: capital floor, loss limit, quit hazard (fitted, with the fit quality reported), CUSUM (documented threshold); presets as frozen dataclasses; fitness; the Career page.
+- **Done when:** with only L0 on, out-of-money deaths are reported with their dates and causes; with the quit hazard on, losing baselines give about 44 / 24 / 15 % survival; fitness is deterministic.
+
+**M6. MAP-Elites**
+- Archive, descriptors, operators, loop, checkpoints; the worker process; the Evolution page; `qd_explained.md`.
+- Round 19 additions: the lineage store (§9.4), parent selection with the pressure knob (§11.2), the batch and lineage-depth counters (§11.3), the Best bot button (§11.4), Refine runs (§11.5), the explained grid map (§11.6).
+- **Done when:**
+  - a short hub run fills the archive;
+  - any trader's ancestors and descendants can be browsed, and a non-stored trader regenerates exactly from its birth record;
+  - resume is byte-identical;
+  - `current_bot.json` updates, with "do nothing" as the fallback;
+  - the UI stays responsive during a run.
+
+**M6b. Life mode (decided round 20).** The market-time ecology of §11.3, its page, and a leaderboard row.
+- **Done when:** a population runs through 2005-04 → 2025-09 with births, deaths and family trees recorded, deterministically.
+
+**M7. Report card**
+- `windows.py`, `bootstrap.py`, `deflated_sharpe.py`, `pbo.py`, `stress.py`, `report_card.py` (JSON); the Report page; HTML export.
+- **Done when:** a full report card exists on at least one real bot. It is reviewed before it is treated as meaningful.
+
+**M8. Scale up**
+- Stage D (clustered representatives, yearly), then Stage C (the full memory-mapped store).
+- Re-run M2–M7 and re-benchmark. Fix any hidden "8 hubs" assumption at its source.
+- App: stage selector, pagination, server-side thinning.
+
+**M9. Paper trading, packaging, single files**
+- `daily_fetch.py` (optional internet) or inbox; `paper_ledger.py`; the Paper page.
+  - The daily job also archives each day's EPU, GPR and Henry Hub files as true point-in-time vintages.
+- `export-bot` with the equivalence test; the `.pyz`; the optional offline bundle; a final UX pass; the tutorial and README tested step by step.
+
+**Later:** CAISO adapter (check against published CAISO results, and the fallback feed); GPU backend; CVT third axis; NYISO generality check. Multi-instrument trading (futures, options, swaps) is **not planned**.
+
+**ORFE track:** modules O0–O9 in §20 run alongside M1–M9. §20.10 gives the order and which main milestone each one depends on.
+
+---
+
+## Register of the design decisions of rounds 17–28
+
+> **Source document:** `docs/design_rationale.md`. The decisions taken during implementation, with their rationale.
+
+| ID | Decision (round) | Status | Logic |
+|---|---|---|---|
+| D-60 | UI option A: FastAPI + Jinja2 + one `theme.css` (17) | decided | editable without a build step |
+| D-61 | Offline scope (a) (17) | decided | |
+| D-62 | Standalone standard-library bot files (17) | decided; now generated at birth (A1) | |
+| D-63 | Performance targets accepted (17) | decided; evaluations/hour 5× lower under C1 at the same trader-years/hour | |
+| D-64 | Costs from MISO's documents; netting rules (18) | kept | `market_rules.md` §3 |
+| D-65 | NERC holidays; a Sunday holiday also flags the Monday after (18, D2) | decided r20 | covers both readings of the conflicting sources |
+| D-66 | Default death = out of money (19) | decided | |
+| D-67 | Trader as organism with generated code (19) | decided; refined r20 (A1) | |
+| D-68 | Ids, names, lineage (19) | changed r20 (A3) | |
+| D-69 | Founders (19) | changed r20 (A2) | |
+| D-70 | Mutation operators (19) | changed r20 (A4) | |
+| D-71 | Best bot, Refine, sealed test, grid map, badges, ledger, UI separation (19) | kept | |
+| D-72 | Visual style from the reference image (20) | decided | below |
+| D-74 | Hub → NWS office by the nearest-load rule (23) | decided | one office per hub keeps each regional feature tied to one forecast; MISO's Illinois and Texas load sit in ILX's and LCH's areas, and Chicago is PJM. A two-office blend was rejected because it mixes in non-MISO weather |
+| D-75 | Every day of cleared bids (23) | decided | liquidity caps measured on ~1,000 days instead of 33; O9 needs enough hub-hours for confidence intervals |
+| D-77 | Capital explorer as a static page of Python-computed values (24, R24-1) | decided | one formula source for the CLI, the explorer and the future Capital page; nothing to drift between Python and JavaScript |
+| D-78 | "Well above full size" at ≥ 2× (24, R24-2) | decided, assumption | the only threshold consistent with `capital_sizing.md` §10's expected warnings that is also a round number |
+| D-79 | MISO data: build locally, never redistribute, with a user switch (24–25) | decided (25); superseded in round 42 by MISO's written permission | MISO's terms (read in round 25) forbid reproduction, distribution and derivative works; other sources are public domain or CC BY |
+| D-80 | No scripted MISO access until decided (25) | kept; scripted access stays off after round 42 | the terms forbid "automated means … to access … or copy"; stopping is reversible, continuing is not |
+| D-81 | Keep all downloaded MISO data for private use (26) | decided; superseded in round 42 by MISO's written permission | the fine print was read as restricting only commercial use; the recorded Terms of Use do not say so, so the source is [verify] and new scripted downloads stay paused |
+| D-82 | Luke & Spector 1998 cited instead of their 1997 study; Angeline's Crossref-listed 1997 paper cited (27) | decided | the 1997 study "was marred by statistical flaws" (the 1998 abstract); cite what can be checked |
+| D-83 | `epu` history treated as revised data (27) | decided | EPU revises the previous 30 days daily and keeps no vintages; the hindsight check (§8) already tests bots without `epu` |
+| D-84 | The simulator never rejects a bid for its limit price (27) | decided | caps specific to virtual bids were not found; a limit beyond any cap only means "clear at any price", so results cannot depend on the caps |
+| D-85 | The report card flags price-insensitive bidding (27) | decided | the IMM screens price-insensitive virtuals as potential manipulation; a deployable trader should not look like one |
+| D-86 | Fee and RSG history from MISO's Rates Factors workbook, downloaded by hand (28) | decided | the exact monthly and hourly costs; a manual browser download respects MISO's no-automated-access clause. Labelled estimates until it arrives |
+| D-87 | Risk-free rate from FRED DTB3 (28) | decided | one keyless daily series covering 2005–2026, public domain; Treasury's own CSVs changed layout over the years; zero would flatter strategies in 2006–07 and 2023–25 |
+| D-88 | Sunday NERC holiday flags the Sunday and the following Monday (28) | decided (confirms D2) | NERC keeps the holiday on the Sunday, but businesses observe the Monday, when load is holiday-low |
+| D-89 | Battery round-trip efficiency default 82 % (28) | decided | EIA's measured 2019 US fleet average; 85 % was an unsourced assumption and 90 % flatters battery profit |
+| D-90 | Each hub's weather from one fixed load-centre town (28) | decided | present in every year (town lists changed, e.g. 8 → 46 towns at Indianapolis in 2008); an average over a changing set would add breaks; a fixed-set average would mix Louisiana towns into TEXAS |
+| D-91 | Generators assigned to the hub with the nearest load-centre town (28) | decided | one set of points for weather and capacity; a state table needs arbitrary picks for Iowa, Wisconsin, Missouri and Kentucky |
+| D-92 | Daily series usable from the start of day t+lag, with one extra day where the posting time is unknown or after 10:30: T-bill and EPU/GPR 2 days, gas and oil 1 business day (28) | decided | the earlier specification's "lag 1 day" did not say when in the day; H.15 posts in the afternoon and EPU/GPR at unrecorded times, so the cautious reading cannot see anything early. Reversible |
+
+## Bibliography
+
+> **Source document:** `docs/references.md`. The literature, with the method by which each citation was verified.
+
+Generated by `tools/check_references.py` on 2026-10-24 from `references.csv`.
+Each entry was matched on Crossref (and arXiv where an ID is given) by title,
+first-author surname and year. Abstracts are in `data/references_checked.json`.
+Entries not marked **checked** must be cited with [verify]. Entries checked against a
+named record (no Crossref or arXiv entry exists) say which record was read.
+
+- **koza1992**: *Genetic programming: on the programming of computers by means of natural selection*. Koza, J. R. (1992). MIT Press. Existence confirmed by P. J. Angeline's review of the book in BioSystems 33 (1994), doi 10.1016/0303-2647(94)90062-0 (Crossref, read 2026-10-24, round 27). Status: checked against the record named.
+- **montana1995**: David J. Montana (1995). *Strongly Typed Genetic Programming*. Evolutionary Computation. doi 10.1162/evco.1995.3.2.199. Status: checked.
+- **whigham1995**: *Grammatically-based genetic programming*. Whigham, P. A. (1995). In J. P. Rosca (ed.), Proceedings of the Workshop on Genetic Programming: From Theory to Real-World Applications, Tahoe City, pp. 33-41. Record: GP Bibliography whigham_1995_GBGP (read 2026-10-24, round 27). Status: checked against the record named.
+- **mckay2010**: Robert I. McKay, Nguyen Xuan Hoai, Peter Alexander Whigham, Yin Shan et al. (2010). *Grammar-based Genetic Programming: a survey*. Genetic Programming and Evolvable Machines. doi 10.1007/s10710-010-9109-y. Status: checked.
+- **oneill2001**: M. O'Neill, C. Ryan (2001). *Grammatical evolution*. IEEE Transactions on Evolutionary Computation. doi 10.1109/4235.942529. Status: checked.
+- **brameier2007**:  (2007). *Linear Genetic Programming*. Genetic and Evolutionary Computation. doi 10.1007/978-0-387-31030-5. Status: checked (no author metadata in Crossref; matched on title, year and DOI).
+- **miller2000**: Julian F. Miller, Peter Thomson (2000). *Cartesian Genetic Programming*. Lecture Notes in Computer Science. doi 10.1007/978-3-540-46239-2_9. Status: checked.
+- **spector2002**: Lee Spector, Alan Robinson (2002). *Genetic Programming and Autoconstructive Evolution with the Push Programming Language*. Genetic Programming and Evolvable Machines. doi 10.1023/a:1014538503543. Status: checked.
+- **ray1991**: *An approach to the synthesis of life*. Ray, T. S. (1991). In Langton, Taylor, Farmer & Rasmussen (eds), Artificial Life II, Addison-Wesley, p. 371 ff. Record: the author's PDF at tomray.me (read 2026-10-24, round 27). Status: checked against the record named.
+- **ofria2004**: Charles Ofria, Claus O. Wilke (2004). *Avida: A Software Platform for Research in Computational Evolutionary Biology*. Artificial Life. doi 10.1162/106454604773563612. Status: checked.
+- **lenski2003**: Richard E. Lenski, Charles Ofria, Robert T. Pennock, Christoph Adami (2003). *The evolutionary origin of complex features*. Nature. doi 10.1038/nature01568. Status: checked.
+- **stanley2002**: Kenneth O. Stanley, Risto Miikkulainen (2002). *Evolving Neural Networks through Augmenting Topologies*. Evolutionary Computation. doi 10.1162/106365602320169811. Status: checked.
+- **lehman2022**: Joel Lehman, Jonathan Gordon, Shawn Jain, Kamal Ndousse et al. (2023). *Evolution Through Large Models*. Genetic and Evolutionary Computation. doi 10.1007/978-981-99-3814-8_11; arXiv 2206.08896. Status: checked.
+- **romeraparedes2024**: Bernardino Romera-Paredes, Mohammadamin Barekatain, Alexander Novikov, Matej Balog et al. (2023). *Mathematical discoveries from program search with large language models*. Nature. doi 10.1038/s41586-023-06924-6. Status: checked.
+- **allen1999**: Franklin Allen, Risto Karjalainen (1999). *Using genetic algorithms to find technical trading rules*. Journal of Financial Economics. doi 10.1016/s0304-405x(98)00052-x. Status: checked.
+- **neely1997**: Christopher Neely, Paul Weller, Rob Dittmar (1997). *Is Technical Analysis in the Foreign Exchange Market Profitable? A Genetic Programming Approach*. The Journal of Financial and Quantitative Analysis. doi 10.2307/2331231. Status: checked.
+- **potvin2004**: Jean-Yves Potvin, Patrick Soriano, Maxime Vallée (2004). *Generating trading rules on the stock markets with genetic programming*. Computers &amp; Operations Research. doi 10.1016/s0305-0548(03)00063-7. Status: checked.
+- **bhattacharyya2002**: S. Bhattacharyya, O.V. Pictet, G. Zumbach (2002). *Knowledge-intensive genetic discovery in foreign exchange markets*. IEEE Transactions on Evolutionary Computation. doi 10.1109/4235.996016. Status: checked.
+- **chen2007**: *Failure of Genetic-Programming Induced Trading Strategies: Distinguishing between Efficient Markets and Inefficient Algorithms*. Chen, S.-H. & Navet, N. (2007). In Computational Intelligence in Economics and Finance, Vol. II, Springer, doi 10.1007/978-3-540-72821-4_11 (Crossref record has no year; round 27). Status: checked against the record named.
+- **wang2000**: Jun Wang (2000). *Trading and hedging in S&amp;P 500 spot and futures markets using genetic programming*. Journal of Futures Markets. doi 10.1002/1096-9934(200011)20:10<911::aid-fut3>3.3.co;2-b. Status: checked.
+- **rudin2019**: Cynthia Rudin (2019). *Stop explaining black box machine learning models for high stakes decisions and use interpretable models instead*. Nature Machine Intelligence. doi 10.1038/s42256-019-0048-x. Status: checked.
+- **luke2001survey**: *A survey and comparison of tree generation algorithms*. Luke, S. & Panait, L. (2001). GECCO-2001, pp. 81-88, Morgan Kaufmann. Record: GP Bibliography gpbib.pmacs.upenn.edu/gp-html/Luke1_2001_GECCO.html (read 2026-10-24, round 27). Status: checked against the record named.
+- **luke2000ptc**: S. Luke (2000). *Two fast tree-creation algorithms for genetic programming*. IEEE Transactions on Evolutionary Computation. doi 10.1109/4235.873237. Status: checked.
+- **langdon2000seeding**: W. B. Langdon, J. P. Nordin (2000). *Seeding Genetic Programming Populations*. Lecture Notes in Computer Science. doi 10.1007/978-3-540-46239-2_23. Status: checked.
+- **friedrich2015**: Tobias Friedrich, Markus Wagner (2015). *Seeding the initial population of multi-objective evolutionary algorithms: A computational study*. Applied Soft Computing. doi 10.1016/j.asoc.2015.04.043. Status: checked.
+- **burke2004**: E.K. Burke, S. Gustafson, G. Kendall (2004). *Diversity in Genetic Programming: An Analysis of Measures and Correlation With Fitness*. IEEE Transactions on Evolutionary Computation. doi 10.1109/tevc.2003.819263. Status: checked.
+- **mcphee1999**: *Analysis of genetic diversity through population history*. McPhee, N. F. & Hopper, N. J. (1999). GECCO-1999, vol. 2, pp. 1112-1120, Morgan Kaufmann. Record: GP Bibliography mcphee_1999_A (read 2026-10-24, round 27). Status: checked against the record named.
+- **dolson2020**: Emily Dolson, Alexander Lalejini, Steven Jorgensen, Charles Ofria (2020). *Interpreting the Tape of Life: Ancestry-Based Analyses Provide Insights and Intuition about Evolutionary Dynamics*. Artificial Life. doi 10.1162/artl_a_00313. Status: checked.
+- **burlacu2013**: Bogdan Burlacu, Michael Affenzeller, Michael Kommenda, Stephan Winkler et al. (2013). *Visualization of genetic lineages and inheritance information in genetic programming*. Proceedings of the 15th annual conference companion on Genetic and evolutionary computation. doi 10.1145/2464576.2482714. Status: checked.
+- **angeline1997**: Peter J. Angeline (1997). *Comparing subtree crossover with macromutation*. Lecture Notes in Computer Science. doi 10.1007/bfb0014804. Status: checked.
+- **luke1998**: *A revised comparison of crossover and mutation in genetic programming*. Luke, S. & Spector, L. (1998). Genetic Programming 1998, pp. 208-213, Morgan Kaufmann. Record: GP Bibliography luke_1998_rcxmGP (read 2026-10-24, round 27); it replaces their 1997 study, which 'was marred by statistical flaws' (their abstract). Status: checked against the record named.
+- **langdon2000sizefair**: W. B. Langdon (2000). *Size Fair and Homologous Tree Crossovers for Tree Genetic Programming*. Genetic Programming and Evolvable Machines. doi 10.1023/a:1010024515191. Status: checked.
+- **moraglio2012**: Alberto Moraglio, Krzysztof Krawiec, Colin G. Johnson (2012). *Geometric Semantic Genetic Programming*. Lecture Notes in Computer Science. doi 10.1007/978-3-642-32937-1_3. Status: checked.
+- **uy2011**: Nguyen Quang Uy, Nguyen Xuan Hoai, Michael O’Neill, R. I. McKay et al. (2010). *Semantically-based crossover in genetic programming: application to real-valued symbolic regression*. Genetic Programming and Evolvable Machines. doi 10.1007/s10710-010-9121-2. Status: checked.
+- **luke2002lexpars**: *Lexicographic parsimony pressure*. Luke, S. & Panait, L. (2002). GECCO 2002, pp. 829-836, Morgan Kaufmann. Record: GP Bibliography luke2_2002_gecco (read 2026-10-24, round 27). Status: checked against the record named.
+- **poli2003tarpeian**: Riccardo Poli (2003). *A Simple but Theoretically-Motivated Method to Control Bloat in Genetic Programming*. Lecture Notes in Computer Science. doi 10.1007/3-540-36599-0_19. Status: checked.
+- **luke2006bloat**: Sean Luke, Liviu Panait (2006). *A Comparison of Bloat Control Methods for Genetic Programming*. Evolutionary Computation. doi 10.1162/evco.2006.14.3.309. Status: checked.
+- **thierens2005**: Dirk Thierens (2005). *An adaptive pursuit strategy for allocating operator probabilities*. Proceedings of the 7th annual conference on Genetic and evolutionary computation. doi 10.1145/1068009.1068251. Status: checked.
+- **fialho2010**: Álvaro Fialho, Luis Da Costa, Marc Schoenauer, Michèle Sebag (2010). *Analyzing bandit-based adaptive operator selection mechanisms*. Annals of Mathematics and Artificial Intelligence. doi 10.1007/s10472-010-9213-y. Status: checked.
+- **cully2021**: Antoine Cully (2020). *Multi-Emitter MAP-Elites: Improving quality, diversity and convergence speed with heterogeneous sets of emitters*. arXiv 2007.05352. Status: checked.
+- **kommenda2020**: Michael Kommenda, Bogdan Burlacu, Gabriel Kronberger, Michael Affenzeller (2019). *Parameter identification for symbolic regression using nonlinear least squares*. Genetic Programming and Evolvable Machines. doi 10.1007/s10710-019-09371-3. Status: checked.
+- **hansen2001**: Nikolaus Hansen, Andreas Ostermeier (2001). *Completely Derandomized Self-Adaptation in Evolution Strategies*. Evolutionary Computation. doi 10.1162/106365601750190398. Status: checked.
+- **helmuth2015**: Thomas Helmuth, Lee Spector, James Matheson (2015). *Solving Uncompromising Problems With Lexicase Selection*. IEEE Transactions on Evolutionary Computation. doi 10.1109/tevc.2014.2362729. Status: checked.
+- **la_cava2016**: William La Cava, Lee Spector, Kourosh Danai (2016). *Epsilon-Lexicase Selection for Regression*. Proceedings of the Genetic and Evolutionary Computation Conference 2016. doi 10.1145/2908812.2908898. Status: checked.
+- **mouret2015**: Jean-Baptiste Mouret, Jeff Clune (2015). *Illuminating search spaces by mapping elites*. arXiv 1504.04909. Status: checked.
+- **vassiliades2018**: Vassiiis Vassiliades, Jean-Baptiste Mouret (2018). *Discovering the elite hypervolume by leveraging interspecies correlation*. Proceedings of the Genetic and Evolutionary Computation Conference. doi 10.1145/3205455.3205602; arXiv 1804.03906. Status: checked.
+- **cully2017**: Antoine Cully, Yiannis Demiris (2018). *Quality and Diversity Optimization: A Unifying Modular Framework*. IEEE Transactions on Evolutionary Computation. doi 10.1109/tevc.2017.2704781; arXiv 1708.09251. Status: checked.
+- **fontaine2019**: Matthew C. Fontaine, Julian Togelius, Stefanos Nikolaidis, Amy K. Hoover (2020). *Covariance matrix adaptation for the rapid illumination of behavior space*. Proceedings of the 2020 Genetic and Evolutionary Computation Conference. doi 10.1145/3377930.3390232; arXiv 1912.02400. Status: checked.
+- **pugh2016**: Justin K. Pugh, Lisa B. Soros, Kenneth O. Stanley (2016). *Quality Diversity: A New Frontier for Evolutionary Computation*. Frontiers in Robotics and AI. doi 10.3389/frobt.2016.00040. Status: checked.
+- **lehman2011**: Joel Lehman, Kenneth O. Stanley (2011). *Abandoning Objectives: Evolution Through the Search for Novelty Alone*. Evolutionary Computation. doi 10.1162/evco_a_00025. Status: checked.
+- **dolson2019mapelites**: Emily Dolson, Alexander Lalejini, Charles Ofria (2019). *Exploring Genetic Programming Systems with MAP-Elites*. Genetic and Evolutionary Computation. doi 10.1007/978-3-030-04735-1_1. Status: checked.
+- **justesen2019**: Niels Justesen, Sebastian Risi, Jean-Baptiste Mouret (2019). *MAP-Elites for noisy domains by adaptive sampling*. Proceedings of the Genetic and Evolutionary Computation Conference Companion. doi 10.1145/3319619.3321904. Status: checked.
+- **flageat2020**: Manon Flageat, Antoine Cully (2020). *Fast and stable MAP-Elites in noisy domains using deep grids*. The 2020 Conference on Artificial Life. doi 10.1162/isal_a_00316; arXiv 2006.14253. Status: checked.
+- **arthur1997**: W. Brian Arthur, John H. Holland, Blake D. LeBaron, Richard G. Palmer et al. (1997). *Asset Pricing Under Endogenous Expectations in an Artificial Stock Market*. . doi 10.2139/ssrn.2252. Status: checked.
+- **lo2004**: Andrew W. Lo (2004). *The Adaptive Markets Hypothesis*. The Journal of Portfolio Management. doi 10.3905/jpm.2004.442611. Status: checked.
+- **bailey2014dsr**: David H. Bailey, Marcos López de Prado (2014). *The Deflated Sharpe Ratio:
+                    <i>Correcting for Selection Bias, Backtest</i>
+                    <i>Overfitting, and Non-Normality</i>*. The Journal of Portfolio Management. doi 10.3905/jpm.2014.40.5.094. Status: checked.
+- **bailey2014charlatanism**: David H. Bailey, Jonathan M. Borwein, Marcos López de Prado, Qiji Jim Zhu (2014). *Pseudo-Mathematics and Financial Charlatanism: The Effects of Backtest Overfitting on Out-of-Sample Performance*. Notices of the American Mathematical Society. doi 10.1090/noti1105. Status: checked.
+- **bailey2017pbo**: David Bailey, Jonathan Borwein, Marcos López de Prado, Qiji Jim Zhu (2016). *The probability of backtest overfitting*. The Journal of Computational Finance. doi 10.21314/jcf.2016.322. Status: checked.
+- **white2000**: Halbert White (2000). *A Reality Check for Data Snooping*. Econometrica. doi 10.1111/1468-0262.00152. Status: checked.
+- **hansen2005spa**: Peter Reinhard Hansen (2005). *A Test for Superior Predictive Ability*. Journal of Business &amp; Economic Statistics. doi 10.1198/073500105000000063. Status: checked.
+- **romano2005**: Joseph P. Romano, Michael Wolf (2005). *Stepwise Multiple Testing as Formalized Data Snooping*. Econometrica. doi 10.1111/j.1468-0262.2005.00615.x. Status: checked.
+- **hansen2011mcs**:  (2011). *The Model Confidence Set*. Econometrica. doi 10.3982/ecta5771. Status: checked (no author metadata in Crossref; matched on title, year and DOI).
+- **politis1994**: Dimitris N. Politis, Joseph P. Romano (1994). *The Stationary Bootstrap*. Journal of the American Statistical Association. doi 10.1080/01621459.1994.10476870. Status: checked.
+- **rockafellar2000**: R. Tyrrell Rockafellar, Stanislav Uryasev (2000). *Optimization of conditional value-at-risk*. The Journal of Risk. doi 10.21314/jor.2000.038. Status: checked.
+- **kelly1956**: J. L. Kelly (1956). *A New Interpretation of Information Rate*. Bell System Technical Journal. doi 10.1002/j.1538-7305.1956.tb03809.x. Status: checked.
+- **page1954**: E. S. Page (1954). *Continuous Inspection Schemes*. Biometrika. doi 10.2307/2333009. Status: checked.
+- **barber2020**: Brad M Barber, Yi-Tsung Lee, Yu-Jane Liu, Terrance Odean et al. (2019). *Learning, Fast or Slow*. The Review of Asset Pricing Studies. doi 10.1093/rapstu/raz006. Status: checked.
+- **getmansky2004**: Mila Getmansky, Andrew W. Lo, Shauna X. Mei (2005). *SIFTING THROUGH THE WRECKAGE: LESSONS FROM RECENT HEDGE-FUND LIQUIDATIONS*. The World of Hedge Funds. doi 10.1142/9789812569448_0002. Status: checked.
+- **kupiec1995**: Paul H. Kupiec (1995). *Techniques for Verifying the Accuracy of Risk Measurement Models*. The Journal of Derivatives. doi 10.3905/jod.1995.407942. Status: checked.
+- **christoffersen1998**: Peter F. Christoffersen (1998). *Evaluating Interval Forecasts*. International Economic Review. doi 10.2307/2527341. Status: checked.
+- **acerbi2014**: *Backtesting Expected Shortfall*. Acerbi, C. & Szekely, B. (December 2014). MSCI research paper, also in Risk. Record: the paper's PDF from msci.com, cover page (read 2026-10-24, round 27). Status: checked against the record named.
+- **powell2019**: Warren B. Powell (2019). *A unified framework for stochastic optimization*. European Journal of Operational Research. doi 10.1016/j.ejor.2018.07.014. Status: checked.
+- **chen2000ocba**: Chun-Hung Chen, Jianwu Lin, Enver Yücesan, Stephen E. Chick (2000). *Simulation Budget Allocation for Further Enhancing the Efficiency of Ordinal Optimization*. Discrete Event Dynamic Systems. doi 10.1023/a:1008349927281. Status: checked.
+- **deb2002**: K. Deb, A. Pratap, S. Agarwal, T. Meyarivan (2002). *A fast and elitist multiobjective genetic algorithm: NSGA-II*. IEEE Transactions on Evolutionary Computation. doi 10.1109/4235.996017. Status: checked.
+- **birge2017**: John R. Birge, Ali Hortaçsu, Ignacia Mercadal, J. Michael Pavlin (2018). *Limits to arbitrage in electricity markets: A case study of MISO*. Energy Economics. doi 10.1016/j.eneco.2018.08.024. Status: checked.
+- **baltaoglu2018**: Sevi Baltaoglu, Lang Tong, Qing Zhao (2019). *Algorithmic Bidding for Virtual Trading in Electricity Markets*. IEEE Transactions on Power Systems. doi 10.1109/tpwrs.2018.2862246; arXiv 1802.03010. Status: checked.
+- **white2009**: David R. White, Simon Poulding (2009). *A Rigorous Evaluation of Crossover and Mutation in Genetic Programming*. Lecture Notes in Computer Science. doi 10.1007/978-3-642-01181-8_19. Status: checked.
+- **vanneschi2013**: Leonardo Vanneschi, Mauro Castelli, Luca Manzoni, Sara Silva (2013). *A New Implementation of Geometric Semantic GP and Its Application to Problems in Pharmacokinetics*. Lecture Notes in Computer Science. doi 10.1007/978-3-642-37207-0_18. Status: checked.
+- **rothlauf2006**: Franz Rothlauf, Marie Oetzel (2006). *On the Locality of Grammatical Evolution*. Lecture Notes in Computer Science. doi 10.1007/11729976_29. Status: checked.
+- **roberts1966**: S. W. Roberts (1966). *A Comparison of Some Control Chart Procedures*. Technometrics. doi 10.1080/00401706.1966.10490374. Status: checked.
+- **adams2007**: Ryan Prescott Adams, David J. C. MacKay (2007). *Bayesian Online Changepoint Detection*. arXiv 0710.3742. Status: checked.
+- **siegmund1985**: *Sequential analysis: tests and confidence intervals*. Siegmund, D. (1985). Springer. Existence confirmed by the book's review in Technometrics 29 (1987), doi 10.2307/1269900 (Crossref, read 2026-10-24, round 27). Status: checked against the record named.
+
+# Part XIV. Results and limitations
+
+This part reports every result, with the file that holds it:
+- the calibration and the planted-signal test;
+- the evolutionary runs, the best evolved strategy and its full evaluation;
+- the scale-up to every location;
+- the leaderboard of strategy classes;
+- the results of the operations-research modules.
+
+It closes with the system's limitations and the quantities that remain estimated.
+
+## Results
+
+> **Source document:** `docs/project_dossier.md`. Every result, with its source file.
+
+### 8.1 Calibration and data
+- **Design phase reproduced exactly** (§5.2): 176/176 hub statistics, 2,456/2,456 trailing tail-loss values, every benchmark number.
+- **Planted-signal test** (M4). On a synthetic market with a planted rule (DEC on hot afternoons), the search found "afternoons × cooling degree-days": recall 100 % and precision 19 % against a 2.5 % base rate. The archive also held a precise variant (precision 100 %, recall 43 %). On pure noise the same search says "do nothing".
+- **Quit-hazard fit** (M5, real data). 186 losing random traders give 44.3 / 23.9 / 14.8 % survival at 1 / 2 / 3 years against the target 44 / 24 / 15 %. One coefficient (cumulative P&L) ends at its bound of zero, and that is reported, not hidden.
+
+### 8.2 Evolution runs
+
+| Run | Locations | Traders | Windows | Outcome |
+|---|---|---|---|---|
+| R100 | 8 hubs | 6,000 | 15 | 79 elites, lineage depth 57; top elites gain on the unseen year; all fail G2 (deflated Sharpe 0.08–0.13 vs 442 effective trials) |
+| **R101** | 8 hubs | **30,000** | 15 | 80 elites; lineages to generation **177**; best candidate frosty-raven (below) |
+| R104 | ≈ 290 cluster representatives (Stage D, from 2013) | 2,000 | 7 | 35 min on 2 workers; best candidate R104-1929, deflated Sharpe 0.11 vs 205 effective trials |
+| R105 | 8 hubs (Stage A comparison, same seed and budget) | 2,000 | 7 | 1½ min on 1 worker; deflated Sharpe 0.01 vs 204 |
+
+**Cost per evaluation:** about 0.03 s per trader per 5-year window on the hubs, against 1.3 s on Stage D's 288 columns. **Operators used in R101:**
+
+| Operator | Children |
+|---|---|
+| small constant step | 8,390 |
+| medium constant step | 7,250 |
+| crossover | 3,762 |
+| large constant step | 3,467 |
+| point | 2,445 |
+| subtree | 2,436 |
+| hoist | 2,180 |
+
+**Evidence the population evolves:** the mean fitness of traders entering the map rose from −0.12 in the first tenth of R101 to +0.19 by mid-run. After that it fluctuates, because each window shift changes the scale of fitness.
+
+### 8.3 The best evolved trader: frosty-raven (R101-29627)
+- **Its rule**, as generated, 11 nodes:
+  ```
+  score: −0.08 × (yesterday's DA price + 0.41 $/MWh per index point × EPU)
+  side:  INC when score < −9.41, i.e. yesterday's DA + 0.41 × EPU > ≈ $117/MWh
+  price: limit = yesterday's DA ∓ $93.9;   size: 99 % of each hub's MW cap
+  risk:  at most 84 % of the daily footprint; pause 1 day after a day losing 0.6 %
+  ```
+  In words: **sell day-ahead power after expensive days in uncertain times**, betting that the day-ahead premium is then largest.
+- **Its ancestry.** Generation 173, with 2,035 ancestors going back to 16 random starting traders and one hand-written founder, *premium_follow* ("bet that the last 28 days' DA premium continues"). On its direct line from that founder, 76 steps:
+
+  | Step | Count |
+  |---|---|
+  | small constant | 40 |
+  | medium constant | 19 |
+  | crossover | 8 |
+  | large constant | 4 |
+  | subtree | 2 |
+  | hoist | 1 |
+  | point | 1 |
+
+  Evolution swapped the spread input for yesterday's price, brought in EPU through crossover, and spent most steps tuning constants (`docs/explanations/how_bots_evolve.md`).
+- **Report card** (`docs/data/report_R101-29627.json`):
+
+  | Gate | Result |
+  |---|---|
+  | G1 survival | **pass**: 100 % of 1,000 stationary-bootstrap paths stay within a 50 % loss |
+  | G2 skill vs trials | **pass over 2005–2025** (deflated Sharpe 0.98 vs 1,024 effective trials; annual Sharpe 1.28 needs 6.4 years, 19.7 available); **fail** on its last 5-year training window (0.28) |
+  | G3 overfitting | **fail**: probability of backtest overfitting 0.76 across the 80 elites |
+  | G4 doubled costs | **pass**: +0.039 on the unseen year, +0.678 over the whole period |
+  | G5 scale-up | **pass** at the MW cap |
+  | G6 unseen year | **pass**: +0.050 log growth (own risk rules), drawdown 3 % |
+  | G7 shock periods | **pass**: Uri +5.3 %, 2022 gas spike +7.5 %, Elliott −0.5 %, COVID +1.1 % |
+  | G8 sealed year | **not run** (reserved: opened once per finished run) |
+
+- **Hindsight check: flagged.** Without EPU it does not trade. EPU's history is revised data, so part of its edge may come from revisions.
+- **Two figures for the same year.** Under the common leaderboard protocol (one shared account rule, no trader-specific pause rule or daily cap), the unseen-year log growth is **+0.084**. Its own evolved pause rule (sit out a day after losing 0.6 %) reduces that to +0.050.
+- **Paper trading** on new data (2026-09-22 →; the sealed year is never read): **+$58,558** on $1.5M over 28 settled days, position scale 0.68, and 173 bids listed for 2026-10-25. One month of one candidate is not evidence of skill, and the report says so.
+- **Price impact** (O9 sensitivity): at the upper end of the impact estimate's 90 % interval, impact costs it 0.0014 of log growth.
+
+### 8.4 Scaling up: G5 at every location
+- **R104's best candidate** (R104-1929, "silent-marmot") trades weekdays: DEC where the 7-day average spread is above $15.2, INC where it is below −$10.3.
+- **Re-scored on all 2,642 locations** over its unseen year (2023-12-31 → 2024-12-29), it made **+0.191** log growth, trading at 2,531 of them, against +0.206 on its own 263. It stayed alive with a 2 % drawdown, so **G5 passes**.
+- **It still fails G2** (0.05) **and G3** (0.74).
+- **Memory.** Scoring every location for one year peaks at 9.4 GB. The first attempt, which held the run's evaluator alongside in float64, ran out of memory. The fix was float32 prices, and scoring every location before the run is loaded.
+
+### 8.5 The methods leaderboard (`docs/data/orfe/leaderboard.json`; unseen year 2024-03-28 → 2025-03-27)
+
+| Strategy | Class | Trials | Log growth | Deflated Sharpe |
+|---|---|---|---|---|
+| perfect foresight (a bound, not a strategy) | bound | 1 | +1.101 | – |
+| **evolved elite R101-29627** | evolved | 27,167 | **+0.084** | 0.00 |
+| DPDS ρ = 0.002 | online | 2 | +0.057 | 0.98 |
+| persistence | baseline | 1 | +0.049 | 0.79 |
+| always INC | baseline | 1 | +0.037 | 0.66 |
+| DPDS ρ = 0 | online | 2 | +0.011 | 0.47 |
+| mean-CVaR LP λ = 0 | optimisation | 2 | +0.009 | 0.37 |
+| 1 MW INC at one hub | baseline | 1 | +0.003 | 0.84 |
+| do nothing | baseline | 1 | 0.000 | – |
+| mean-CVaR LP λ = 1 | optimisation | 2 | −0.054 | 0.02 |
+| always DEC | baseline | 1 | −0.124 | 0.10 |
+
+- **Evolution won on growth.** The evolved trader beat the formal optimiser, the published online algorithm and every baseline.
+- **But not on luck-adjusted skill.** Because 27,167 traders were tried, its deflated Sharpe is 0. DPDS, tried in two settings, scores 0.98.
+- **One year cannot separate them.** The model confidence set (α = 0.10) keeps every strategy.
+- **Detection limit** (`docs/maths.md` §6.5). Even 20.5 years of history can only reliably detect an annual Sharpe ratio above about **0.55** with a single trial, and the bar rises with every trial.
+
+### 8.6 Other ORFE results
+- **Scenarios** (O1; 189 test days, 2022-02 → 2025-09):
+
+  | Generator | CRPS | Pinball | Excess kurtosis | Cross-hub correlation |
+  |---|---|---|---|---|
+  | analogue days | **4.38** | **2.03** | 297 | 0.65 |
+  | regime HMM (t emissions) | 4.67 | 2.19 | 2,122 | 0.02 |
+  | block bootstrap | 4.78 | 2.20 | 226 | 0.54 |
+  | real data | – | – | 296 | 0.63 |
+
+  Analogue days forecast best and reproduce the tails. The HMM's t tails are far too heavy, and its pattern sampling loses cross-hub correlation.
+- **Portfolio of elites** (O3; monthly re-weighting over 80 elites, 2015-03 → 2025-03):
+
+  | Model | Log growth | Worst day |
+  |---|---|---|
+  | best single elite | +0.590 | −14.0 % |
+  | mean-variance (γ = 10) | +0.568 | −15.8 % |
+  | half Kelly | +0.301 | −7.0 % |
+  | equal weight | +0.289 | −3.9 % |
+  | risk parity | +0.184 | −3.8 % |
+  | mean-CVaR | +0.114 | −4.7 % |
+
+  Diversifying halves growth and cuts the worst day by three quarters. The caveat is stated: out-of-sample for the weights only, because the elites were evolved through those years.
+- **Battery** (O4; 5 MW / 20 MWh at ILLINOIS.HUB, 82 % round trip, $2/MWh wear, 3,858 days), as a share of the perfect-foresight revenue:
+
+  | Policy | Share |
+  |---|---|
+  | rolling intrinsic | **0.75** |
+  | stochastic DP | 0.26 |
+  | tuned threshold | 0.12 |
+  | evolved threshold | 0.11 |
+
+  The threshold policies lose money in 2021–22. A bug found on the way: policies at first *beat* the perfect-foresight bound, because energy left in the battery at the end of the day was not settled. Fixing the revenue function, the LP and the DP's terminal value restored the bound.
+- **Risk** (O5; always-INC at full size, 99 % one-day VaR):
+  - **2015–18:** the empirical and EVT estimators pass Kupiec.
+  - **2019–21:** EVT passes every test.
+  - **2022–25:** every estimator fails, because breaches cluster (Christoffersen independence p < 0.01).
+  - **Cornish–Fisher** breaks down at the data's excess kurtosis.
+
+  This supports the design's choice to size from a tail estimate, and shows why that estimate alone is not enough in crisis years.
+- **Search as OR** (O8; 1,500 evaluations each):
+  - **Hypervolume:** NSGA-II 0.259 against MAP-Elites 0.245.
+  - **Best unseen-year fitness:** MAP-Elites +0.004 against NSGA-II −0.021. A wider Pareto front did not give a better deployable trader.
+  - **Successive halving** cost 224 trader-years against 320 for scoring everyone fully, and kept the full ranking's top three.
+  - **OCBA** put 56 of 60 re-evaluations on the best elite and its closest rival.
+- **Price impact** (O9; 12,085 observable hub-hours, 2023–2025):
+  - **The estimate:** β = −0.0008 $/MWh per MW of net virtual position; clustered SE 0.0042; 90 % bootstrap interval [−0.008, +0.006].
+  - **What it means:** no detectable impact. The implied move from the 5 MW cap is under one cent.
+  - **Stated caveats:** endogeneity, so the result is associational only, and selection into observable hours. Candidate instruments are listed, but none is used.
+
+---
+
+## Limitations
+
+> **Source document:** `docs/project_dossier.md`. The quantities that remain estimated, unmeasured or open.
+
+- **Fees and uplift are estimates** until MISO's *Market Settlements Rates Factors* workbook is supplied; it is to be downloaded by hand.
+- **The MPD is the $12 floor,** because MISO's published values cannot be reproduced from public data.
+- **EPU and the gas series** are today's revised histories, not vintages. `evobots paper --fetch` archives daily vintages from now on.
+- **The sealed year has not been opened.** It is the clean test of frosty-raven or any later candidate.
+- **One seed per run.** Search variance across seeds has not been measured.
+- **The portfolio and rolling-year results** are out-of-sample for the weights, not for the traders.
+- **The hub attribution of cleared bids** covers only observable hub-hours (25–48 %).
+- **Seven planned figures are not drawn yet**, for example battery state of charge on a storm day and the Kaplan–Meier curves. The Career and Evolution pages draw some of them live.
+- **No PDF of the report:** no offline LaTeX toolchain was available.
+
+---
+
+# Appendices
+
+- **Appendix A:** the glossary.
+- **Appendix B:** the chronology of the design and implementation iterations.
+- **Appendix C:** a map of the repository and the acknowledgements.
+
+## Appendix A. Glossary
+
+> **Source document:** `docs/glossary.md`. Every term used in this document, with one definition each.
+
+The project's dictionary: one word per idea (`docs/design_spec.md` §14.1). Code, docs and the app use these terms with these meanings. Seeded from `docs/design_spec.md` §19; terms from [market_rules.md](#miso-market-rules-for-virtual-trading) added in round 18.
+
+### Market
+
+| Term | Meaning |
+|---|---|
+| ISO | Independent System Operator; runs the grid and the electricity markets (MISO, CAISO, PJM, NYISO, ERCOT, ISO-NE) |
+| MISO | Midcontinent Independent System Operator, the US Midwest and South market this project trades |
+| DA / RT | day-ahead and real-time markets |
+| LMP | locational marginal price, $/MWh, at one location and hour; components energy, congestion (MCC) and loss (MLC) |
+| ex-ante / ex-post LMP | two DA price versions MISO publishes: ex-ante is the price that clears bids; ex-post is the price that settles them |
+| CP node | commercial pricing node: a location where MISO publishes an LMP and accepts bids (generator, load zone, interface or hub) |
+| dead node | a CP node cut off from the grid by an outage; it still has a price, but no virtual can clear there |
+| hub | a trading hub: a liquid average of many nodes (8 in MISO today) |
+| operating day | the day D the power flows; bids are placed on D−1 |
+| EPT / EST | Eastern Prevailing Time (local clock time, shifts with daylight saving) / Eastern Standard Time (never shifts) |
+| hub-hour / location-hour | one hour at one hub or location: the unit a bid is placed on |
+| virtual bid, INC, DEC | financial position in DA, reversed in RT; INC = virtual supply, earns DA − RT; DEC = virtual demand, earns RT − DA |
+| spread | DA − RT |
+| cleared | the bid's limit price was met, so it was accepted in DA |
+| asset owner | the account a participant's positions and charges are settled under; one bot is one asset owner in the simulator |
+| net virtual position | DEC MW minus INC MW, per node or summed over nodes; several MISO charges use it instead of gross MW |
+| Schedule 17, Schedule 24 | MISO's per-MWh administration charges (market administration; local balancing authority cost recovery) |
+| RSG | Revenue Sufficiency Guarantee: an uplift cost that pays generators committed outside the market, allocated partly to virtuals |
+| DDC, CMC, VLR | the three parts of real-time RSG first pass: Day-Ahead Deviation and Headroom Charge (market-wide), Constraint Management Charge, Voltage and Local Reliability charge (both local) |
+| MPD, VMEW | MISO credit terms: marginal price differential ($/MWh, ≥ $12) and a 2-day exposure window |
+| Virtual MWh Limit | the daily cap on *submitted* virtual MWh a participant chooses; collateral is set from it |
+| appropriate person | MISO eligibility status (Attachment L §III.B), e.g. net worth > $1M or total assets > $5M |
+| minimum capitalization | a separate MISO test (Attachment L §III.C): for non-FTR participants, tangible net worth ≥ $500k, total assets ≥ $5M, or $200k of financial security |
+| FTR | financial transmission right: a contract paying congestion price differences; not traded by evobots |
+| IMM | Independent Market Monitor (Potomac Economics for MISO) |
+
+### Project
+
+| Term | Meaning |
+|---|---|
+| trader (bot) | one evolved strategy: genome + generated source code + life (`docs/design_spec.md` §9.1) |
+| genome | the trader's slot trees and numeric genes; what evolution changes |
+| trader id / genome id / behaviour id | birth identity (`R12-184213`) / hash of the genes / hash of the bids on a reference window (§9.4) |
+| training window | the 5 years of history a trader is scored on; it rolls forward a year at a time (§11) |
+| operator | a way of making a child: subtree, point, hoist, size-fair crossover, constant or category mutation (§9.6) |
+| founder | a hand-written starting trader with a stated reason (§9.5) |
+| lineage, generation | a trader's ancestors and descendants; generation = lineage depth (§9.4) |
+| selection pressure | how strongly fitness raises a trader's share of offspring (§11.2) |
+| out of money | cannot post collateral for the smallest bid: the default death (§10.1) |
+| ruin floor (capital floor) | an optional wealth level at which a career ends; off by default since round 19 |
+| drawdown limit | an optional stop after a given fall from the trader's peak equity |
+| career | the rules under which a bot stops trading (L0 out of money by default; L1–L5 optional) |
+| best bot | highest out-of-sample fitness among traders passing the deployment gates (§11.4) |
+| Life mode | the market-time ecology: traders live, reproduce and die day by day through history (§11.3) |
+| elite, niche | the best bot in one cell of the MAP-Elites map, and that cell |
+| hold-out | the sealed 12 months, scored once per run |
+| (obs.) / [verify] | observed in this project / not yet checked |
+
+### Operations research and finance
+
+| Term | Meaning |
+|---|---|
+| VaR, CVaR / expected shortfall | the loss exceeded with probability 1 − α, and the average loss beyond it |
+| SAA | sample average approximation: replace an expectation by an average over sampled scenarios, then optimize |
+| perfect-foresight bound | the profit an optimizer earns knowing future prices; an upper bound, never a strategy |
+| policy | a rule mapping what is known now to a decision |
+| state of charge (SoC) | energy stored in a battery, MWh |
+| shadow price / dual | how much the optimal objective changes per unit relaxation of a constraint; an LMP is the shadow price of power balance at a location |
+| DC-OPF | DC optimal power flow: the linearised grid-dispatch problem whose duals give LMPs |
+| PTDF | power transfer distribution factor: the share of 1 MW, injected at a bus and withdrawn at the reference bus, that flows on a line ([maths.md](#mathematical-formulation-purpose-and-notation) §2.1) |
+| reference bus | the bus whose price is the energy component of every LMP; the split of an LMP into energy and congestion depends on it, the LMP itself does not |
+| MEC, MCC, MLC | the energy, congestion and loss components of an LMP, as MISO publishes them; LMP = MEC + MCC + MLC |
+| ARL | average run length: expected time before a sequential test (e.g. CUSUM) raises an alarm |
+| Pareto front | the set of solutions no other solution beats on every objective |
+
+## Appendix B. Chronology of iterations
+
+The design and implementation proceeded in numbered iterations ("rounds"), to which the source documents refer.
+
+| Round | Date | Subject |
+|---|---|---|
+| 1 | 2026-09-26 | objective and scope; own engine; reproducible repository |
+| 2 | 2026-09-26 | deployment levels; interruptible long runs; MAP-Elites adopted |
+| 2–3 | 2026-09-26 | cryptocurrency derivatives, then US energy futures, considered |
+| 3 | 2026-09-26 | deployable-strategy file; career model; fitness as excess log growth; baselines |
+| 4 | 2026-09-26 | electricity virtual bidding selected; strategy output; behavioural map; look-ahead rule |
+| 5 | 2026-09-26 | MISO preferred to CAISO |
+| 6 | 2026-09-26 | staged location universe; sealed evaluation year |
+| 7 | 2026-09-26 | full history from 2005; consistency of inputs |
+| 8 | 2026-09-26 | locations chosen by property; shock indices; weather forecasts; bundled hub prices |
+| 9 | 2026-09-26 | the twenty-five inputs; the strategy skeleton; typed formulas; raw units |
+| 10–12 | 2026-09-26 | feature substitutions (gas volatility, fleet capacity); policy-uncertainty index kept |
+| 13 | 2026-09-27 | the individual-trader career and its calibration |
+| 14–16 | 2026-09-28 | starting capital, position sizing and the liquidity cap; measured clearing; ruin floor; size gene deferred |
+| 17 | 2026-10-23 | implementation begins (milestone M0) |
+| 18 | 2026-10-23 | market rules established from primary documents |
+| 19 | 2026-10-23 | review of the design against twenty questions: the strategy as an organism, the default removal rule, the application |
+| 20 | 2026-10-24 | literature review; search design revised; MISO archive obtained; visual style |
+| 21 | 2026-10-24 | records reconciled; reference calculations reproduced |
+| 22 | 2026-10-24 | capital module rebuilt and verified by 133 tests |
+| 23 | 2026-10-24 | weather offices, cleared-bid data, weather retrieval |
+| 24 | 2026-10-24 | milestone M0 completed |
+| 25–26 | 2026-10-24 | MISO's terms of use; scripted access halted; data builder begun (M1) |
+| 27 | 2026-10-24 | every [verify] marker checked against a primary source |
+| 28 | 2026-10-28 | risk-free rate, holiday rule, battery efficiency, weather towns, publication lags |
+| 29–30 | 2026-10-28 | preview application; website |
+| 31 | 2026-10-28 | weather data completed; hub forecast table |
+| 32 | 2026-11-07 | remaining milestones scheduled |
+| 33 | 2026-11-07 | M2: feature layer |
+| 34 | 2026-11-07 | M3: market simulator |
+| 35 | 2026-11-07 | M4: strategy representation |
+| 36 | 2026-11-07 | M5: career model; O6 |
+| 37 | 2026-11-07 | M6: search; Life mode |
+| 38 | 2026-11-07 | M7: report card; O7 |
+| 39 | 2026-11-07 | M1.5: application; operations-research results |
+| 40 | 2026-11-07 | M8: scale-up to every location |
+| 41 | 2026-11-07 | M9: paper trading, export, packaging, tutorial; evaluation report |
+| 42 | 2026-11-07 | MISO's written permission; bundled data; website on real data |
+
+## Appendix C. Repository map and acknowledgements
+
+> **Source document:** `docs/project_dossier.md`. The location of each document, model, dataset and procedure in the repository, and the acknowledgement of every data source.
+
+### C.1 Repository map
+- **The specification:** `docs/design_spec.md`, the design specification with all round notes.
+- **Decisions:**
+  - `docs/decisions_log.md`: rounds 1–42, with the basis of each decision;
+  - `docs/design_rationale.md`: literature, options, pros and cons;
+  - `docs/rounds/`: one document per round, 17–42;
+  - `docs/change_ledger.md`: one row per commit.
+- **Mathematics:** `docs/maths.md`. Every formula has a worked example, its function and its test; the worked examples run as doctests.
+- **ORFE write-up:** `docs/orfe_report/report.md` and `summary.md`, with figures from `tools/build_orfe_figures.py`.
+- **How the bots evolve:** `docs/explanations/how_bots_evolve.md`.
+- **Data provenance:**
+  - `docs/data_sources.md`: every source, its terms, and MISO's permission;
+  - `data/manifest.toml`: URL, SHA-256, size and date for every file;
+  - `data/bundled/NOTICE.md`.
+- **Reproduce the results:**
+  - `evobots data build --stage A`;
+  - `evobots run --evaluations 30000`;
+  - `evobots report runs/R<n>`;
+  - `tools/build_orfe_results.py --sections …`.
+
+### C.2 Acknowledgements
+- **Price data:** Midcontinent Independent System Operator, Inc. (MISO), public market reports, misoenergy.org, reproduced with MISO's written permission for this project (2026-11-06). The conditions of reproduction are in `data/bundled/NOTICE.md`.
+- **Weather:** derived from National Weather Service forecasts, archived by the Iowa Environmental Mesonet, Iowa State University.
+- **Gas and the generator fleet:** U.S. Energy Information Administration.
+- **Policy uncertainty (EPU):** Baker, Bloom & Davis, CC BY 4.0.
+- **Geopolitical risk (GPR):** Caldara & Iacoviello (2022), *American Economic Review* 112(4).
+- **Risk-free rate:** Board of Governors of the Federal Reserve System, 3-Month Treasury Bill rate (DTB3), retrieved from FRED.

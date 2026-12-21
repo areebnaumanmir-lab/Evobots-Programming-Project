@@ -57,6 +57,10 @@ reason = "the documentation index; this file's contents list replaces it"
 source = "docs/evobots_complete.md"
 reason = "this file"
 
+[[left_out]]
+source = "docs/evobots_formal.md"
+reason = "the formal, impersonal account, built from the same documents by `tools/formal_doc_plan.toml`"
+
 # ----------------------------------------------------------------------------------------
 
 [[part]]

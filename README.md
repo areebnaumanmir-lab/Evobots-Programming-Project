@@ -73,6 +73,7 @@ A single-file engine (`dist/evobots-<version>-<os>.pyz`, code and dependencies, 
 ## Where to read more
 
 - `docs/evobots_complete.md`: every document of the project woven into one record, from the first idea to the results.
+- `docs/evobots_formal.md`: a formal, third-person account of the system, from the problem and the data to the methods and the results.
 - `docs/tutorial.md`: every step, from install to paper trading.
 - `docs/orfe_report/report.md` and `summary.md`: the write-up and its two-page summary.
 - `docs/architecture.md`: how the code is organised.

@@ -3,8 +3,14 @@
 Usage:
     uv run python tools/build_complete_doc.py           # write the file
     uv run python tools/build_complete_doc.py --check   # exit 1 if the file is out of date
+    uv run python tools/build_complete_doc.py --plan tools/formal_doc_plan.toml
 
-The order, the parts and the connecting narrative live in `tools/complete_doc_plan.toml`.
+The order, the parts and the connecting narrative live in a plan:
+- `tools/complete_doc_plan.toml` gives `docs/evobots_complete.md`, every document, by topic;
+- `tools/formal_doc_plan.toml` gives `docs/evobots_formal.md`, a formal, impersonal account
+  of the system. It holds the technical documents only, with chapters written for it, and
+  plan-level replacements that put first- and second-person phrasing into the third person.
+
 This script only assembles:
 - it takes each planned document, or one section of it, and puts it under its part. The
   section's own heading becomes a second-level heading, followed by a note naming the source
@@ -12,8 +18,13 @@ This script only assembles:
 - it rewrites every relative link. A link to a document included here jumps within the file,
   to the exact heading when that heading occurs once, otherwise to where the document starts.
   Any other link points at the file in the repository, relative to `docs/`;
-- it refuses to run when a Markdown file in the repository is neither placed nor listed under
-  `left_out`, or when a planned section can't be found, so nothing is dropped silently.
+- it refuses to run when a planned section can't be found, and, for a plan that must hold
+  every document, when a Markdown file is neither placed nor listed under `left_out`.
+
+A plan entry may also be a chapter of its own (`title` and `text`, no `source`). A plan's
+`[[replacement]]` entries (`old` text or a `pattern`, `new`, optionally limited to one
+`source`) are applied to the included documents' text outside code blocks; one with
+`remove_line = true` drops the lines its `pattern` matches.
 
 Example:
     >>> heading_anchor("4.6 Data rights: a five-step negotiation (rounds 24–26, 32, 42)")
@@ -32,6 +43,7 @@ from pathlib import Path, PurePosixPath
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 PLAN_PATH = REPOSITORY_ROOT / "tools" / "complete_doc_plan.toml"
+FORMAL_PLAN_PATH = REPOSITORY_ROOT / "tools" / "formal_doc_plan.toml"
 SKIPPED_DIRECTORY_NAMES = {
     ".git",
     ".venv",
@@ -144,24 +156,69 @@ def markdown_sources(root=REPOSITORY_ROOT):
 
 def unplaced_sources(plan, root=REPOSITORY_ROOT):
     """Markdown files neither included by the plan nor listed in its `left_out`."""
-    placed = {include["source"] for part in plan["part"] for include in part["include"]}
+    placed = {
+        include["source"]
+        for part in plan["part"]
+        for include in part["include"]
+        if "source" in include
+    }
     placed |= {entry["source"] for entry in plan.get("left_out", [])}
     return [source for source in markdown_sources(root) if source not in placed]
 
 
-def assembled_blocks(plan, root, aliases):
+def replaced_lines(lines, source, replacements, usage):
+    """Lines with the plan's replacements applied outside code blocks; counts each use.
+
+    An entry with `remove_line = true` drops every line its `pattern` matches (a table row,
+    say, where an empty line would end the table).
+
+    Example:
+        >>> rules = [{"old": "our bids", "new": "the system's bids"},
+        ...          {"pattern": "^[|] X ", "remove_line": True}]
+        >>> replaced_lines(["our bids", "| X | y |", "| Z | w |"], "a.md", rules, Counter())
+        ["the system's bids", '| Z | w |']
+    """
+    result = []
+    for line, is_code in zip(lines, code_flags(lines), strict=True):
+        if not is_code:
+            for position, entry in enumerate(replacements):
+                if entry.get("source", source) != source or line is None:
+                    continue
+                if entry.get("remove_line"):
+                    uses = 1 if re.search(entry["pattern"], line) else 0
+                    line = None if uses else line
+                elif "pattern" in entry:
+                    line, uses = re.subn(entry["pattern"], entry["new"], line)
+                else:
+                    uses = line.count(entry["old"])
+                    line = line.replace(entry["old"], entry["new"])
+                usage[position] += uses
+        if line is not None:
+            result.append(line)
+    return result
+
+
+def assembled_blocks(plan, root, aliases, usage):
     """Pass 1: [(source, banner, lines)] per include, headings shifted, links untouched.
 
     A plan `title` replaces the section's own heading (its old anchor is kept in `aliases`, so
-    links to it still land); a `group_title` adds a heading above the section instead.
+    links to it still land); a `group_title` adds a heading above the section instead. An
+    include with `text` and no `source` is a chapter written for the plan.
     """
     blocks = []
+    replacements = plan.get("replacement", [])
+    label = plan.get("source_label", "Source")
     for part in plan["part"]:
         blocks.append((None, part["title"], [f"# {part['title']}", "", part["intro"].strip(), ""]))
         for include in part["include"]:
+            if "source" not in include:
+                title = include["title"]
+                text_lines = include["text"].strip().splitlines()
+                blocks.append((None, title, [f"{'#' * BANNER_LEVEL} {title}", "", *text_lines, ""]))
+                continue
             source = include["source"]
             lines = (root / source).read_text(encoding="utf-8").splitlines()
-            chosen = selected_lines(lines, include)
+            chosen = replaced_lines(selected_lines(lines, include), source, replacements, usage)
             headings = headings_of(chosen)
             if not headings or headings[0][0] != 0:
                 raise SystemExit(f"{source}: the selection must start with a heading")
@@ -175,7 +232,7 @@ def assembled_blocks(plan, root, aliases):
                 else line
                 for index, line in enumerate(chosen)
             ]
-            note = f"> **Source:** `{source}`. {include.get('bridge', '').strip()}".rstrip()
+            note = f"> **{label}:** `{source}`. {include.get('bridge', '').strip()}".rstrip()
             body = shifted[1:]
             while body and not body[0].strip():
                 body.pop(0)
@@ -282,13 +339,15 @@ def plan_entries(plan):
     return entries
 
 
-def complete_document(plan, root=REPOSITORY_ROOT):
-    """The combined document's text."""
-    missing = unplaced_sources(plan, root)
-    if missing:
-        raise SystemExit(f"not placed in {PLAN_PATH.name}: {', '.join(missing)}")
+def complete_document(plan, root=REPOSITORY_ROOT, usage=None):
+    """The combined document's text; `usage` (a Counter) receives each replacement's uses."""
+    if plan.get("requires_every_source", True):
+        missing = unplaced_sources(plan, root)
+        if missing:
+            raise SystemExit(f"not placed in the plan: {', '.join(missing)}")
     aliases = {}
-    blocks = made_banners_unique(assembled_blocks(plan, root, aliases), aliases)
+    usage = Counter() if usage is None else usage
+    blocks = made_banners_unique(assembled_blocks(plan, root, aliases, usage), aliases)
     homes = {}
     for source, banner, _ in blocks:
         if source and source not in homes:
@@ -298,13 +357,16 @@ def complete_document(plan, root=REPOSITORY_ROOT):
             homes[source] = heading_anchor(banner)
     output_folder = PurePosixPath(plan["output"]).parent.as_posix()
     contents = ["## Contents", ""]
-    for source, banner, _ in blocks:
-        indent = "  " if source else ""
+    for (_, banner, _), entry in zip(blocks, plan_entries(plan), strict=True):
+        indent = "  " if entry is not None else ""
         contents.append(f"{indent}- [{banner}](#{heading_anchor(banner)})")
-    left_out = ["## Left out", ""] + [
-        f"- `{entry['source']}`: {entry['reason']}." for entry in plan.get("left_out", [])
-    ]
-    front = [f"# {plan['title']}", "", plan["introduction"].strip(), "", *left_out, "", *contents]
+    left_out = []
+    if plan.get("left_out"):
+        left_out = ["## Left out", ""] + [
+            f"- `{entry['source']}`: {entry['reason']}." for entry in plan["left_out"]
+        ]
+        left_out.append("")
+    front = [f"# {plan['title']}", "", plan["introduction"].strip(), "", *left_out, *contents]
     counts = anchor_counts(blocks)
     counts.update(heading_anchor(text) for _, _, text in headings_of(front))
     body = []
@@ -317,9 +379,14 @@ def main():
     """Write the document, or with --check report whether it is up to date."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="exit 1 if the file is stale")
+    parser.add_argument("--plan", type=Path, default=PLAN_PATH, help="the plan to build")
     arguments = parser.parse_args()
-    plan = tomllib.loads(PLAN_PATH.read_text(encoding="utf-8"))
-    text = complete_document(plan)
+    plan = tomllib.loads(arguments.plan.read_text(encoding="utf-8"))
+    usage = Counter()
+    text = complete_document(plan, usage=usage)
+    for position, entry in enumerate(plan.get("replacement", [])):
+        if not usage[position]:
+            print(f"warning: replacement never applied: {entry.get('old', entry.get('pattern'))!r}")
     output = REPOSITORY_ROOT / plan["output"]
     if arguments.check:
         is_current = output.exists() and output.read_text(encoding="utf-8") == text

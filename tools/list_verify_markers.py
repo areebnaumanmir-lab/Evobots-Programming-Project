@@ -16,8 +16,10 @@ from pathlib import Path
 
 CSV_PATH = Path("docs/data/verify_markers.csv")
 REGISTER_PATH = Path("docs/verify_register.md")
-# The complete record repeats every document; its markers are counted in their sources.
+# The complete record and the formal account repeat other documents; their markers are
+# counted in their sources.
 COMPLETE_RECORD_PATH = Path("docs/evobots_complete.md")
+FORMAL_ACCOUNT_PATH = Path("docs/evobots_formal.md")
 MARKER_PATTERN = re.compile(r"\[verify")
 
 # Group letter → (title, recommendation, decision). Edit the decision when Areeb answers.
@@ -156,7 +158,8 @@ def marker_rows():
     paths = [Path("docs/design_spec.md")] + sorted(
         path
         for path in Path("docs").rglob("*.md")
-        if "rounds" not in path.parts and path not in (REGISTER_PATH, COMPLETE_RECORD_PATH)
+        if "rounds" not in path.parts
+        and path not in (REGISTER_PATH, COMPLETE_RECORD_PATH, FORMAL_ACCOUNT_PATH)
     )
     rows = []
     for path in paths:
