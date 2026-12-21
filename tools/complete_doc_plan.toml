@@ -880,6 +880,11 @@ title = "Dossier: limitations and open items"
 bridge = "What is still estimated, unmeasured or open."
 
 [[part.include]]
+source = "docs/policy_track_proposal.md"
+title = "Proposal: a public-policy track"
+bridge = "Where the project meets public policy: the literature that connects virtual trading to market rules, credit and consumers, and seven proposed modules that turn the simulator into a rules laboratory."
+
+[[part.include]]
 source = "docs/project_dossier.md"
 section = "11. A map for the reviewer"
 title = "Dossier: a map for the reviewer"
