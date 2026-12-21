@@ -40,6 +40,12 @@ page = [
 ]
 
 [[group]]
+name = "Policy"
+page = [
+  { title = "Credit lab", path = "/policy/credit" },
+]
+
+[[group]]
 name = "Reference"
 page = [
   { title = "Docs", path = "/docs" },

@@ -43,6 +43,7 @@ LOG_DIRECTORY = RUNS_DIRECTORY / "logs"
 CAPITAL_SETTINGS_PATH = REPOSITORY_ROOT / "config" / "capital.local.toml"
 PAGES_PATH = Path(__file__).resolve().parent / "app" / "pages.toml"
 ORFE_DIRECTORY = DOCS_DIRECTORY / "data" / "orfe"
+POLICY_DIRECTORY = DOCS_DIRECTORY / "data" / "policy"
 STOP_FILE_NAME = "stop.request"
 HOLDOUT_LOG_PATH = REPOSITORY_ROOT / "data" / "holdout_access_log.jsonl"
 TRADERS_PER_PAGE = 100
@@ -1869,6 +1870,242 @@ def orfe_page(section_name):
             "Computed",
             f"{data.get('computed_on')} in {data.get('seconds', 0):.0f} s by "
             "tools/build_orfe_results.py.",
+            "text",
+            paragraphs=[],
+        )
+    )
+    return {"title": title, "description": description, "sections": sections}
+
+
+def credit_story(data):
+    """The "what happened" paragraph of the Credit lab, written from its numbers."""
+    rules = {row["name"]: row for row in data["rules"]}
+    current = next(row for row in data["rules"] if row["is_current"])
+    shell = current["unsecured"]["0"]
+    storms = [
+        f"{values['breach_rate']:.0%} in {label}"
+        for label, values in current["periods"].items()
+        if label.startswith("Winter Storm") and values["blocks"]
+    ]
+    passing = [
+        row
+        for row in data["rules"]
+        if row["coverage_level"] is None
+        and row["exposure_window_days"] == current["exposure_window_days"]
+        and row["breach_rate"] <= 0.01
+    ]
+    lowest = min(passing, key=lambda row: row["floor_usd_per_mwh"]) if passing else None
+    covered_by_net_worth = all(row["unsecured"]["1000000"]["events"] == 0 for row in data["rules"])
+    sentences = [
+        f"Under today's rule (${current['floor_usd_per_mwh']:.0f}/MWh × "
+        f"{current['exposure_window_days']} days), a trader's losses exceeded its collateral in "
+        f"{current['breach_rate']:.1%} of {current['trader_blocks']:,} trader-blocks from "
+        f"{data['study']['first_day']} to {data['study']['last_day']}, against the "
+        f"clearing-house standard of 1 %. {current['share_failing_standard']:.0%} of the "
+        f"{current['tested_traders']} traders with enough history fail Kupiec's test of it.",
+    ]
+    if storms:
+        sentences.append(
+            "The shortfalls come together: trader-blocks breached " + " and ".join(storms) + "."
+        )
+    if shell["worst_usd"]:
+        sentences.append(
+            f"If every trader were a shell posting only the required collateral, "
+            f"${shell['usd_per_year']:,.0f} a year would fall on the other members; the worst "
+            f"block left ${shell['worst_usd']:,.0f} unsecured ({shell['worst_trader']}, "
+            f"{shell['worst_day']})."
+        )
+    if covered_by_net_worth:
+        sentences.append(
+            "The $1M net-worth route of MISO's minimum capitalisation would have covered every "
+            "shortfall at hub scale, under every rule."
+        )
+    if lowest is not None:
+        sentences.append(
+            f"The lowest floor tested that meets the standard on the pooled rate is "
+            f"${lowest['floor_usd_per_mwh']:.0f} ({lowest['breach_rate']:.2%} breaches)."
+        )
+    risk = rules.get("Risk-based 99 %")
+    if risk is not None:
+        sentences.append(
+            f"A risk-based MPD at the 99th percentile breaches {risk['breach_rate']:.2%} of "
+            "blocks but can multiply collateral "
+            f"{risk['mpd_usd_per_mwh']['largest_30_day_rise']:.0f}-fold within a month, usually "
+            "after a loss."
+        )
+    return " ".join(sentences)
+
+
+def policy_page(section_name):
+    """The Policy pages: the credit-policy laboratory (P2)."""
+    titles = {
+        "credit": (
+            "Credit lab",
+            "P2: MISO's collateral for virtual bids, backtested as a risk model.",
+        )
+    }
+    title, description = titles[section_name]
+    path = POLICY_DIRECTORY / f"{section_name}.json"
+    if not path.exists():
+        return {
+            "title": title,
+            "description": description,
+            "sections": [
+                section(
+                    "Not computed yet",
+                    "Run `uv run evobots policy credit` (about a minute on the hub data).",
+                    "text",
+                    paragraphs=[],
+                )
+            ],
+        }
+    data = json.loads(path.read_text(encoding="utf-8"))
+    current = next(row for row in data["rules"] if row["is_current"])
+    shell = current["unsecured"]["0"]
+    references = [row for row in current.get("traders", []) if row["group"] == "reference"]
+    worst_multiple = max((row["worst_loss_to_collateral"] for row in references), default=0)
+    sections = [
+        section("What happened", data["question"], "text", paragraphs=[credit_story(data)]),
+        section(
+            "Today's rule",
+            "MPD at the $12 floor × the 2-day exposure window; a block is VMEW days.",
+            "metrics",
+            items=[
+                (
+                    "Breach rate",
+                    f"{current['breach_rate']:.2%}",
+                    "share of trader-blocks losing more than the collateral; the standard is 1 %",
+                ),
+                (
+                    "Traders failing the standard",
+                    f"{current['share_failing_standard']:.0%}",
+                    f"of {current['tested_traders']} with 100 or more blocks (Kupiec, 5 %)",
+                ),
+                (
+                    "Unsecured loss",
+                    f"${shell['usd_per_year']:,.0f} a year",
+                    "falls on other members if every trader were a shell company",
+                ),
+                (
+                    "Worst block",
+                    f"${shell['worst_usd']:,.0f}",
+                    f"{shell['worst_trader']}, {shell['worst_day']}",
+                ),
+                (
+                    "Worst loss ÷ collateral",
+                    f"{worst_multiple:.0f}×",
+                    "a single-hub position's worst block against what it posted",
+                ),
+            ],
+        ),
+        section(
+            "Rules compared",
+            "Collateral per MWh of daily limit against loss left unsecured (shell traders). "
+            "Efficient: no other rule asks less and leaves less unsecured.",
+            "table",
+            headers=[
+                "Rule",
+                "MPD mean (min–max), $/MWh",
+                "Collateral $/MWh",
+                "Breaches",
+                "Failing standard",
+                "Unsecured $/year",
+                "Unsecured $/GWh",
+                "Rise in 30 days",
+                "Efficient",
+            ],
+            rows=[
+                [
+                    row["name"],
+                    f"{row['mpd_usd_per_mwh']['mean']:.1f} ({row['mpd_usd_per_mwh']['min']:.1f}–"
+                    f"{row['mpd_usd_per_mwh']['max']:.1f})",
+                    f"{row['collateral_usd_per_mwh_of_limit']:.1f}",
+                    f"{row['breach_rate']:.2%}",
+                    f"{row['share_failing_standard']:.0%}",
+                    f"{row['unsecured']['0']['usd_per_year']:,.0f}",
+                    f"{row['unsecured']['0']['usd_per_gwh_submitted']:,.0f}",
+                    f"{row['mpd_usd_per_mwh']['largest_30_day_rise']:.1f}×",
+                    "yes" if frontier["is_efficient"] else "",
+                ]
+                for row, frontier in zip(data["rules"], data["frontier"], strict=True)
+            ],
+        ),
+        section(
+            "Breach rate by rule",
+            "Percent of trader-blocks; the clearing-house standard is 1.",
+            "chart",
+            svg=charts.bar_chart(
+                [(row["name"], 100 * row["breach_rate"]) for row in data["rules"]],
+                "breach rate, percent",
+            ),
+        ),
+        section(
+            "When it fails (today's rule)",
+            "By era and in the G7 shock windows: breaches, and the share of all unsecured loss.",
+            "table",
+            headers=["Period", "Blocks", "Breaches", "Share of unsecured loss"],
+            rows=[
+                [
+                    label,
+                    f"{values['blocks']:,}",
+                    f"{values['breach_rate']:.1%}" if values["blocks"] else "",
+                    f"{values['unsecured_share']:.0%}",
+                ]
+                for label, values in current["periods"].items()
+            ],
+        ),
+    ]
+    risk = next((row for row in data["rules"] if row["name"] == "Risk-based 99 %"), None)
+    if references and risk is not None:
+        risk_by_name = {row["name"]: row for row in risk["traders"]}
+        sections.append(
+            section(
+                "Single-hub positions",
+                "Today's rule and the risk-based 99 % rule. Kupiec and independence p-values "
+                "(small rejects); Z₂ > 0 and a small p mean the tail beyond the collateral is "
+                "worse than the rule forecast.",
+                "table",
+                headers=[
+                    "Position",
+                    "Blocks",
+                    "Breaches today",
+                    "Kupiec",
+                    "Independence",
+                    "Worst ÷ collateral",
+                    "Breaches risk-based",
+                    "Z₂",
+                    "Z₂ p",
+                ],
+                rows=[
+                    [
+                        row["name"],
+                        f"{row['blocks']:,}",
+                        f"{row['breach_rate']:.2%}",
+                        f"{row['kupiec']:.3f}",
+                        f"{row['christoffersen_independence']:.3f}",
+                        f"{row['worst_loss_to_collateral']:.0f}×",
+                        f"{risk_by_name[row['name']]['breach_rate']:.2%}",
+                        f"{risk_by_name[row['name']]['tail_test_statistic']:+.2f}",
+                        f"{risk_by_name[row['name']]['tail_test_significance']:.3f}",
+                    ]
+                    for row in references
+                ],
+            )
+        )
+    sections.append(
+        section(
+            "How to read it",
+            data["standard"],
+            "list",
+            items=data["assumptions"]
+            + [f"Population: {data['population']}; random seed {data['random_seed']}."],
+        )
+    )
+    sections.append(
+        section(
+            "Computed",
+            f"{data.get('computed_on')} from {data['source']} by `evobots policy credit`. "
+            "Method: docs/policy/credit_laboratory.md.",
             "text",
             paragraphs=[],
         )

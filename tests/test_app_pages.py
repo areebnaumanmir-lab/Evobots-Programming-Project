@@ -21,26 +21,30 @@ from evobots.app import server
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOT = REPOSITORY_ROOT / "src" / "evobots"
 SCREENSHOT_DIRECTORY = REPOSITORY_ROOT / "tests" / "screenshots"
-PAGES = [
-    "/",
-    "/quick",
-    "/capital",
-    "/settings",
-    "/evolution",
-    "/traders",
-    "/career",
-    "/life",
-    "/data",
-    "/simulator",
-    "/paper",
-    "/docs",
-    "/docs/maths.md",
-    "/gallery",
-    "/best",
-] + [
-    f"/orfe/{name}"
-    for name in ("leaderboard", "scenarios", "risk", "portfolio", "battery", "impact", "search")
-]
+PAGES = (
+    [
+        "/",
+        "/quick",
+        "/capital",
+        "/settings",
+        "/evolution",
+        "/traders",
+        "/career",
+        "/life",
+        "/data",
+        "/simulator",
+        "/paper",
+        "/docs",
+        "/docs/maths.md",
+        "/gallery",
+        "/best",
+    ]
+    + [
+        f"/orfe/{name}"
+        for name in ("leaderboard", "scenarios", "risk", "portfolio", "battery", "impact", "search")
+    ]
+    + ["/policy/credit"]
+)
 
 
 @pytest.fixture(scope="module")
@@ -60,6 +64,7 @@ def test_every_page_answers(client):
 def test_missing_things_are_404_and_bad_input_is_400(client):
     assert client.get("/docs/../pyproject.toml").status_code == 404
     assert client.get("/orfe/nothing").status_code == 404
+    assert client.get("/policy/nothing").status_code == 404
     assert client.post("/api/search", json={"evaluations": 5}).status_code == 400
     assert client.post("/api/capital", json={"starting_capital_usd": 10}).status_code == 400
     assert client.post("/api/final-test/R0/R0-1", json={"confirmation": "no"}).status_code == 400

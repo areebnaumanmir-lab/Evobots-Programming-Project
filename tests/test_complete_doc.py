@@ -23,13 +23,13 @@ BUILD_SCRIPT = REPOSITORY_ROOT / "tools" / "build_complete_doc.py"
 # and block quotes are someone else's words or literal text, so they are not checked.
 FORMAL_REGISTER_RULES = {
     "a name or tool behind the writing": re.compile(
-        r"\b(Claude|Anthropic|Areeb)\b|\bthe AI\b|\bAI (system|assistant|model)s?\b"
+        r"\b(Claude|Anthropic|Areeb)\b|\bthe AI\b(?! Economist)|\bAI (system|assistant|model)s?\b"
     ),
     "the working process": re.compile(r"\b(delegat\w*|briefing|check-ins?)\b", re.IGNORECASE),
     "first or second person": re.compile(
         r"(?<![.\w])(I'm|I've|I'll|I'd|my|My|me|mine|myself|we|We|our|Our|ours|us|ourselves|"
         r"you|You|your|Your|yours|yourself)\b"
-        r"|(?<!Part )(?<!Appendix )\bI\b(?![.=])(?! =)"
+        r"|(?<!Part )(?<!Parts )(?<!Appendix )\bI\b(?![.=])(?! =)"
     ),
     "a contraction": re.compile(r"\b\w+n't\b|\b[Ii]t's\b"),
 }
@@ -134,6 +134,8 @@ def test_register_rules_catch_the_voice_and_spare_quotations():
     assert register_breaches("The sizing rule can't change.") != []
     assert register_breaches('MISO wrote: "We confirm that you can use the data."') == []
     assert register_breaches("Part I covers US gas; the R. I. McKay survey; I = INC.") == []
+    assert register_breaches("Parts I and II; the AI Economist (a paper)") == []
+    assert register_breaches("the AI wrote this") != []
     assert register_breaches("```\nwe keep this\n```\n> you may quote this") == []
 
 

@@ -362,3 +362,28 @@ With R the (T × m) matrix of the elites' daily returns and w ≥ 0, Σw = 1:
 ### 7.8 Stage D groups (M8)
 Spearman correlation ρ of the daily mean spreads over the 365 visible days before a year; average-linkage clustering on 1 − ρ, cut at 0.25; one representative per group of at least 2 (a trading hub if there is one, else last year's representative, else the medoid argmax_i mean_j ρ_ij).
 - **Function:** `evobots.data.clusters`. **Test:** `tests/test_scale_up.py::test_clusters_find_the_groups_point_in_time_and_prefer_hubs`.
+
+## 8. The public-policy track (P2: collateral as a risk model)
+
+Results: [policy/credit_laboratory.md](policy/credit_laboratory.md), computed by `evobots policy credit` into [data/policy/credit.json](data/policy/credit.json).
+
+- **Exposure blocks:** a trader's study days are cut into consecutive blocks b of W days, with W = VMEW = 2 under the tariff. A final partial block is dropped, and so is a block without bids.
+- **Collateral:** C_b = max_{d∈b} M_d × MPD_b × W, with M_d the MWh submitted on day d (what the Virtual MWh Limit counts) and MPD_b the MPD in force on the block's first day.
+- **Loss and breach:** L_b = −Σ_{d∈b} π_d, with π_d the day's P&L after fees. A breach is 1{L_b > C_b}. The breach rate is tested against 1 − 0.99 by Kupiec and Christoffersen (§7.5).
+- **Unsecured loss:** U_b(K) = max(0, L_b − C_b − K), with K the trader's other loss-absorbing capital (0, or the $1M net-worth route). It is reported per year and per GWh submitted.
+- **Risk-based MPD:**
+  - **Reference losses:** each reference position j is INC or DEC at one hub, with daily loss per MWh ℓ_{j,d} = ±mean_h(RT − DA) over the day's hours with both prices.
+  - **Rolling block losses:** S_{j,t} = Σ_{k=0}^{W−1} ℓ_{j,t−k}.
+  - **The MPD:** MPD = max(floor, max_j Q_q(S_j) / W), where Q_q(S_j) is the q-quantile of S_{j,t} over the estimation window.
+  - **The window, reset yearly:** blocks ending April 1 of year Y−1 … March 31 of year Y, applied May 1 of year Y … April 30 of year Y+1.
+  - **The window, updated daily:** blocks ending d − 6 − 364 … d − 6.
+  - **The tail forecast,** per MWh-day: ES = mean{S_{j*,t} ≥ Q_q(S_{j*})} / W, for j* the position that sets the MPD.
+- **Acerbi–Székely Z₂** for a risk-based rule: Z₂ = Σ_b L_b·1{L_b > C_b}/(B(1 − q)·ES_b) − 1, with ES_b = M_b × ES × W. It is positive when losses beyond the collateral are worse than forecast. The laboratory's significance is the share of simulated statistics at least as large.
+- **Procyclicality:** max_d MPD_d / MPD_{d−30}.
+- **Frontier:** with c the mean of C_b / max_d M_d (collateral per MWh of limit) and u the unsecured loss per GWh, a rule r is efficient when no rule s has c_s ≤ c_r and u_s ≤ u_r, one of them strictly.
+- **Worked example** (the module doctest):
+  - Setup: daily P&L −10, −40, +5, −100 on 1 MWh a day, at $12 × 2 days.
+  - Collateral: C = $24 in each block.
+  - Losses: L = 50 and 95, so both blocks breach.
+  - Unsecured: U(0) = 26 and 71; U(60) = 0 and 11.
+- **Function:** `evobots.policy.credit_laboratory`. **Tests:** `tests/test_credit_laboratory.py::test_blocks_breaches_and_unsecured_losses_by_hand`, `::test_todays_rule_reproduces_the_simulators_collateral`, `::test_risk_based_mpd_is_point_in_time`, `::test_annual_reset_holds_from_may_to_april_and_floors_apply`, `::test_a_higher_floor_asks_more_and_leaves_less_unsecured`.

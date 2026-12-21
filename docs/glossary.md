@@ -70,3 +70,16 @@ The project's dictionary: one word per idea (`docs/design_spec.md` §14.1). Code
 | MEC, MCC, MLC | the energy, congestion and loss components of an LMP, as MISO publishes them; LMP = MEC + MCC + MLC |
 | ARL | average run length: expected time before a sequential test (e.g. CUSUM) raises an alarm |
 | Pareto front | the set of solutions no other solution beats on every objective |
+
+## Public policy
+
+| Term | Meaning |
+|---|---|
+| policy track | the modules P1–P7 that use the simulator as a laboratory for market rules (`docs/policy_track_proposal.md`) |
+| exposure block | VMEW consecutive days of a trader's history, the span its collateral covers in the credit laboratory (P2) |
+| collateral breach | an exposure block whose loss exceeds the collateral the rule asked for |
+| clearing-house standard | margin covering at least 99 % of exposures (CPMI-IOSCO PFMI Principle 6; 17 CFR §39.13); the credit laboratory's yardstick, which MISO is not bound by |
+| unsecured loss | a block's loss beyond collateral and other loss-absorbing capital: what other members absorb if the trader defaults |
+| mutualised default | a default loss spread across the other market participants, as unpaid charges are in RTO markets |
+| risk-based MPD | an MPD set from a tail quantile of past block losses instead of a fixed floor (the credit laboratory's alternative rule) |
+| procyclicality | a margin rule's tendency to raise collateral right after losses, when traders can least afford it |

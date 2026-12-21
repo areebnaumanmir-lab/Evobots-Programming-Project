@@ -141,6 +141,7 @@ MISO_DERIVED_FILES = (
     "docs/data/orfe/portfolio.json",
     "docs/data/orfe/impact.json",
     "docs/data/orfe/search.json",
+    "docs/data/policy/credit.json",
     "docs/data/fixed_cost_capital_floor.csv",
     "docs/data/headroom_trailing.csv",
     "docs/data/hub_price_stats.csv",
@@ -548,6 +549,7 @@ PAGE_BUILDERS = {
     "best": "best_page",
     "career": "career_page",
     "orfe": "orfe_page",
+    "policy": "policy_page",
     "life": "life_page",
     "paper": "paper_page",
 }

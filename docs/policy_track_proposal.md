@@ -1,6 +1,6 @@
 # Proposal: a public-policy track for evobots
 
-**Status:** proposal, 2026-12-21. Nothing here is built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
+**Status:** proposal, 2026-12-21. **P2 is built** (round 43): [policy/credit_laboratory.md](policy/credit_laboratory.md). The other modules are not built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
 
 ---
 
@@ -154,6 +154,8 @@ Each module reuses existing code wherever possible. **Effort:** S = a round or t
   - extended LMP from 2015-03-01.
 
 ### P2. Collateral as a risk model: a credit-policy laboratory (flagship, ORFE)
+**Built in round 43:** method, results and limits in [policy/credit_laboratory.md](policy/credit_laboratory.md); the app's **Policy → Credit lab** page.
+
 - **Question:** Does MISO's collateral for virtual transactions cover the losses it is meant to cover? What would mutualised defaults cost under other rules?
 - **Method:**
   - **Backtest the tariff's rule as a risk model.** Treat the collateral requirement (MPD-based, with the $12/MWh floor) as a one-day value-at-risk forecast. Backtest it with O5's Kupiec, Christoffersen and Acerbi–Székely tests across a population: the baselines, the archive's elites and random traders. Report by era and in the shock windows (Uri, Elliott, the 2022 gas spike).

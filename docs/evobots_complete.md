@@ -154,6 +154,9 @@ evobots evolves small, readable trading programs for virtual bidding in MISO, th
   - [Dossier: results](#dossier-results)
   - [Dossier: limitations and open items](#dossier-limitations-and-open-items)
   - [Proposal: a public-policy track](#proposal-a-public-policy-track)
+  - [Policy track P2: the credit laboratory](#policy-track-p2-the-credit-laboratory)
+  - [Maths §8: collateral as a risk model (P2)](#maths-8-collateral-as-a-risk-model-p2)
+  - [Round 43: the credit-policy laboratory (P2)](#round-43-the-credit-policy-laboratory-p2)
   - [Dossier: a map for the reviewer](#dossier-a-map-for-the-reviewer)
 - [Appendices](#appendices)
   - [Glossary](#glossary)
@@ -319,6 +322,7 @@ A single-file engine (`dist/evobots-<version>-<os>.pyz`, code and dependencies, 
 
 - `docs/evobots_complete.md`: every document of the project woven into one record, from the first idea to the results.
 - `docs/evobots_formal.md`: a formal, third-person account of the system, from the problem and the data to the methods and the results.
+- `docs/policy/credit_laboratory.md`: the public-policy track's first module: does MISO's collateral for virtual bids cover the losses it should? (`evobots policy credit`, and the app's Policy → Credit lab page).
 - `docs/tutorial.md`: every step, from install to paper trading.
 - `docs/orfe_report/report.md` and `summary.md`: the write-up and its two-page summary.
 - `docs/architecture.md`: how the code is organised.
@@ -7792,7 +7796,8 @@ Columns:
 
 | Date | Round | Commit | What changed | Why | Files | Decision |
 |---|---|---|---|---|---|---|
-| 2026-12-21 | [round 42](#round-42-misos-written-permission-and-real-data-in-every-download) | this commit | `docs/policy_track_proposal.md`: a proposed public-policy track. Literature read and cited (Jha & Wolak 2023; Mercadal 2022, read in full: MISO's April 2011 RSG change for virtuals, $1.8 → $0.3/MWh; Birge et al. 2018; FERC Orders 741, 809, 841, 844, 895; the PJM UTC uplift order; GreenHat; Uri defaults; agent-based and AI rule design; algorithmic collusion; storage, congestion and open data), what the project adds, and seven modules P1–P7 (limits to arbitrage by uplift regime, collateral backtested as a risk model, rule red-teaming with QD search, convergence and emissions, a storage atlas, a pre-registered transmission baseline, an open-data memo) with order, code plan and limits. Nothing implemented | a request to connect the project to public policy | `docs/policy_track_proposal.md`, `docs/index.md`, `tools/complete_doc_plan.toml`, `docs/evobots_complete.md`, `docs/verify_register.md`, `docs/data/verify_markers.csv` | proposal only; implementing any module needs a decision |
+| 2026-12-21 | [round 43](#round-43-the-credit-policy-laboratory-p2) | this commit | P2, the credit-policy laboratory: `evobots.policy.credit_laboratory` (collateral rules, exposure blocks, a point-in-time risk-based MPD, Kupiec/Christoffersen/Acerbi–Székely backtests against the 99 % clearing-house standard, unsecured losses with and without $1M of other capital, a population of 16 single-hub positions, the founders and 200 random traders, the frontier); `evobots policy credit`; the app's Policy → Credit lab page; results on the hub data 2006-05-01 → 2025-09-21: today's rule breaches 3.62 % of trader-blocks, about half in Uri and Elliott; write-up, maths §8, glossary | the proposal's P2, asked for | `src/evobots/policy/`, `src/evobots/cli.py`, `src/evobots/pages.py`, `src/evobots/service.py`, `src/evobots/app/server.py`, `src/evobots/app/pages.toml`, `tests/test_credit_laboratory.py`, `tests/test_app_pages.py`, `docs/data/policy/credit.json`, `docs/policy/credit_laboratory.md`, `docs/maths.md`, `docs/glossary.md`, `docs/rounds/round43_policy_credit_laboratory.md`, `docs/policy_track_proposal.md`, `docs/index.md`, `README.md`, `tools/complete_doc_plan.toml`, `tools/formal_doc_plan.toml`, `docs/evobots_complete.md`, `docs/evobots_formal.md` | yardstick, thin-entity and partial-equilibrium choices in the round doc; O5's ES-test p-value direction flagged, not changed |
+| 2026-12-21 | [round 42](#round-42-misos-written-permission-and-real-data-in-every-download) | `049ec70` | `docs/policy_track_proposal.md`: a proposed public-policy track. Literature read and cited (Jha & Wolak 2023; Mercadal 2022, read in full: MISO's April 2011 RSG change for virtuals, $1.8 → $0.3/MWh; Birge et al. 2018; FERC Orders 741, 809, 841, 844, 895; the PJM UTC uplift order; GreenHat; Uri defaults; agent-based and AI rule design; algorithmic collusion; storage, congestion and open data), what the project adds, and seven modules P1–P7 (limits to arbitrage by uplift regime, collateral backtested as a risk model, rule red-teaming with QD search, convergence and emissions, a storage atlas, a pre-registered transmission baseline, an open-data memo) with order, code plan and limits. Nothing implemented | a request to connect the project to public policy | `docs/policy_track_proposal.md`, `docs/index.md`, `tools/complete_doc_plan.toml`, `docs/evobots_complete.md`, `docs/verify_register.md`, `docs/data/verify_markers.csv` | proposal only; implementing any module needs a decision |
 | 2026-12-21 | [round 42](#round-42-misos-written-permission-and-real-data-in-every-download) | `845ee0e` | `docs/evobots_formal.md`: a formal, third-person account of the system, independent of how it was built: the technical documents in fourteen parts with appendices, chapters written for it (abstract, objective and choice of market, history and the sealed year, data rights, methodology, verification, a chronology of rounds), and plan-level replacements that put first- and second-person wording, contractions and process references into an impersonal register without changing a number. Round docs (except the scale-up), the decisions log and the ledger are left out. The builder gains written chapters, `[[replacement]]` rules (with line removal), `requires_every_source`, `source_label` and `--plan`; the marker register skips the new file | a version of the complete record that presents the project itself, in formal language | `tools/formal_doc_plan.toml`, `tools/build_complete_doc.py`, `docs/evobots_formal.md`, `tests/test_complete_doc.py`, `tools/list_verify_markers.py`, `tools/complete_doc_plan.toml`, `docs/evobots_complete.md`, `docs/index.md`, `README.md` | – |
 | 2026-12-21 | [round 42](#round-42-misos-written-permission-and-real-data-in-every-download) | `57e1335` | `docs/evobots_complete.md`: every Markdown document woven into one record in fifteen parts, with connecting narrative; built by `tools/build_complete_doc.py` from `tools/complete_doc_plan.toml`; links rewritten to jump within the file; tests fail if a document isn't placed or the record is stale. The marker register now skips the compiled record and files the dossier's mentions of the marker convention as history (it had gone stale when the dossier was added) | Areeb asked for one document weaving everything through | `docs/evobots_complete.md`, `tools/build_complete_doc.py`, `tools/complete_doc_plan.toml`, `tests/test_complete_doc.py`, `tools/list_verify_markers.py`, `docs/verify_register.md`, `docs/data/verify_markers.csv`, `docs/index.md`, `README.md` | – |
 | 2026-12-21 | [round 42](#round-42-misos-written-permission-and-real-data-in-every-download) | `a0f3d15` | `docs/project_dossier.md`: an extended description of the project for an outside review of its ORFE content and of how the AI systems were used, built from the decisions log, round docs, rationale and results; every number traced to a repository file | Areeb asked for a thorough description for an AI-based review | `docs/project_dossier.md`, `docs/index.md` | – |
@@ -8021,7 +8026,7 @@ The part ends with the limitations and with a map for an outside reviewer: where
 
 > **Source:** `docs/policy_track_proposal.md`. Where the project meets public policy: the literature that connects virtual trading to market rules, credit and consumers, and seven proposed modules that turn the simulator into a rules laboratory.
 
-**Status:** proposal, 2026-12-21. Nothing here is built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
+**Status:** proposal, 2026-12-21. **P2 is built** (round 43): [policy/credit_laboratory.md](#policy-track-p2-the-credit-laboratory). The other modules are not built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
 
 ---
 
@@ -8175,6 +8180,8 @@ Each module reuses existing code wherever possible. **Effort:** S = a round or t
   - extended LMP from 2015-03-01.
 
 #### P2. Collateral as a risk model: a credit-policy laboratory (flagship, ORFE)
+**Built in round 43:** method, results and limits in [policy/credit_laboratory.md](#policy-track-p2-the-credit-laboratory); the app's **Policy → Credit lab** page.
+
 - **Question:** Does MISO's collateral for virtual transactions cover the losses it is meant to cover? What would mutualised defaults cost under other rules?
 - **Method:**
   - **Backtest the tariff's rule as a risk model.** Treat the collateral requirement (MPD-based, with the $12/MWh floor) as a one-day value-at-risk forecast. Backtest it with O5's Kupiec, Christoffersen and Acerbi–Székely tests across a population: the baselines, the archive's elites and random traders. Report by era and in the shock windows (Uri, Elliott, the 2022 gas spike).
@@ -8350,6 +8357,233 @@ Each module reuses existing code wherever possible. **Effort:** S = a round or t
 - EPA Clean Air Markets data: https://www.epa.gov/power-sector/power-sector-data
 - FERC Order No. 809: https://www.ferc.gov/news-events/news/ferc-approves-final-rule-improve-gas-electric-coordination
 
+## Policy track P2: the credit laboratory
+
+> **Source:** `docs/policy/credit_laboratory.md`. The first policy module built: MISO's collateral for virtual bids backtested as a risk model against the clearing-house standard, with eleven rules compared.
+
+**Status:** built in round 43 (2026-12-21) from the proposal in [policy_track_proposal.md](#proposal-a-public-policy-track) §4, P2.
+- **Reproduce:** `uv run evobots policy credit` (about a minute on the hub data). It writes [data/policy/credit.json](data/policy/credit.json), which the app shows under **Policy → Credit lab**.
+- **Code:** `src/evobots/policy/credit_laboratory.py`. **Formulas:** [maths.md §8](#maths-8-collateral-as-a-risk-model-p2). **Tests:** `tests/test_credit_laboratory.py`.
+
+---
+
+### 1. The question
+
+Does the collateral MISO asks of a virtual trader cover the losses it is meant to cover? What would a trader's default cost the other members under other rules?
+
+**Why it matters:**
+- **Mutualised default.** A default not backed by collateral is spread over all other members. That concern led FERC to set minimum credit standards in Order No. 741 (2010).
+- **Real defaults happened:**
+  - GreenHat's default in PJM's FTR market (2018) left members with about $165 million;
+  - Winter Storm Uri (2021) left ERCOT with about $3.1 billion of payment defaults.
+- **The proposal** ([policy_track_proposal.md](#proposal-a-public-policy-track) §2.3) gives the sources.
+
+**MISO's rule** for virtual bids ([market_rules.md §4.1](#41-collateral-formula-attachment-l-iva-and-the-potential-exposure-formula)):
+- collateral = DMWhL × MPD × VMEW: the daily Virtual MWh Limit, times the MPD (never below the $12/MWh floor), times the 2-day exposure window;
+- it is the buffer for losses run up before MISO has settled them.
+
+---
+
+### 2. Method
+
+The formulas are in [maths.md §8](#maths-8-collateral-as-a-risk-model-p2).
+
+- **Exposure blocks.**
+  - Each trader's history is cut into consecutive blocks of VMEW days.
+  - In each block the trader posts exactly what the rule asks: its largest daily submitted MWh × MPD × VMEW. That makes it the thinnest legal entity.
+  - It loses the sum of its daily P&L.
+  - A **breach** is a block loss above the collateral.
+- **The yardstick:** the clearing-house standard, margin covering at least 99 % of exposures (CPMI-IOSCO PFMI Principle 6; 17 CFR §39.13 for CFTC clearing organizations). MISO is not bound by it.
+  - The breach rate is the rule's value-at-risk exceedance rate.
+  - Kupiec's test judges the rate against 1 %, and Christoffersen's tests judge whether breaches cluster (O5, `orfe.risk`).
+  - "Failing the standard" means more than 1 % breaches, with Kupiec rejecting at 5 %, for a trader with at least 100 blocks.
+- **Unsecured loss:** the block loss beyond collateral and K dollars of other loss-absorbing capital. It is what other members would absorb if the trader defaulted.
+  - K = 0 is a shell company, as GreenHat was.
+  - K = $1M is the net-worth route of MISO's minimum capitalisation ([market_rules.md §5](#5-who-may-trade-eligibility-and-minimum-capitalization)).
+- **Rules compared** (eleven, `STANDARD_RULES`):
+  - today's $12 floor;
+  - floors of $6, $24, $48 and $96;
+  - 1-day and 4-day windows (the 4-day window adds two days to meet a collateral call);
+  - **risk-based MPDs**. These take the 99th (or 99.9th) percentile of the 2-day loss per MWh of the riskiest single-hub, single-direction position. That keeps the tariff's "highest differential" idea, at a tail percentile instead of the median. They are computed from the previous April–March and reset each May 1 as the tariff's MPD is, or updated daily from days up to D − 6.
+- **The population** (223 traders, each settled by the project's simulator under the default account: $1.5M, the 2 % risk budget, its own pause and cap genes):
+  - 16 single-hub, single-direction full-size positions (INC and DEC at each hub);
+  - the 7 founders;
+  - 200 random traders (seed 1).
+
+  A run's evolved elites join with `--run runs/R101` on a machine that holds the run; none was on the machine that computed these results.
+- **Period:** 2006-05-01 → 2025-09-21, 7,084 days. That is the first May 1 with a full year of history, through the end of the evolution period. The sealed year is never read: the study refuses any day in it.
+
+---
+
+### 3. Results (obs., `docs/data/policy/credit.json`, computed 2026-12-21)
+
+#### 3.1 The rules compared
+
+| Rule | MPD $/MWh: mean (min–max) | Collateral per MWh of limit | Breaches | Traders failing the standard | Unsecured, shell traders ($/year) | Unsecured ($/GWh) | With $1M net worth | Largest 30-day rise | Efficient |
+|---|---|---|---|---|---|---|---|---|---|
+| MISO today | 12.0 (12.0–12.0) | $24.0 | 3.62% | 85% | 1,661,577 | 275 | 0 | 1.0× | yes |
+| Floor $6 | 6.0 (6.0–6.0) | $12.0 | 11.80% | 99% | 3,559,036 | 589 | 0 | 1.0× |  |
+| Floor $24 | 24.0 (24.0–24.0) | $48.0 | 0.82% | 17% | 761,975 | 126 | 0 | 1.0× | yes |
+| Floor $48 | 48.0 (48.0–48.0) | $96.0 | 0.19% | 4% | 429,840 | 71 | 0 | 1.0× | yes |
+| Floor $96 | 96.0 (96.0–96.0) | $192.0 | 0.06% | 0% | 242,355 | 40 | 0 | 1.0× | yes |
+| $12 × 1 day | 12.0 (12.0–12.0) | $12.0 | 5.81% | 98% | 2,766,364 | 458 | 0 | 1.0× | yes |
+| $12 × 4 days | 12.0 (12.0–12.0) | $48.0 | 1.80% | 34% | 789,319 | 131 | 0 | 1.0× |  |
+| Risk-based 99 % | 49.2 (17.0–188.5) | $100.5 | 0.51% | 11% | 683,137 | 113 | 0 | 8.0× |  |
+| Risk-based 99 %, no floor | 49.2 (17.0–188.5) | $100.5 | 0.51% | 11% | 683,137 | 113 | 0 | 8.0× |  |
+| Risk-based 99.9 % | 139.4 (31.5–760.4) | $291.2 | 0.11% | 1% | 327,824 | 54 | 0 | 10.7× |  |
+| Risk-based 99 %, daily | 43.5 (14.4–188.5) | $88.7 | 0.45% | 10% | 642,717 | 106 | 0 | 9.8× | yes |
+
+**How to read it:**
+- "Breaches" is the share of the population's 364,567 trader-blocks (under today's rule) that lost more than their collateral.
+- "Efficient": no other rule asks for less collateral per MWh and leaves less loss unsecured per GWh.
+- The risk-based rule's floor never binds at the hubs: its lowest MPD is $17.0. So the rows with and without the floor are the same.
+
+#### 3.2 When today's rule fails
+
+| Period | Blocks | Breaches | Share of unsecured loss |
+|---|---|---|---|
+| 2006-05 → 2008-10 (no RSG on virtual supply) | 41,550 | 8.8% | 13% |
+| 2008-11 → 2011-03 (RSG charged on virtual supply) | 39,416 | 2.5% | 2% |
+| 2011-04 → 2015 (lower RSG) | 86,742 | 2.8% | 17% |
+| 2016 → 2020 | 99,238 | 2.0% | 11% |
+| 2021 → 2025-09 | 97,621 | 4.2% | 57% |
+| Polar vortex | 106 | 37.7% | 3% |
+| COVID-19 lockdowns | 2,798 | 0.3% | 0% |
+| Winter Storm Uri | 325 | 50.2% | 13% |
+| 2022 gas price spike | 8,827 | 10.3% | 7% |
+| Winter Storm Elliott | 231 | 50.2% | 18% |
+
+The shock windows are the G7 event calendar (`assess/report_card.py`), and they overlap the eras.
+
+#### 3.3 Findings
+
+1. **Today's rule covers about 96 % of 2-day blocks, not 99 %.**
+   - Breaches run at 3.62 %.
+   - The rate is similar for every kind of trader: 3.7 % for single-hub positions, 3.3 % for founders, 3.6 % for random traders.
+   - 85 % of the 138 traders with enough history fail the standard. The single-hub positions breach between 1.35 % and 5.34 % of blocks, and 15 of the 16 fail.
+2. **Breaches cluster.**
+   - Christoffersen's independence test rejects for all 16 single-hub positions under today's rule, and for 14 of 16 under the risk-based rule.
+   - In Uri and Elliott about half of all trader-blocks breached under today's rule, and also under the risk-based 99 % rule (48 % and 45 %).
+   - Only very high collateral protects in storms: $96 (Uri 10 %, Elliott 19 %) or the 99.9 % rule (9 % and 26 %).
+   - These two storms (eight days in twenty years) hold 31 % of today's unsecured loss, and 66 % of the risk-based rule's.
+3. **The worst shortfalls are tens of times the collateral.**
+   - A single-hub position's worst block lost 10–57× what it posted under today's rule, and 3–29× under the risk-based rule.
+   - The largest single shortfall was $502,985: the all-hub always-INC trader, in the block starting 2022-12-23 (Elliott).
+4. **At hub scale, minimum capitalisation protects members more than the MPD does.**
+   - With $1M of other loss-absorbing capital (the net-worth route), no block under any rule left anything unsecured.
+   - At these position sizes (at most 936 MWh a day), the tariff's eligibility rule does the work its collateral formula cannot.
+   - Larger positions, and nodes rather than hubs, would change that (§4).
+5. **A higher floor meets the standard on average but not in storms.**
+   - $24 brings the pooled rate to 0.82 %, though 17 % of traders still fail individually.
+   - $48 brings it to 0.19 %.
+   - Every floor doubles or quadruples the collateral asked for normal days.
+6. **A risk-based MPD meets the standard on average but is procyclical.**
+   - At 99 %, reset yearly, it breaches 0.51 % of blocks. It over-covers most traders in calm years: Kupiec rejects 14 of 16 single-hub positions for too few breaches.
+   - It can multiply collateral 8-fold within a month, usually just after a loss (9.8-fold if updated daily). That is the procyclicality for which risk-based margins are criticised.
+   - Acerbi and Székely's test finds its tail forecast too light for 2 of the 16 positions (p < 0.05).
+   - On the frontier, a fixed $48 floor asks for slightly less collateral ($96 against $100.5 per MWh of limit) and leaves less unsecured. So the annual risk-based rule is not efficient at the hubs. The daily version is.
+7. **No trader ran out of money below zero** under the default account. With $1.5M of equity behind its positions, a trader always had more than its loss. The exposure is the thin-entity case the collateral alone protects.
+
+---
+
+### 4. Limits
+
+- **Hubs only (Stage A).**
+  - Nodal prices are far more volatile than hub averages, so these breach rates and shortfalls are lower bounds for a trader at nodes.
+  - Running the laboratory on the Stage C store is the next step. It needs the location store and a stage argument.
+- **Partial equilibrium.** Traders bid the same whatever the rule. In reality, a dearer rule would deter some trading and change prices.
+- **Today's MPD is the $12 floor in every year,** as in the simulator. MISO's published MPDs were not found; the first, for 2006–07, was $13.33 (`market_rules.md` §4.1). The table is "today's rule applied to twenty years", not the historical rules.
+- **Collateral is modelled as blocks.** MISO's daily exposure calculation also adds invoiced-unpaid and settled-not-invoiced charges, and a participant may post more than the minimum.
+- **Losses are the simulator's.** They are price and estimated fees, with the Rates Factors file still pending. Virtual bids only: no FTRs, where GreenHat's default occurred.
+- **The population is not MISO's participants.** Positions, founders and random traders are a stress population, not a census. The market monitor's data on participant types are not used.
+
+---
+
+### 5. Files
+- `src/evobots/policy/credit_laboratory.py`: the rules, blocks, tests, population and study.
+- `src/evobots/cli.py`: `evobots policy credit [--random N] [--seed S] [--run DIR] [--output PATH] [--demo]`.
+- `src/evobots/pages.py` (`policy_page`) and `app/pages.toml`: the **Policy → Credit lab** page.
+- `docs/data/policy/credit.json`: the results (summary statistics only; MISO-derived, so listed in `service.MISO_DERIVED_FILES`).
+- `tests/test_credit_laboratory.py`.
+
+## Maths §8: collateral as a risk model (P2)
+
+> **Source:** `docs/maths.md`. The credit laboratory's formulas: exposure blocks, breaches, unsecured losses, the risk-based MPD and the frontier, with a worked example.
+
+Results: [policy/credit_laboratory.md](#policy-track-p2-the-credit-laboratory), computed by `evobots policy credit` into [data/policy/credit.json](data/policy/credit.json).
+
+- **Exposure blocks:** a trader's study days are cut into consecutive blocks b of W days, with W = VMEW = 2 under the tariff. A final partial block is dropped, and so is a block without bids.
+- **Collateral:** C_b = max_{d∈b} M_d × MPD_b × W, with M_d the MWh submitted on day d (what the Virtual MWh Limit counts) and MPD_b the MPD in force on the block's first day.
+- **Loss and breach:** L_b = −Σ_{d∈b} π_d, with π_d the day's P&L after fees. A breach is 1{L_b > C_b}. The breach rate is tested against 1 − 0.99 by Kupiec and Christoffersen (§7.5).
+- **Unsecured loss:** U_b(K) = max(0, L_b − C_b − K), with K the trader's other loss-absorbing capital (0, or the $1M net-worth route). It is reported per year and per GWh submitted.
+- **Risk-based MPD:**
+  - **Reference losses:** each reference position j is INC or DEC at one hub, with daily loss per MWh ℓ_{j,d} = ±mean_h(RT − DA) over the day's hours with both prices.
+  - **Rolling block losses:** S_{j,t} = Σ_{k=0}^{W−1} ℓ_{j,t−k}.
+  - **The MPD:** MPD = max(floor, max_j Q_q(S_j) / W), where Q_q(S_j) is the q-quantile of S_{j,t} over the estimation window.
+  - **The window, reset yearly:** blocks ending April 1 of year Y−1 … March 31 of year Y, applied May 1 of year Y … April 30 of year Y+1.
+  - **The window, updated daily:** blocks ending d − 6 − 364 … d − 6.
+  - **The tail forecast,** per MWh-day: ES = mean{S_{j*,t} ≥ Q_q(S_{j*})} / W, for j* the position that sets the MPD.
+- **Acerbi–Székely Z₂** for a risk-based rule: Z₂ = Σ_b L_b·1{L_b > C_b}/(B(1 − q)·ES_b) − 1, with ES_b = M_b × ES × W. It is positive when losses beyond the collateral are worse than forecast. The laboratory's significance is the share of simulated statistics at least as large.
+- **Procyclicality:** max_d MPD_d / MPD_{d−30}.
+- **Frontier:** with c the mean of C_b / max_d M_d (collateral per MWh of limit) and u the unsecured loss per GWh, a rule r is efficient when no rule s has c_s ≤ c_r and u_s ≤ u_r, one of them strictly.
+- **Worked example** (the module doctest):
+  - Setup: daily P&L −10, −40, +5, −100 on 1 MWh a day, at $12 × 2 days.
+  - Collateral: C = $24 in each block.
+  - Losses: L = 50 and 95, so both blocks breach.
+  - Unsecured: U(0) = 26 and 71; U(60) = 0 and 11.
+- **Function:** `evobots.policy.credit_laboratory`. **Tests:** `tests/test_credit_laboratory.py::test_blocks_breaches_and_unsecured_losses_by_hand`, `::test_todays_rule_reproduces_the_simulators_collateral`, `::test_risk_based_mpd_is_point_in_time`, `::test_annual_reset_holds_from_may_to_april_and_floors_apply`, `::test_a_higher_floor_asks_more_and_leaves_less_unsecured`.
+
+## Round 43: the credit-policy laboratory (P2)
+
+> **Source:** `docs/rounds/round43_policy_credit_laboratory.md`. How P2 was built: the decisions taken, a problem found in O5's shortfall test, and the checks.
+
+Date: 2026-12-21.
+
+### What was asked
+Build module P2 of the public-policy track ([policy_track_proposal.md](#proposal-a-public-policy-track) §4): MISO's collateral for virtual bids, backtested as a risk model.
+
+### What was built
+- **`src/evobots/policy/credit_laboratory.py`:**
+  - collateral rules;
+  - exposure blocks;
+  - a point-in-time risk-based MPD, reset each May 1 or updated daily;
+  - the backtests, reusing O5's Kupiec, Christoffersen and Acerbi–Székely tests;
+  - unsecured losses with and without $1M of other capital;
+  - the population (16 single-hub positions, the founders, random traders, optionally a run's elites);
+  - the frontier and the study runner.
+- **`evobots policy credit`** writes `docs/data/policy/credit.json`. It takes about a minute on the hub data.
+- **The app:** a new **Policy** group in the navigation, with the **Credit lab** page. It shows a generated "what happened" paragraph, today's rule, the rules compared, a breach-rate chart, the periods and the single-hub positions.
+- **Documents:**
+  - [policy/credit_laboratory.md](#policy-track-p2-the-credit-laboratory), the method, results and limits;
+  - [maths.md §8](#maths-8-collateral-as-a-risk-model-p2);
+  - a **Public policy** section in the glossary.
+
+### Decisions taken here
+- **Yardstick:** the clearing-house standard of 99 % coverage (PFMI Principle 6; 17 CFR §39.13), stated as a benchmark MISO is not bound by.
+- **Thinnest entity:** a trader posts exactly what the rule asks. Collateral covers each block of VMEW days.
+- **Partial equilibrium:** rules are applied to the same settled trading. Traders do not change their bids when the rule changes.
+- **The risk-based MPD** uses the riskiest single-hub, single-direction position, the tariff's "highest differential" idea at a tail percentile. Its tail forecast is the mean of the block losses beyond that percentile.
+- **Study period:** 2006-05-01 (the first May 1 with a year of history) → 2025-09-21. The study refuses any day of the sealed year.
+- **Output:** the results file holds summary statistics only. It is listed as MISO-derived.
+
+### A problem found in passing (not changed here)
+`orfe.risk.acerbi_szekely_test` returns the share of simulated Z₂ at most the observed value. In its loss convention, a tail worse than forecast gives a large Z₂, so that share is near 1. The ORFE Risk page reads "small p-values reject", which is backwards for this test. For example, the empirical estimator in 2022–2025 shows Z₂ = 1.5 with p = 1.0.
+
+The laboratory uses the complement. Fixing O5 changes a published result, so it is queued as a separate task.
+
+### Results in one paragraph
+Under today's rule ($12 × 2 days), 3.62 % of 364,567 trader-blocks lost more than their collateral, against the 1 % standard. 85 % of tested traders fail it, and breaches cluster: about half of all blocks breached in Uri and in Elliott. A $24 floor meets the standard on the pooled rate. A 99 % risk-based MPD meets it too, but can raise collateral 8-fold within a month. At hub scale, $1M of other capital (MISO's net-worth route) would have covered every shortfall under every rule. Details are in [policy/credit_laboratory.md](#policy-track-p2-the-credit-laboratory) §3.
+
+### Checks
+- **Tests:** `tests/test_credit_laboratory.py`, ten tests:
+  - hand-computed blocks;
+  - today's rule reproduces the simulator's $22,464;
+  - the risk-based MPD is point in time and resets May → April;
+  - a higher floor never asks less nor leaves more unsecured;
+  - the sealed year is refused;
+  - the synthetic study and the command run.
+- **The module's doctests;** the app page (and its 404) in `tests/test_app_pages.py`; naming; the fast suite.
+
 ## Dossier: a map for the reviewer
 
 > **Source:** `docs/project_dossier.md`. Where to look for each kind of evidence, and the errors that were caught.
@@ -8481,6 +8715,19 @@ The project's dictionary: one word per idea (`docs/design_spec.md` §14.1). Code
 | MEC, MCC, MLC | the energy, congestion and loss components of an LMP, as MISO publishes them; LMP = MEC + MCC + MLC |
 | ARL | average run length: expected time before a sequential test (e.g. CUSUM) raises an alarm |
 | Pareto front | the set of solutions no other solution beats on every objective |
+
+### Public policy
+
+| Term | Meaning |
+|---|---|
+| policy track | the modules P1–P7 that use the simulator as a laboratory for market rules (`docs/policy_track_proposal.md`) |
+| exposure block | VMEW consecutive days of a trader's history, the span its collateral covers in the credit laboratory (P2) |
+| collateral breach | an exposure block whose loss exceeds the collateral the rule asked for |
+| clearing-house standard | margin covering at least 99 % of exposures (CPMI-IOSCO PFMI Principle 6; 17 CFR §39.13); the credit laboratory's yardstick, which MISO is not bound by |
+| unsecured loss | a block's loss beyond collateral and other loss-absorbing capital: what other members absorb if the trader defaults |
+| mutualised default | a default loss spread across the other market participants, as unpaid charges are in RTO markets |
+| risk-based MPD | an MPD set from a tail quantile of past block losses instead of a fixed floor (the credit laboratory's alternative rule) |
+| procyclicality | a margin rule's tendency to raise collateral right after losses, when traders can least afford it |
 
 ## Specification §19: the glossary seed
 

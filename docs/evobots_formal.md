@@ -29,6 +29,7 @@ evobots is a system for the discovery and evaluation of trading strategies for v
 - **The best evolved strategy** achieved the highest log growth of all strategy classes on the unseen evaluation year: +0.084 under the common protocol. It passed the gates for survival (G1), doubled costs (G4), scale (G5), the unseen year (G6) and shock periods (G7).
 - **The statistical verdict.** Once the number of trials is accounted for, its record is not distinguishable from selection luck at the required confidence (deflated Sharpe ratio), and the probability of backtest overfitting across the archive is 0.76. The system therefore names it as the leading candidate rather than as a deployable strategy.
 - **Scale-up.** A strategy evolved on clustered representative locations retained its performance when re-scored on all 2,642 priced locations.
+- **Collateral policy.** Applied to twenty years of hub prices, MISO's $12/MWh collateral rule for virtual bids covered about 96 % of two-day exposures, short of the 99 % clearing-house standard. About half of all positions breached it in Winter Storms Uri and Elliott (Part XV).
 - **Data.** MISO granted written permission (2026-11-06) for the use of its public trading data in the project. The system and its browser-based version run on that data.
 
 ## Scope and sources
@@ -125,6 +126,10 @@ Each part opens with an introduction. Chapters written for this account then lea
 - [Part XIV. Results and limitations](#part-xiv-results-and-limitations)
   - [Results](#results)
   - [Limitations](#limitations)
+- [Part XV. Public policy: collateral as a risk model](#part-xv-public-policy-collateral-as-a-risk-model)
+  - [The policy track: literature and proposed modules](#the-policy-track-literature-and-proposed-modules)
+  - [The credit laboratory (P2)](#the-credit-laboratory-p2)
+  - [Formulation §8: collateral as a risk model](#formulation-8-collateral-as-a-risk-model)
 - [Appendices](#appendices)
   - [Appendix A. Glossary](#appendix-a-glossary)
   - [Appendix B. Chronology of iterations](#appendix-b-chronology-of-iterations)
@@ -4929,6 +4934,524 @@ It closes with the system's limitations and the quantities that remain estimated
 
 ---
 
+# Part XV. Public policy: collateral as a risk model
+
+Every result of the system depends on MISO's rules: uplift, fees, collateral, the bid deadline and eligibility. Because those rules are implemented as tested code, with the dates on which each changed, the simulator can serve as a laboratory for the rules themselves. This part gives:
+- the literature that links virtual trading to market rules, credit and consumers, and seven proposed policy modules;
+- the first module built, P2: MISO's collateral for virtual bids, backtested as a risk model against the clearing-house standard of 99 % coverage;
+- its formulation.
+
+## The policy track: literature and proposed modules
+
+> **Source document:** `docs/policy_track_proposal.md`. The research that connects virtual trading to public policy, what the system adds to it, and the modules P1–P7.
+
+**Status:** proposal, 2026-12-21. **P2 is built** (round 43): [policy/credit_laboratory.md](#the-credit-laboratory-p2). The other modules are not built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
+
+---
+
+### 1. The idea
+
+Every number evobots produces depends on MISO's rules:
+- the uplift (RSG) charged to virtual bids;
+- the administrative fees and how they net;
+- the collateral the tariff demands;
+- the bid deadline and what is known before it;
+- who may participate at all.
+
+The project has already turned those rules into tested code, with the dates on which each one changed. For example, [market_rules.md §3.1](#31-rsg-history-matters-for-a-20052025-backtest) records three RSG regimes for virtual supply:
+
+| Period | RSG on virtual supply |
+|---|---|
+| 2005-04 → 2008-11 | none |
+| 2008-11 → 2011-03 | high, after a FERC ruling |
+| 2011-04 onward | much lower, after a second FERC-approved change |
+
+That makes evobots a **rules laboratory**:
+- change a rule, re-run a population of traders, and see who survives, who defaults, and how much after-cost arbitrage is left;
+- point the search at the rules themselves, to find where profit comes from a rule's quirks rather than from correcting prices.
+
+**The policy questions this answers:**
+- which rules make the day-ahead market price better;
+- which rules protect other members and consumers from a trader's default;
+- which rules leave loopholes.
+
+These are live questions in FERC proceedings, in MISO's market-monitor reports and in state commissions.
+
+---
+
+### 2. Why the link is real: what the literature shows
+
+#### 2.1 Financial traders change how electricity markets perform
+
+| Work | Finding | Connection to evobots |
+|---|---|---|
+| **Jha & Wolak (2023)**, *AEJ: Economic Policy* 15(2) | After convergence (virtual) bidding began in California on 2011-02-01, day-ahead prices better reflected real-time prices at all locations. Operating costs and fuel use fell. Fuel costs per MWh fell about 2 % on high-demand days relative to low-demand days, about $16.6 million a year (CMU's summary of the published paper). The emissions effect is reported in the paper; its size is not confirmed here [verify]. | The same question can be asked of MISO, with 20 years of nodal data instead of one event (P4). |
+| **Mercadal (2022)**, *AEJ: Microeconomics* 14(3); MIT CEEPR WP 2018-015 | **About MISO.** In April 2011, FERC approved MISO's change to how RSG was charged to virtual bids: from $1.8 to $0.3 per MWh on average. Financial trading rose, the forward premium shrank, and generators withheld less in the day-ahead market. Consumers' spending was 3–9 % lower after the change, "at least $1,350,000 per day" (working-paper figures). Markets are defined by **hierarchical clustering on nodal price correlations**. | The same RSG regimes are already in the simulator. Her market definition is the same idea as the project's Stage D clusters (average-linkage clustering on correlations, point in time). |
+| **Birge, Hortaçsu, Mercadal & Pavlin (2018)**, *Energy Economics* 75 (source D8 in `market_rules.md`) | In MISO the day-ahead premium persisted despite financial traders. Two limits held it up: capital (virtual volume fell in the financial crisis) and transaction costs imposed by the regulator. | The project measures the same premium on 2005–2025, and its search measures how much of it is still collectable after costs (P1). |
+| **Hogan (2016)**, *The Electricity Journal* 29(5) | Explicit virtual bidding is beneficial. Restricting it gives market power to those who can bid implicitly virtual positions, and the link between deviations, uplift and efficiency is not simple. | The argument for testing rule changes quantitatively, not by example (P1, P3). |
+| **Parsons, Colbert, Larrieu, Martin & Mastrangelo (2015)**, MIT CEEPR WP 2015-002 (authors from FERC's Division of Analytics and Surveillance) | Describes circumstances in which virtual bidding does not work as advertised and adds to system costs. | The counterweight: some virtual profit is not price correction (P3). |
+| **Kazempour & Hobbs**, *IEEE Transactions on Power Systems*, Parts I and II [verify year] | With wind uncertainty, virtual bidders can improve sequential day-ahead and real-time markets. | The policy case for virtuals grows with renewables (P5). |
+
+#### 2.2 Uplift, manipulation and enforcement
+
+- **FERC Order No. 844 (2018-04-19)** adopted uplift transparency: RTOs must publish uplift data. FERC left the allocation of uplift to a separate PJM proceeding.
+- **FERC's July 2020 order (docket EL14-37)** found PJM's rules unjust and unreasonable because they did not charge uplift to up-to-congestion (UTC) transactions. FERC required PJM to treat each UTC as a DEC at its sink. PJM's manual change took effect 2020-11-01.
+- **J.P. Morgan Ventures Energy (2013): $410 million.** The total was a $285 million penalty and $125 million in disgorged profits; about $124 million went to CAISO ratepayers and $1 million to MISO's. The case covered twelve bidding strategies, three of them in the Midwest from October 2010 to May 2011. Several of them targeted make-whole payments; MISO's equivalent is the RSG that the simulator charges.
+- **MISO's Independent Market Monitor** (Potomac Economics, 2024 *State of the Market*):
+  - it classifies virtual transactions as efficient or inefficient by type of participant;
+  - it screens price-insensitive virtuals that cause day-ahead/real-time congestion divergence. These "Screened Transactions" can "raise potential manipulation" concerns (`market_rules.md`, from the report's pp. 32–33).
+  - The project's report card already flags price-insensitive bidding (decision D-85).
+
+#### 2.3 Credit, collateral and default
+
+- **FERC Order No. 741 (2010-10-21)** set minimum credit standards for organized markets:
+  - minimum criteria for participation;
+  - limits on unsecured credit.
+
+  Its reason: a default not backed by collateral is spread across all other members. The project's simulator already models the minimum-capitalisation route this produced in MISO's tariff (Attachment L: $1M net worth or $5M assets).
+- **GreenHat Energy (PJM, June 2018)** defaulted on a large financial transmission rights (FTR) portfolio.
+  - PJM's members covered about $165 million by 2019; projections ran to $430 million.
+  - A board-commissioned report (2019-03-26) found PJM staff "naive" about FTR risk.
+  - In 2022 FERC rejected PJM's proposed FTR credit revisions and opened docket EL22-32 on the existing requirement.
+- **FERC Order No. 895 (2023-06-15)** lets RTOs share participants' credit information with one another, to judge exposure across markets.
+- **Winter Storm Uri (ERCOT, February 2021):**
+  - ERCOT estimated $3.1 billion of participant payment defaults, about 75 % of them from two cooperatives, including Brazos;
+  - Texas created a program to finance up to $2.1 billion of uplift over 30 years.
+
+#### 2.4 Agents, artificial intelligence and the design of rules
+
+- **Agent-based electricity market models:**
+  - Weidlich & Veit (2008, *Energy Economics* 30(4)) survey the field and its open problems.
+  - Iowa State's **AMES** test bed (Tesfatsion) is open source and follows MISO's and ISO-NE's business-practice manuals.
+- **Evolving the rules, not only the traders.**
+  - Phelps, McBurney, Parsons & Sklar (2002) applied genetic programming and co-evolution to auction mechanism design.
+  - The **AI Economist** (Zheng, Trott, Srinivasa, Parkes & Socher, *Science Advances*, 2022) trains a planner and the agents together by two-level reinforcement learning to design tax policy.
+- **Empirical game-theoretic analysis of market rules** (Wellman's group):
+  - spoofing generally reduces market surplus (Wang & Wellman, AAMAS 2017; Wang, Hoang, Vorobeychik & Wellman, *Games*, 2021);
+  - in equilibrium, slow traders do better in a frequent call market than in a continuous one (Wah, Hurd & Wellman, 2015);
+  - a latency arbitrageur degrades allocative efficiency, and a call market removes its advantage (Wah & Wellman, *Algorithmic Finance*, 2016).
+- **Algorithmic collusion.**
+  - Calvano, Calzolari, Denicolò & Pastorello (2020, *American Economic Review* 110(10)) show that simple Q-learning pricing agents learn to collude.
+  - A 2026 preprint (Seredyński & Tsaousoglou, arXiv 2608.26896) finds that reinforcement-learning bidders in an electricity market sustain supra-competitive outcomes when network constraints bind. It is a preprint, not peer-reviewed.
+
+#### 2.5 Valuing infrastructure from prices
+
+- **Storage.**
+  - Sioshansi, Denholm, Jenkin & Weiss (2009, *Energy Economics* 31(2)) estimate the arbitrage value of storage in PJM and its welfare effects. Large storage smooths prices, which lowers its own arbitrage value.
+  - FERC **Order No. 841** (2018) opened wholesale markets to storage. MISO's compliance date was 2022-06-06, after FERC refused an extension to 2025. That the participation model went live on that date is not confirmed here [verify].
+- **Transmission and congestion.**
+  - Grid Strategies (2023) put 2022 US congestion costs at about $20.8 billion, with MISO the highest RTO at $3.7 billion (ERCOT $2.8 billion, PJM $2.5 billion).
+  - MISO approved Long Range Transmission Planning **Tranche 1** in July 2022: about $10.3 billion, 18 projects, all assumed in service by 2030.
+  - It approved **Tranche 2.1** on 2024-12-12: about $21.8 billion, with benefits estimated at 1.8–3.5 times costs.
+- **Public tools:** Berkeley Lab's Wholesale Electricity Prices tool (formerly ReWEP) relates nodal prices to wind and solar output.
+
+#### 2.6 Open data as policy
+
+- **Pfenninger, DeCarolis, Hirth, Quoilin & Staffell (2017, *Energy Policy* 101)** argue that energy research lags other fields in open data and software, at a cost to the science-policy boundary.
+- **The EU legislates publication.** Commission Regulation (EU) No 543/2013 requires transmission operators to publish market data on a central platform; ENTSO-E's Transparency Platform launched on 2015-01-05.
+- **In the US, open pipelines fill the gap.** Catalyst Cooperative's **PUDL** republishes EIA forms 860, 861, 923 and 930 and EPA's hourly emissions data under CC BY 4.0. EPA's Clean Air Markets data give hourly CO₂ by generating unit through an API (free key required).
+- **This project's own experience is a case in point** (`data_sources.md`):
+  - MISO's terms of use forbid automated access and redistribution, so scripted downloads were stopped;
+  - the data could be published only after written permission (2026-11-06);
+  - CAISO, by contrast, offers a documented query API (OASIS).
+
+---
+
+### 3. What evobots adds
+
+| The literature has | evobots has |
+|---|---|
+| short windows around one event (Mercadal: 2010–2011; Jha & Wolak: 2009–2012) | **20.5 years** of point-in-time day-ahead and real-time prices at every priced MISO location (1,471–2,594 a year), spanning: <ul><li>both FERC uplift changes (2008-11, 2011-04);</li><li>the 2016-11-05 day-ahead timetable change that followed FERC's gas–electric coordination rule (Order No. 809, 2015) and its 2015-12-17 compliance order for MISO (source D9);</li><li>Uri, Elliott and the 2022 gas spike.</li></ul> |
+| rules described in prose | an **executable rulebook**: fees and their netting, RSG by era, collateral and minimum capitalisation, each with tests |
+| "is the premium still there?" | "how much of it can a disciplined search **collect after costs**, once the number of strategies tried is accounted for?" The deflated Sharpe ratio, the probability of backtest overfitting and the model confidence set, applied to a policy question. |
+| defaults studied after they happen | a **participant-level default model**: every trader posts collateral and stops when it cannot (the career model) |
+| clustering of node prices as a method | the same, point in time, and already built (Stage D) |
+
+The project's headline result is already a data point for this literature. On the hubs, the evolved elite's record is not distinguishable from luck once 27,167 trials are counted, even though an always-INC trader shows a small positive premium. That is consistent with Birge et al.'s "limits to arbitrage": the premium is roughly the size of the costs and the noise. P1 would test this regime by regime instead of over all years at once.
+
+---
+
+### 4. The proposal: seven modules, P1–P7
+
+Each module reuses existing code wherever possible. **Effort:** S = a round or two, M = a milestone-sized round, L = several rounds.
+
+#### P1. Limits to arbitrage under each uplift regime (flagship)
+- **Question:** How did each FERC-driven RSG regime change the after-cost arbitrage available to a disciplined searcher, and how much of the day-ahead premium did each regime leave?
+- **Method:**
+  1. **Event study.** Measure the DA − RT premium at hubs and at every node around 2008-11 and 2011-04, plus the 2016-11-05 timetable change. Find the break dates without assuming them (a Bai–Perron test, as Mercadal does), with gas price, weather forecasts and season as controls; all are already features.
+  2. **Search-based limits to arbitrage.** Run identical-budget MAP-Elites searches confined to each regime's years. Report each regime's best deflated Sharpe ratio and its archive's probability of backtest overfitting.
+  3. **Counterfactual rules.** Re-score 2011–2025 strategies under the 2008–2011 RSG rule, and the reverse. This is partial equilibrium: traders are price-takers. The O9 price-impact estimate bounds the feedback.
+- **Policy hook:**
+  - uplift allocation to virtuals (Order 844; PJM's 2020 UTC order);
+  - the market monitor's efficient/inefficient classification;
+  - Birge et al.'s and Mercadal's findings, extended past 2011.
+- **Data:**
+  - in hand: prices, features, the RSG regimes;
+  - the exact monthly RSG rates come from MISO's *Market Settlements Rates Factors* workbook, still to be downloaded by hand. Until then, the market monitor's annual RSG figures and Mercadal's averages ($1.8 → $0.3/MWh) serve as labelled estimates.
+- **Output:**
+  - a chapter and a figure, "residual arbitrage by regime";
+  - a two-page brief.
+- **Effort:** M.
+- **Threats to validity:** changes at the same time as the rule changes:
+  - the 2008–09 financial crisis (Birge et al.'s capital limit);
+  - the 2009–12 fall in gas prices;
+  - MISO South joining in December 2013;
+  - extended LMP from 2015-03-01.
+
+#### P2. Collateral as a risk model: a credit-policy laboratory (flagship, ORFE)
+**Built in round 43:** method, results and limits in [policy/credit_laboratory.md](#the-credit-laboratory-p2); the app's **Policy → Credit lab** page.
+
+- **Question:** Does MISO's collateral for virtual transactions cover the losses it is meant to cover? What would mutualised defaults cost under other rules?
+- **Method:**
+  - **Backtest the tariff's rule as a risk model.** Treat the collateral requirement (MPD-based, with the $12/MWh floor) as a one-day value-at-risk forecast. Backtest it with O5's Kupiec, Christoffersen and Acerbi–Székely tests across a population: the baselines, the archive's elites and random traders. Report by era and in the shock windows (Uri, Elliott, the 2022 gas spike).
+  - **Measure unsecured loss:** the part of a loss beyond posted collateral, which other members would bear. Express it as expected mutualised default per dollar of collateral.
+  - **Sweep the policy levers:**
+    - the MPD floor;
+    - the share of capital pledged;
+    - the minimum-capitalisation route (Order 741);
+    - the settlement lag.
+- **Policy hook:**
+  - Order 741;
+  - GreenHat;
+  - Uri's $3.1 billion of defaults;
+  - Order 895.
+- **Data:** in hand: the collateral formula (`market_rules.md` §4), the career model, and the MPD history attempt. MISO's own MPD could not be reproduced, so the floor is used with a sensitivity range.
+- **Output:**
+  - a "default-exposure frontier": collateral demanded against expected mutualised loss;
+  - a brief for state regulators.
+- **Effort:** S–M. Mostly O5 and the simulator, reused.
+- **Scope note:** this covers virtual bids only. GreenHat's default was in FTRs, which the project does not model.
+
+#### P3. Red-teaming market rules with quality-diversity search (the creative showpiece)
+- **Question:** Which rule features can a search exploit for profit that does nothing for price discovery?
+- **Method:**
+  - **Add policy descriptors to the map**, keeping the fitness as it is:
+    - the share of profit that comes from RSG netting across nodes (`market_rules.md` §3 notes that DDC nets across nodes, which rewards balanced INC/DEC portfolios);
+    - price-insensitivity, the monitor's screen;
+    - the share of profit earned on high-uplift days.
+  - **Define a convergence contribution:** does a strategy's position push the day-ahead price toward the real-time price, or away from it?
+  - **Flag candidate loopholes:** cells where profit comes with negative convergence contribution. Compare them with the monitor's classification and with the patterns in FERC's enforcement cases.
+  - **Stretch, after Phelps et al. and the AI Economist:** evolve rule parameters (fee level, netting scope) against the trader population, scoring each rule set by convergence minus uplift cost.
+- **Responsible disclosure:**
+  - any finding that a rule can be exploited goes to MISO's market monitor before it is published;
+  - published results describe such cells in aggregate, with no exportable strategy files for them;
+  - the simulator cannot move prices (the price-taker cap), and the project builds no strategy meant to.
+- **Effort:** M–L.
+- **Threats to validity:** no FTR interaction, and no price impact beyond O9's estimate.
+
+#### P4. Price convergence, consumer cost and emissions (stretch: new public data)
+- **Question:** Jha & Wolak's question asked of MISO: did cheaper virtual trading after April 2011 improve price convergence and reduce fuel use and CO₂?
+- **Method:**
+  - an event study on nodal spreads (in hand);
+  - hourly unit CO₂ from EPA's Clean Air Markets data, joined to EIA plant records through PUDL (its EPA–EIA links are imperfect, which PUDL documents).
+  - Mercadal already measured consumer spending for 2010–2011. This module would add 20 years of nodal convergence and the emissions channel.
+- **Data:** new and public. EPA's API needs a free key; EIA-930 starts in 2015, too late for 2011.
+- **Effort:** L.
+- **Threats to validity:**
+  - matching units to nodes;
+  - the same changes at the same time as in P1.
+
+#### P5. A value atlas for storage (applied ORFE)
+- **Question:** Where in MISO would a four-hour battery have earned most, year by year, and how did that move as wind and solar grew?
+- **Method:** O4's linear and dynamic programs at every node, with:
+  - the point-in-time forecast policy (75 % of the hindsight optimum at hubs);
+  - 82 % round-trip efficiency;
+  - the Stage C store.
+- **Policy hook:**
+  - Order 841 (MISO compliance 2022);
+  - storage siting;
+  - LRTP.
+  - Berkeley Lab's tool shows prices; this module would add what a realistic operator could earn.
+- **Effort:** M (heavy compute).
+- **Threat:** price-taker valuation overstates large fleets (Sioshansi et al. 2009).
+
+#### P6. A pre-registered baseline for MISO's transmission expansion
+- **Question:** When LRTP Tranche 1 is in service (assumed by 2030), will congestion-driven price separation fall?
+- **Method:** apply the sealed-year discipline to policy evaluation.
+  1. Compute now, from 2005–2025:
+     - nodal congestion shares, from the day-ahead congestion component already stored for every location;
+     - the number of Stage D price groups per year, a market definition like Mercadal's.
+  2. Publish them with a SHA-256 and a fixed analysis plan.
+  3. Evaluate once the projects are in service, without changing the plan.
+- **Effort:** S now; the payoff comes later.
+- **Threat:** much else will change by 2030. The plan names the controls in advance.
+
+#### P7. Open market data: a memo from the project's own case (quick win)
+- **Question:** What does it cost research when market data are public but not licensed for automated access or reuse?
+- **Content:**
+  - MISO's terms against CAISO's API;
+  - the EU's Regulation 543/2013;
+  - PUDL;
+  - Order 844 as a US precedent for mandated publication;
+  - Pfenninger et al.
+- **Recommendation:** an explicit open licence and a documented API for MISO's public market reports. It acknowledges the permission MISO granted to this project.
+- **Effort:** S.
+- **Audience:** MISO's stakeholder process and the Organization of MISO States.
+
+---
+
+### 5. Recommended order
+
+1. **Now: P7, P2 and P6.** Each reuses what exists. Together they produce a memo, a credit-policy result and a pre-registration.
+2. **Next: P1,** the flagship. It needs the RSG workbook for exact rates, or uses labelled estimates until then.
+3. **Then: P3,** the showpiece, which links the search directly to market design.
+4. **Stretch: P4 and P5.**
+
+---
+
+### 6. How it fits the code
+
+- **Package:** `src/evobots/policy/`, with:
+  - `regimes.py`: named rule sets (RSG 2005, 2008, 2011; collateral variants) built on the existing `AccountRules`;
+  - `credit_laboratory.py`;
+  - `limits_to_arbitrage.py`;
+  - `rule_audit.py`;
+  - `preregistration.py`.
+- **Command line:** `evobots policy credit | arbitrage | audit | baseline`.
+- **App:** a **Policy lab** page. Choose a rule set and see survival, default exposure and residual arbitrage, each with a one-line description and the "what happened" paragraph, like every other page.
+- **Documents:** `docs/policy/` for the report, the briefs and the pre-registration.
+- **Tests:**
+  - today's rule set reproduces existing results exactly;
+  - each regime's dates match `market_rules.md` §3.1;
+  - raising RSG never raises a trader's profit;
+  - the existing look-ahead and hold-out tests cover the new code.
+- **Standing rules kept:**
+  - **The sealed year stays sealed.** Its 2026 Iran-war shock is not used outside the logged final test; the forward period from 2026-09-22 is available.
+  - No scripted MISO downloads.
+  - MISO data is used under the project's permission, with the source acknowledged.
+  - Unconfirmed facts are marked [verify].
+
+---
+
+### 7. Limits to state plainly
+
+- **Partial equilibrium.** The simulator's traders are price-takers, so a counterfactual rule changes what they earn but not the prices. O9 bounds the feedback, and the reports will say so.
+- **Causality.** Every rule change coincides with other changes. Results are reported as event studies with named confounders, not as clean experiments.
+- **RSG rates remain estimates** until MISO's Rates Factors workbook is obtained.
+- **FTRs are not modelled,** so P2 speaks to virtual-bid collateral only.
+- **The "not previously studied" claim needs scoping.** None of the eight arXiv papers on virtual-bidding strategies studies MISO; that remains true. MISO's virtual market itself is studied in economics: Birge et al., already the project's source D8, and Mercadal. The policy track builds on them, and the project's descriptions should keep the claim to strategy research.
+
+---
+
+### 8. Sources (read 2026-12-21)
+
+**Financial traders and performance**
+- Jha & Wolak (2023), AEJ: Economic Policy: https://www.aeaweb.org/doi/10.1257/pol.20200234 ; CMU summary: https://heinz.cmu.edu/media/2023/May/allowing-financial-trading-in-californias-wholesale-electricity-market-significantly-reduced-volatility-of-prices-electricity-production-costs-carbon-emissions
+- Mercadal (2022), AEJ: Microeconomics: https://www.aeaweb.org/doi/10.1257/mic.20190276 ; working paper read in full: https://ceepr.mit.edu/wp-content/uploads/2021/09/2018-015.pdf
+- Birge, Hortaçsu, Mercadal & Pavlin (2018): https://ideas.repec.org/a/eee/eneeco/v75y2018icp518-533.html
+- Hogan (2016): https://hepg.hks.harvard.edu/publications/virtual-bidding-and-electricity-market-design
+- Parsons et al. (2015): https://ceepr.mit.edu/workingpaper/financial-arbitrage-and-efficient-dispatch-in-wholesale-electricity-markets/
+- Kazempour & Hobbs, Parts I and II: https://backend.orbit.dtu.dk/ws/portalfiles/portal/131736928/22_JHU_Part_I.pdf
+
+**Uplift, manipulation and the market monitor**
+- FERC Order No. 844 and the PJM UTC order (EL14-37): https://www.ferc.gov/sites/default/files/2020-07/07-2020-E-6.pdf
+- J.P. Morgan settlement (2013): https://www.troutman.com/insights/jpmorgan-settles-ferc-manipulation-allegations-for-410-million.html
+- MISO market monitor, 2024 State of the Market: https://potomaceconomics.com/wp-content/uploads/2025/06/2024-MISO-SOM_Report_Body_Final.pdf
+
+**Credit and default**
+- FERC Order No. 741 (rehearing order): https://www.ferc.gov/sites/default/files/2020-06/E-6_3.pdf
+- GreenHat report: https://www.ercot.com/files/docs/2019/05/15/Ietm_6bRecommendations_Section_-_Report_of_the_Independent_Consultants_on_the_GreenHat_Default.pdf ; https://utilitydive.com/news/pjm-naive-about-greenhats-ftr-default-risks-report/551341
+- FERC Order No. 895: https://www.federalregister.gov/documents/2023/06/22/2023-13287/tariff-provisions
+- Winter Storm Uri defaults: https://spglobal.com/ratings/en/research/articles/210315-winter-storm-in-texas-will-continue-to-be-felt-in-utilities-credit-profiles-11873218 ; https://ercot.com/about/legal/brazos
+
+**Agents, AI and rule design**
+- Weidlich & Veit (2008): https://ideas.repec.org/a/eee/eneeco/v30y2008i4p1728-1759.html
+- AMES test bed: https://faculty.sites.iastate.edu/tesfatsi/archive/tesfatsi/AMESVersionReleaseHistory.htm
+- Phelps et al. (2002): https://nms.kcl.ac.uk/simon.parsons/publications/conferences/amec02.pdf
+- AI Economist (2022): https://pmc.ncbi.nlm.nih.gov/articles/PMC9067926
+- Spoofing by EGTA: https://mdpi.com/2073-4336/12/2/46 ; call markets: https://dx.doi.org/10.4108/eai.8-8-2015.2260356 ; latency arbitrage: https://content.iospress.com/doi/10.3233/AF-160060
+- Algorithmic collusion in electricity (preprint): https://arxiv.org/pdf/2608.26896
+
+**Storage and transmission**
+- Sioshansi et al. (2009): https://www.cmu.edu/ceic/people/rsioshan/docs/pjm_arbitrage.pdf
+- MISO and Order 841: https://www.utilitydive.com/news/ferc-rejects-misos-bid-to-extend-storage-order-compliance-deadline-dismis/600407/
+- Grid Strategies congestion report: https://www.utilitydive.com/news/grid-congestion-costs-transmission-gets-grid-strategies-report/687309/
+- MISO LRTP Tranche 2.1: https://publicpower.org/periodical/article/midwest-grid-operator-details-218-billion-transmission-project-portfolio
+- Berkeley Lab WEP tool: https://emp.lbl.gov/wholesale-electricity-prices-wep-tool
+
+**Open data and timing**
+- Pfenninger et al. (2017): https://ideas.repec.org/a/eee/enepol/v101y2017icp211-215.html
+- Regulation (EU) No 543/2013: https://eur-lex.europa.eu/eli/reg/2013/543/oj ; ENTSO-E: https://www.entsoe.eu/data/transparency-platform
+- PUDL: https://github.com/catalyst-cooperative/pudl
+- EPA Clean Air Markets data: https://www.epa.gov/power-sector/power-sector-data
+- FERC Order No. 809: https://www.ferc.gov/news-events/news/ferc-approves-final-rule-improve-gas-electric-coordination
+
+## The credit laboratory (P2)
+
+> **Source document:** `docs/policy/credit_laboratory.md`. Method, results on twenty years of hub prices, and limits.
+
+**Status:** built in round 43 (2026-12-21) from the proposal in [policy_track_proposal.md](#the-policy-track-literature-and-proposed-modules) §4, P2.
+- **Reproduce:** `uv run evobots policy credit` (about a minute on the hub data). It writes [data/policy/credit.json](data/policy/credit.json), which the app shows under **Policy → Credit lab**.
+- **Code:** `src/evobots/policy/credit_laboratory.py`. **Formulas:** [maths.md §8](#formulation-8-collateral-as-a-risk-model). **Tests:** `tests/test_credit_laboratory.py`.
+
+---
+
+### 1. The question
+
+Does the collateral MISO asks of a virtual trader cover the losses it is meant to cover? What would a trader's default cost the other members under other rules?
+
+**Why it matters:**
+- **Mutualised default.** A default not backed by collateral is spread over all other members. That concern led FERC to set minimum credit standards in Order No. 741 (2010).
+- **Real defaults happened:**
+  - GreenHat's default in PJM's FTR market (2018) left members with about $165 million;
+  - Winter Storm Uri (2021) left ERCOT with about $3.1 billion of payment defaults.
+- **The proposal** ([policy_track_proposal.md](#the-policy-track-literature-and-proposed-modules) §2.3) gives the sources.
+
+**MISO's rule** for virtual bids ([market_rules.md §4.1](#41-collateral-formula-attachment-l-iva-and-the-potential-exposure-formula)):
+- collateral = DMWhL × MPD × VMEW: the daily Virtual MWh Limit, times the MPD (never below the $12/MWh floor), times the 2-day exposure window;
+- it is the buffer for losses run up before MISO has settled them.
+
+---
+
+### 2. Method
+
+The formulas are in [maths.md §8](#formulation-8-collateral-as-a-risk-model).
+
+- **Exposure blocks.**
+  - Each trader's history is cut into consecutive blocks of VMEW days.
+  - In each block the trader posts exactly what the rule asks: its largest daily submitted MWh × MPD × VMEW. That makes it the thinnest legal entity.
+  - It loses the sum of its daily P&L.
+  - A **breach** is a block loss above the collateral.
+- **The yardstick:** the clearing-house standard, margin covering at least 99 % of exposures (CPMI-IOSCO PFMI Principle 6; 17 CFR §39.13 for CFTC clearing organizations). MISO is not bound by it.
+  - The breach rate is the rule's value-at-risk exceedance rate.
+  - Kupiec's test judges the rate against 1 %, and Christoffersen's tests judge whether breaches cluster (O5, `orfe.risk`).
+  - "Failing the standard" means more than 1 % breaches, with Kupiec rejecting at 5 %, for a trader with at least 100 blocks.
+- **Unsecured loss:** the block loss beyond collateral and K dollars of other loss-absorbing capital. It is what other members would absorb if the trader defaulted.
+  - K = 0 is a shell company, as GreenHat was.
+  - K = $1M is the net-worth route of MISO's minimum capitalisation ([market_rules.md §5](#5-who-may-trade-eligibility-and-minimum-capitalization)).
+- **Rules compared** (eleven, `STANDARD_RULES`):
+  - today's $12 floor;
+  - floors of $6, $24, $48 and $96;
+  - 1-day and 4-day windows (the 4-day window adds two days to meet a collateral call);
+  - **risk-based MPDs**. These take the 99th (or 99.9th) percentile of the 2-day loss per MWh of the riskiest single-hub, single-direction position. That keeps the tariff's "highest differential" idea, at a tail percentile instead of the median. They are computed from the previous April–March and reset each May 1 as the tariff's MPD is, or updated daily from days up to D − 6.
+- **The population** (223 traders, each settled by the project's simulator under the default account: $1.5M, the 2 % risk budget, its own pause and cap genes):
+  - 16 single-hub, single-direction full-size positions (INC and DEC at each hub);
+  - the 7 founders;
+  - 200 random traders (seed 1).
+
+  A run's evolved elites join with `--run runs/R101` on a machine that holds the run; none was on the machine that computed these results.
+- **Period:** 2006-05-01 → 2025-09-21, 7,084 days. That is the first May 1 with a full year of history, through the end of the evolution period. The sealed year is never read: the study refuses any day in it.
+
+---
+
+### 3. Results (obs., `docs/data/policy/credit.json`, computed 2026-12-21)
+
+#### 3.1 The rules compared
+
+| Rule | MPD $/MWh: mean (min–max) | Collateral per MWh of limit | Breaches | Traders failing the standard | Unsecured, shell traders ($/year) | Unsecured ($/GWh) | With $1M net worth | Largest 30-day rise | Efficient |
+|---|---|---|---|---|---|---|---|---|---|
+| MISO today | 12.0 (12.0–12.0) | $24.0 | 3.62% | 85% | 1,661,577 | 275 | 0 | 1.0× | yes |
+| Floor $6 | 6.0 (6.0–6.0) | $12.0 | 11.80% | 99% | 3,559,036 | 589 | 0 | 1.0× |  |
+| Floor $24 | 24.0 (24.0–24.0) | $48.0 | 0.82% | 17% | 761,975 | 126 | 0 | 1.0× | yes |
+| Floor $48 | 48.0 (48.0–48.0) | $96.0 | 0.19% | 4% | 429,840 | 71 | 0 | 1.0× | yes |
+| Floor $96 | 96.0 (96.0–96.0) | $192.0 | 0.06% | 0% | 242,355 | 40 | 0 | 1.0× | yes |
+| $12 × 1 day | 12.0 (12.0–12.0) | $12.0 | 5.81% | 98% | 2,766,364 | 458 | 0 | 1.0× | yes |
+| $12 × 4 days | 12.0 (12.0–12.0) | $48.0 | 1.80% | 34% | 789,319 | 131 | 0 | 1.0× |  |
+| Risk-based 99 % | 49.2 (17.0–188.5) | $100.5 | 0.51% | 11% | 683,137 | 113 | 0 | 8.0× |  |
+| Risk-based 99 %, no floor | 49.2 (17.0–188.5) | $100.5 | 0.51% | 11% | 683,137 | 113 | 0 | 8.0× |  |
+| Risk-based 99.9 % | 139.4 (31.5–760.4) | $291.2 | 0.11% | 1% | 327,824 | 54 | 0 | 10.7× |  |
+| Risk-based 99 %, daily | 43.5 (14.4–188.5) | $88.7 | 0.45% | 10% | 642,717 | 106 | 0 | 9.8× | yes |
+
+**How to read it:**
+- "Breaches" is the share of the population's 364,567 trader-blocks (under today's rule) that lost more than their collateral.
+- "Efficient": no other rule asks for less collateral per MWh and leaves less loss unsecured per GWh.
+- The risk-based rule's floor never binds at the hubs: its lowest MPD is $17.0. So the rows with and without the floor are the same.
+
+#### 3.2 When today's rule fails
+
+| Period | Blocks | Breaches | Share of unsecured loss |
+|---|---|---|---|
+| 2006-05 → 2008-10 (no RSG on virtual supply) | 41,550 | 8.8% | 13% |
+| 2008-11 → 2011-03 (RSG charged on virtual supply) | 39,416 | 2.5% | 2% |
+| 2011-04 → 2015 (lower RSG) | 86,742 | 2.8% | 17% |
+| 2016 → 2020 | 99,238 | 2.0% | 11% |
+| 2021 → 2025-09 | 97,621 | 4.2% | 57% |
+| Polar vortex | 106 | 37.7% | 3% |
+| COVID-19 lockdowns | 2,798 | 0.3% | 0% |
+| Winter Storm Uri | 325 | 50.2% | 13% |
+| 2022 gas price spike | 8,827 | 10.3% | 7% |
+| Winter Storm Elliott | 231 | 50.2% | 18% |
+
+The shock windows are the G7 event calendar (`assess/report_card.py`), and they overlap the eras.
+
+#### 3.3 Findings
+
+1. **Today's rule covers about 96 % of 2-day blocks, not 99 %.**
+   - Breaches run at 3.62 %.
+   - The rate is similar for every kind of trader: 3.7 % for single-hub positions, 3.3 % for founders, 3.6 % for random traders.
+   - 85 % of the 138 traders with enough history fail the standard. The single-hub positions breach between 1.35 % and 5.34 % of blocks, and 15 of the 16 fail.
+2. **Breaches cluster.**
+   - Christoffersen's independence test rejects for all 16 single-hub positions under today's rule, and for 14 of 16 under the risk-based rule.
+   - In Uri and Elliott about half of all trader-blocks breached under today's rule, and also under the risk-based 99 % rule (48 % and 45 %).
+   - Only very high collateral protects in storms: $96 (Uri 10 %, Elliott 19 %) or the 99.9 % rule (9 % and 26 %).
+   - These two storms (eight days in twenty years) hold 31 % of today's unsecured loss, and 66 % of the risk-based rule's.
+3. **The worst shortfalls are tens of times the collateral.**
+   - A single-hub position's worst block lost 10–57× what it posted under today's rule, and 3–29× under the risk-based rule.
+   - The largest single shortfall was $502,985: the all-hub always-INC trader, in the block starting 2022-12-23 (Elliott).
+4. **At hub scale, minimum capitalisation protects members more than the MPD does.**
+   - With $1M of other loss-absorbing capital (the net-worth route), no block under any rule left anything unsecured.
+   - At these position sizes (at most 936 MWh a day), the tariff's eligibility rule does the work its collateral formula cannot.
+   - Larger positions, and nodes rather than hubs, would change that (§4).
+5. **A higher floor meets the standard on average but not in storms.**
+   - $24 brings the pooled rate to 0.82 %, though 17 % of traders still fail individually.
+   - $48 brings it to 0.19 %.
+   - Every floor doubles or quadruples the collateral asked for normal days.
+6. **A risk-based MPD meets the standard on average but is procyclical.**
+   - At 99 %, reset yearly, it breaches 0.51 % of blocks. It over-covers most traders in calm years: Kupiec rejects 14 of 16 single-hub positions for too few breaches.
+   - It can multiply collateral 8-fold within a month, usually just after a loss (9.8-fold if updated daily). That is the procyclicality for which risk-based margins are criticised.
+   - Acerbi and Székely's test finds its tail forecast too light for 2 of the 16 positions (p < 0.05).
+   - On the frontier, a fixed $48 floor asks for slightly less collateral ($96 against $100.5 per MWh of limit) and leaves less unsecured. So the annual risk-based rule is not efficient at the hubs. The daily version is.
+7. **No trader ran out of money below zero** under the default account. With $1.5M of equity behind its positions, a trader always had more than its loss. The exposure is the thin-entity case the collateral alone protects.
+
+---
+
+### 4. Limits
+
+- **Hubs only (Stage A).**
+  - Nodal prices are far more volatile than hub averages, so these breach rates and shortfalls are lower bounds for a trader at nodes.
+  - Running the laboratory on the Stage C store is the next step. It needs the location store and a stage argument.
+- **Partial equilibrium.** Traders bid the same whatever the rule. In reality, a dearer rule would deter some trading and change prices.
+- **Today's MPD is the $12 floor in every year,** as in the simulator. MISO's published MPDs were not found; the first, for 2006–07, was $13.33 (`market_rules.md` §4.1). The table is "today's rule applied to twenty years", not the historical rules.
+- **Collateral is modelled as blocks.** MISO's daily exposure calculation also adds invoiced-unpaid and settled-not-invoiced charges, and a participant may post more than the minimum.
+- **Losses are the simulator's.** They are price and estimated fees, with the Rates Factors file still pending. Virtual bids only: no FTRs, where GreenHat's default occurred.
+- **The population is not MISO's participants.** Positions, founders and random traders are a stress population, not a census. The market monitor's data on participant types are not used.
+
+---
+
+### 5. Files
+- `src/evobots/policy/credit_laboratory.py`: the rules, blocks, tests, population and study.
+- `src/evobots/cli.py`: `evobots policy credit [--random N] [--seed S] [--run DIR] [--output PATH] [--demo]`.
+- `src/evobots/pages.py` (`policy_page`) and `app/pages.toml`: the **Policy → Credit lab** page.
+- `docs/data/policy/credit.json`: the results (summary statistics only; MISO-derived, so listed in `service.MISO_DERIVED_FILES`).
+- `tests/test_credit_laboratory.py`.
+
+## Formulation §8: collateral as a risk model
+
+> **Source document:** `docs/maths.md`. Exposure blocks, breaches, unsecured losses, the risk-based MPD, the shortfall test and the frontier, with a worked example.
+
+Results: [policy/credit_laboratory.md](#the-credit-laboratory-p2), computed by `evobots policy credit` into [data/policy/credit.json](data/policy/credit.json).
+
+- **Exposure blocks:** a trader's study days are cut into consecutive blocks b of W days, with W = VMEW = 2 under the tariff. A final partial block is dropped, and so is a block without bids.
+- **Collateral:** C_b = max_{d∈b} M_d × MPD_b × W, with M_d the MWh submitted on day d (what the Virtual MWh Limit counts) and MPD_b the MPD in force on the block's first day.
+- **Loss and breach:** L_b = −Σ_{d∈b} π_d, with π_d the day's P&L after fees. A breach is 1{L_b > C_b}. The breach rate is tested against 1 − 0.99 by Kupiec and Christoffersen (§7.5).
+- **Unsecured loss:** U_b(K) = max(0, L_b − C_b − K), with K the trader's other loss-absorbing capital (0, or the $1M net-worth route). It is reported per year and per GWh submitted.
+- **Risk-based MPD:**
+  - **Reference losses:** each reference position j is INC or DEC at one hub, with daily loss per MWh ℓ_{j,d} = ±mean_h(RT − DA) over the day's hours with both prices.
+  - **Rolling block losses:** S_{j,t} = Σ_{k=0}^{W−1} ℓ_{j,t−k}.
+  - **The MPD:** MPD = max(floor, max_j Q_q(S_j) / W), where Q_q(S_j) is the q-quantile of S_{j,t} over the estimation window.
+  - **The window, reset yearly:** blocks ending April 1 of year Y−1 … March 31 of year Y, applied May 1 of year Y … April 30 of year Y+1.
+  - **The window, updated daily:** blocks ending d − 6 − 364 … d − 6.
+  - **The tail forecast,** per MWh-day: ES = mean{S_{j*,t} ≥ Q_q(S_{j*})} / W, for j* the position that sets the MPD.
+- **Acerbi–Székely Z₂** for a risk-based rule: Z₂ = Σ_b L_b·1{L_b > C_b}/(B(1 − q)·ES_b) − 1, with ES_b = M_b × ES × W. It is positive when losses beyond the collateral are worse than forecast. The laboratory's significance is the share of simulated statistics at least as large.
+- **Procyclicality:** max_d MPD_d / MPD_{d−30}.
+- **Frontier:** with c the mean of C_b / max_d M_d (collateral per MWh of limit) and u the unsecured loss per GWh, a rule r is efficient when no rule s has c_s ≤ c_r and u_s ≤ u_r, one of them strictly.
+- **Worked example** (the module doctest):
+  - Setup: daily P&L −10, −40, +5, −100 on 1 MWh a day, at $12 × 2 days.
+  - Collateral: C = $24 in each block.
+  - Losses: L = 50 and 95, so both blocks breach.
+  - Unsecured: U(0) = 26 and 71; U(60) = 0 and 11.
+- **Function:** `evobots.policy.credit_laboratory`. **Tests:** `tests/test_credit_laboratory.py::test_blocks_breaches_and_unsecured_losses_by_hand`, `::test_todays_rule_reproduces_the_simulators_collateral`, `::test_risk_based_mpd_is_point_in_time`, `::test_annual_reset_holds_from_may_to_april_and_floors_apply`, `::test_a_higher_floor_asks_more_and_leaves_less_unsecured`.
+
 # Appendices
 
 - **Appendix A:** the glossary.
@@ -5009,6 +5532,19 @@ The project's dictionary: one word per idea (`docs/design_spec.md` §14.1). Code
 | MEC, MCC, MLC | the energy, congestion and loss components of an LMP, as MISO publishes them; LMP = MEC + MCC + MLC |
 | ARL | average run length: expected time before a sequential test (e.g. CUSUM) raises an alarm |
 | Pareto front | the set of solutions no other solution beats on every objective |
+
+### Public policy
+
+| Term | Meaning |
+|---|---|
+| policy track | the modules P1–P7 that use the simulator as a laboratory for market rules (`docs/policy_track_proposal.md`) |
+| exposure block | VMEW consecutive days of a trader's history, the span its collateral covers in the credit laboratory (P2) |
+| collateral breach | an exposure block whose loss exceeds the collateral the rule asked for |
+| clearing-house standard | margin covering at least 99 % of exposures (CPMI-IOSCO PFMI Principle 6; 17 CFR §39.13); the credit laboratory's yardstick, which MISO is not bound by |
+| unsecured loss | a block's loss beyond collateral and other loss-absorbing capital: what other members absorb if the trader defaults |
+| mutualised default | a default loss spread across the other market participants, as unpaid charges are in RTO markets |
+| risk-based MPD | an MPD set from a tail quantile of past block losses instead of a fixed floor (the credit laboratory's alternative rule) |
+| procyclicality | a margin rule's tendency to raise collateral right after losses, when traders can least afford it |
 
 ## Appendix B. Chronology of iterations
 

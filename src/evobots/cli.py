@@ -169,12 +169,24 @@ def main(argv=None):
         action="store_true",
         help="needs internet: save today's EPU, GPR and Henry Hub files as dated vintages first",
     )
+    policy = commands.add_parser("policy", help="the public-policy track: rules laboratories")
+    policy_commands = policy.add_subparsers(dest="policy_command", required=True)
+    credit = policy_commands.add_parser(
+        "credit", help="P2: MISO's collateral for virtual bids, backtested as a risk model"
+    )
+    credit.add_argument("--random", type=int, default=200, help="random traders in the population")
+    credit.add_argument("--seed", type=int, default=1)
+    credit.add_argument("--run", type=Path, help="also include this run's archive elites")
+    credit.add_argument("--output", type=Path, default=Path("docs/data/policy/credit.json"))
+    credit.add_argument("--demo", action="store_true", help="synthetic demo data")
     arguments = parser.parse_args(argv)
     if arguments.command not in ("capital", "data") and not getattr(arguments, "demo", False):
         from evobots.data.bundled import install_bundled_data
 
         for message in install_bundled_data(Path(".")):
             print(message)
+    if arguments.command == "policy":
+        return run_policy(arguments)
     if arguments.command == "report":
         return write_report(arguments)
     if arguments.command == "export-bot":
@@ -376,6 +388,32 @@ def run_refine(arguments):
     run.run_until_done(progress=print_progress, should_stop=stop_requested(run.directory))
     label = " (hold-out already used)" if is_holdout_used else ""
     print(f"Saved {run.directory}{label}; deployable decision: {run.current_bot()['decision']}")
+    return 0
+
+
+def run_policy(arguments):
+    """`policy credit`: run the credit-policy laboratory and write its summary JSON."""
+    import json
+
+    from evobots.policy.credit_laboratory import run_credit_laboratory
+
+    evaluator = evaluator_for(arguments.demo)
+    study = run_credit_laboratory(evaluator, arguments.random, arguments.seed, arguments.run)
+    study["computed_on"] = datetime.date.today().isoformat()
+    arguments.output.parent.mkdir(parents=True, exist_ok=True)
+    arguments.output.write_text(
+        json.dumps(study, indent=1, default=float, allow_nan=True) + "\n", encoding="utf-8"
+    )
+    current = next(row for row in study["rules"] if row["is_current"])
+    print(
+        f"wrote {arguments.output}: {sum(study['population'].values())} traders, "
+        f"{study['study']['first_day']} → {study['study']['last_day']} ({study['source']})"
+    )
+    print(
+        f"MISO today: breach rate {current['breach_rate']:.2%} of trader-blocks (standard ≤ 1 %); "
+        f"unsecured loss ${current['unsecured']['0']['usd_per_year']:,.0f} a year "
+        "for the population"
+    )
     return 0
 
 

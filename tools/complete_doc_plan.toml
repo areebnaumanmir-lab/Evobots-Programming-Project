@@ -885,6 +885,21 @@ title = "Proposal: a public-policy track"
 bridge = "Where the project meets public policy: the literature that connects virtual trading to market rules, credit and consumers, and seven proposed modules that turn the simulator into a rules laboratory."
 
 [[part.include]]
+source = "docs/policy/credit_laboratory.md"
+title = "Policy track P2: the credit laboratory"
+bridge = "The first policy module built: MISO's collateral for virtual bids backtested as a risk model against the clearing-house standard, with eleven rules compared."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "8. The public-policy track"
+title = "Maths §8: collateral as a risk model (P2)"
+bridge = "The credit laboratory's formulas: exposure blocks, breaches, unsecured losses, the risk-based MPD and the frontier, with a worked example."
+
+[[part.include]]
+source = "docs/rounds/round43_policy_credit_laboratory.md"
+bridge = "How P2 was built: the decisions taken, a problem found in O5's shortfall test, and the checks."
+
+[[part.include]]
 source = "docs/project_dossier.md"
 section = "11. A map for the reviewer"
 title = "Dossier: a map for the reviewer"

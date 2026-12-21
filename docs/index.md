@@ -35,5 +35,6 @@ The documentation follows the four Diátaxis kinds (`docs/design_spec.md` §14.2
 - [orfe_report/report.md](orfe_report/report.md) and [orfe_report/summary.md](orfe_report/summary.md): the ORFE write-up and its two-page summary.
 - [project_dossier.md](project_dossier.md): the whole project in one document, from the first idea to the results, with the decisions and how they were reached.
 - [policy_track_proposal.md](policy_track_proposal.md): a proposed public-policy track: the literature linking virtual trading to market rules, credit and consumers, and seven modules that use the simulator as a rules laboratory.
+- [policy/credit_laboratory.md](policy/credit_laboratory.md): P2, MISO's collateral for virtual bids backtested as a risk model: method, results and limits (`evobots policy credit`).
 - [evobots_complete.md](evobots_complete.md): every document above woven into one record, part by part (built by `tools/build_complete_doc.py`).
 - [evobots_formal.md](evobots_formal.md): a formal, third-person account of the system: problem, market, data, models, methods, implementation and results (built by `tools/build_complete_doc.py --plan tools/formal_doc_plan.toml`).
