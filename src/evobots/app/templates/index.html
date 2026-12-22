@@ -1,7 +1,8 @@
 {# Home page, two modes.
    Local app (is_website false): endpoints GET /, POST /api/run, POST /api/refine,
    POST /api/stop, GET /api/status, GET /results, GET /download/*.
-   Website (is_website true, rendered once by tools/build_website.py): the same page; actions
+   Website (is_website true, rendered once by tools/build_website.py): the same page, plus links
+   to the website's Policy pages (website_pages); actions
    go to a Web Worker running evobots.web in Pyodide (static/site.js, static/worker.js).
    Explanations: docs/design_spec.md §15.2. No formulas here: every number is computed in Python. #}
 <!doctype html>
@@ -17,7 +18,7 @@
 <main class="single">
   <div class="top">
     <h1>evobots</h1>
-    <div class="actions"><a href="#results">Best bot</a></div>
+    <div class="actions">{% if is_website %}{% for title, url in website_pages or [] %}<a href="{{ url }}">{{ title }}</a>{% endfor %}{% endif %}<a href="#results">Best bot</a></div>
   </div>
   <p class="description">Evolves small, readable trading bots for virtual bidding at MISO's eight trading hubs, scores each on a training window and an unseen test year, and hands you the best one as a standalone Python file. Preview: simplified rules; costs are labelled estimates; not investment advice.</p>
   <p class="description" id="data-status">{{ data_status }}</p>

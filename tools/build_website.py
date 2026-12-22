@@ -18,8 +18,13 @@ notice of source and conditions (`data/bundled/`), and the page loads it at star
 it, the site starts on synthetic prices. Either way a visitor can load their own hub table,
 which never leaves their browser.
 
-Writes <output>/: index.html, static/, vendor/pyodide/, evobots_package.zip, evobots.zip,
-data/ (hub_prices.csv.gz and NOTICE.md, when allowed), VENDORED.md, .nojekyll.
+The site also carries the app's Policy pages (the "Policy" group of
+`src/evobots/app/pages.toml`), rendered once here from their committed results in
+`docs/data/policy/` with the app's own page template, as plain pages with relative links.
+
+Writes <output>/: index.html, policy/<name>/index.html, static/, vendor/pyodide/,
+evobots_package.zip, evobots.zip, data/ (hub_prices.csv.gz and NOTICE.md, when allowed),
+VENDORED.md, .nojekyll.
 """
 
 import argparse
@@ -34,6 +39,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPOSITORY_ROOT / "src"))
 import jinja2  # noqa: E402
 
+from evobots import service as bridge  # noqa: E402
 from evobots.config import load_data_settings  # noqa: E402
 from evobots.service import Service, app_zip_bytes  # noqa: E402
 
@@ -62,6 +68,8 @@ APP_DIRECTORY = REPOSITORY_ROOT / "src" / "evobots" / "app"
 BUNDLED_DIRECTORY = REPOSITORY_ROOT / "data" / "bundled"
 SITE_DATA_FILES = {"hub_prices.csv.gz": "store/hub_prices.csv.gz", "NOTICE.md": "NOTICE.md"}
 SITE_STATIC_FILES = ("theme.css", "site.js", "worker.js")
+# Groups of the app's navigation (pages.toml) that the website carries as static pages.
+WEBSITE_GROUPS = ("Policy",)
 
 
 def sha256_of(path):
@@ -115,17 +123,66 @@ def copy_site_data(output):
     return True
 
 
-def render_page(service):
-    environment = jinja2.Environment(
+def template_environment():
+    return jinja2.Environment(
         loader=jinja2.FileSystemLoader(APP_DIRECTORY / "templates"), autoescape=True
     )
-    return environment.get_template("index.html").render(
-        is_website=True,
-        sliders=service.slider_definitions(),
-        data_status="Loading …",
-        status={"message": "Loading Python in your browser …"},
-        results=None,
+
+
+def website_pages():
+    """[(group, [(title, app path)])] of the app pages the website carries (WEBSITE_GROUPS)."""
+    return [(group, items) for group, items in bridge.navigation() if group in WEBSITE_GROUPS]
+
+
+def site_path(app_path):
+    """The site-relative folder of an app page: /policy/credit -> policy/credit/."""
+    return app_path.strip("/") + "/"
+
+
+def render_page(service):
+    links = [(title, site_path(path)) for _, items in website_pages() for title, path in items]
+    return (
+        template_environment()
+        .get_template("index.html")
+        .render(
+            is_website=True,
+            website_pages=links,
+            sliders=service.slider_definitions(),
+            data_status="Loading …",
+            status={"message": "Loading Python in your browser …"},
+            results=None,
+        )
     )
+
+
+def render_static_pages(output):
+    """Write each page of website_pages() to <output>/<site path>/index.html.
+
+    Returns:
+        The site paths written.
+    """
+    template = template_environment().get_template("page.html")
+    written = []
+    for _, items in website_pages():
+        for _, app_path in items:
+            folder = site_path(app_path)
+            root = "../" * folder.count("/")
+            navigation = [("Start", [("Quick run", root)])] + [
+                (group, [(title, root + site_path(path)) for title, path in group_items])
+                for group, group_items in website_pages()
+            ]
+            group_name, page_name = app_path.strip("/").split("/")
+            html = template.render(
+                is_website=True,
+                root=root,
+                page=bridge.page(group_name, section_name=page_name),
+                navigation=navigation,
+                path=root + folder,
+            )
+            (output / folder).mkdir(parents=True, exist_ok=True)
+            (output / folder / "index.html").write_text(html, encoding="utf-8")
+            written.append(folder)
+    return written
 
 
 def main():
@@ -139,6 +196,7 @@ def main():
     (output / "vendor" / "pyodide").mkdir(parents=True)
     service = Service(is_synthetic=True)
     (output / "index.html").write_text(render_page(service), encoding="utf-8")
+    render_static_pages(output)
     for name in SITE_STATIC_FILES:
         shutil.copy(APP_DIRECTORY / "static" / name, output / "static" / name)
     for path in vendored_pyodide_files():
