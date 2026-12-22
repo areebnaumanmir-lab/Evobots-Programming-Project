@@ -34,8 +34,9 @@ The documentation follows the four Diátaxis kinds (`docs/design_spec.md` §14.2
 - [explanations/price_impact.md](explanations/price_impact.md): do our bids move prices? (O9).
 - [orfe_report/report.md](orfe_report/report.md) and [orfe_report/summary.md](orfe_report/summary.md): the ORFE write-up and its two-page summary.
 - [project_dossier.md](project_dossier.md): the whole project in one document, from the first idea to the results, with the decisions and how they were reached.
-- [policy_track_proposal.md](policy_track_proposal.md): a proposed public-policy track: the literature linking virtual trading to market rules, credit and consumers, and eight modules that use the simulator as a rules laboratory.
+- [policy_track_proposal.md](policy_track_proposal.md): a proposed public-policy track: the literature linking virtual trading to market rules, credit and consumers, and nine modules that use the simulator as a rules laboratory.
 - [policy/credit_laboratory.md](policy/credit_laboratory.md): P2, MISO's collateral for virtual bids backtested as a risk model: method, results and limits (`evobots policy credit`).
+- [policy/margin_dampeners.md](policy/margin_dampeners.md): P9, the EU's anti-procyclicality margin tools applied to MISO's collateral: do they keep coverage and remove the post-storm spikes? (`evobots policy margin`).
 - [policy/crowding.md](policy/crowding.md): P8, do AI traders picked by backtest on the same history fail together? Four populations over the unseen 2020–2025 period (`evobots policy crowding`).
 - [evobots_complete.md](evobots_complete.md): every document above woven into one record, part by part (built by `tools/build_complete_doc.py`).
 - [evobots_formal.md](evobots_formal.md): a formal, third-person account of the system: problem, market, data, models, methods, implementation and results (built by `tools/build_complete_doc.py --plan tools/formal_doc_plan.toml`).

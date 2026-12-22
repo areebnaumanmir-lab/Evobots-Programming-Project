@@ -25,7 +25,9 @@ FORMAL_REGISTER_RULES = {
     "a name or tool behind the writing": re.compile(
         r"\b(Claude|Anthropic|Areeb)\b|\bthe AI\b(?! Economist)|\bAI (system|assistant|model)s?\b"
     ),
-    "the working process": re.compile(r"\b(delegat\w*|briefing|check-ins?)\b", re.IGNORECASE),
+    "the working process": re.compile(
+        r"\b(delegat\w*\b(?! Regulation)|briefing|check-ins?\b)", re.IGNORECASE
+    ),
     "first or second person": re.compile(
         r"(?<![.\w])(I'm|I've|I'll|I'd|my|My|me|mine|myself|we|We|our|Our|ours|us|ourselves|"
         r"you|You|your|Your|yours|yourself)\b"
@@ -136,6 +138,8 @@ def test_register_rules_catch_the_voice_and_spare_quotations():
     assert register_breaches("Part I covers US gas; the R. I. McKay survey; I = INC.") == []
     assert register_breaches("Parts I and II; the AI Economist (a paper)") == []
     assert register_breaches("the AI wrote this") != []
+    assert register_breaches("Commission Delegated Regulation (EU) No 153/2013") == []
+    assert register_breaches("the choice was delegated in round 20") != []
     assert register_breaches("```\nwe keep this\n```\n> you may quote this") == []
 
 

@@ -1,6 +1,6 @@
 # Proposal: a public-policy track for evobots
 
-**Status:** proposal, 2026-12-21. **P2 is built** (round 43): [policy/credit_laboratory.md](policy/credit_laboratory.md). **P8 is built** (round 44): [policy/crowding.md](policy/crowding.md). The other modules are not built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
+**Status:** proposal, 2026-12-21. **P2 is built** (round 43): [policy/credit_laboratory.md](policy/credit_laboratory.md). **P8 is built** (round 44): [policy/crowding.md](policy/crowding.md). **P9 is built** (round 45): [policy/margin_dampeners.md](policy/margin_dampeners.md). The other modules are not built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
 
 ---
 
@@ -126,7 +126,7 @@ The project's headline result is already a data point for this literature. On th
 
 ---
 
-## 4. The proposal: eight modules, P1–P8
+## 4. The proposal: nine modules, P1–P9
 
 Each module reuses existing code wherever possible. **Effort:** S = a round or two, M = a milestone-sized round, L = several rounds.
 
@@ -256,6 +256,18 @@ Each module reuses existing code wherever possible. **Effort:** S = a round or t
   - the August 2007 quant meltdown (Khandani & Lo);
   - P2's finding that collateral breaches cluster in storms.
 - **Effort:** M.
+
+### P9. Margin dampeners: the EU's anti-procyclicality tools on MISO's collateral (added 2026-12-22)
+**Built in round 45:** [policy/margin_dampeners.md](policy/margin_dampeners.md); the app's **Policy → Margin dampeners** page.
+- **Question:** P2 found that a risk-based MPD covers 99 % but can multiply collateral within a month of a storm. Do the tools EU law requires of clearing houses (a drawable 25 % buffer, a 25 % stressed weight, a ten-year floor) keep the coverage and remove the spikes?
+- **Method:**
+  - each tool is applied to P2's daily risk-based MPD, beside the yearly reset, a fixed floor, and a ten-year yearly rule;
+  - each is measured by the Bank of England's peak-to-trough and n-day procyclicality measures, the call after each shock, and P2's coverage measures.
+- **Policy hook:**
+  - Commission Delegated Regulation (EU) No 153/2013, Article 28;
+  - the 2022 Nordic margin crisis;
+  - margin spirals (Brunnermeier & Pedersen).
+- **Effort:** S–M.
 
 ---
 

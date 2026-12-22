@@ -2101,11 +2101,164 @@ def crowding_page(title, description, data):
 POPULATION_ORDER = ("profit-ranked", "selected random", "diverse", "random")
 
 
+MARGIN_BASE = "Risk-based 99 %, daily (no dampener)"
+MARGIN_SLOW = "Ten-year 99 %, reset each May 1"
+MARGIN_CHART_RULES = (MARGIN_BASE, "(c) ten-year floor", MARGIN_SLOW, "MISO today")
+
+
+def margin_story(data):
+    """The "what happened" paragraph of the Margin dampeners page, written from its numbers."""
+    rules = {row["name"]: row for row in data["rules"]}
+    base, slow = rules[MARGIN_BASE], rules[MARGIN_SLOW]
+    uri = "Winter Storm Uri"
+
+    def call(name):
+        return rules[name]["procyclicality"]["storm_calls"].get(uri, float("nan"))
+
+    def extra_cost(name):
+        ratio = (
+            rules[name]["collateral_usd_per_mwh_of_limit"] / base["collateral_usd_per_mwh_of_limit"]
+        )
+        return f"{ratio - 1:+.0%}"
+
+    def cheaper_by(name):
+        ratio = (
+            rules[name]["collateral_usd_per_mwh_of_limit"] / base["collateral_usd_per_mwh_of_limit"]
+        )
+        return f"{1 - ratio:.0%}"
+
+    risk_based = [row for row in data["rules"] if row["coverage_level"] is not None]
+    uri_breaches = [row["periods"][uri]["breach_rate"] for row in risk_based]
+    base_cycle = base["procyclicality"]
+    sentences = [
+        f"With a daily risk-based MPD and no dampener, the collateral a trader must post was "
+        f"{call(MARGIN_BASE):.1f} times its pre-storm level five days after Winter Storm Uri; "
+        f"the largest 30-day call on a full-size trader was "
+        f"${base_cycle['largest_30_day_call_usd']:,.0f} ({base_cycle['largest_30_day_call_day']}).",
+        f"Of the EU's tools, the ten-year floor cut the call after Uri to "
+        f"{call('(c) ten-year floor'):.1f}× for {extra_cost('(c) ten-year floor')} collateral on "
+        f"average, and stressed weighting to {call('(b) 25 % stressed weight'):.1f}× for "
+        f"{extra_cost('(b) 25 % stressed weight')}.",
+        f"The 25 % buffer cut it only to {call('(a) 25 % buffer'):.1f}×, and refilling it added "
+        "a second call: its largest 30-day call was "
+        f"${rules['(a) 25 % buffer']['procyclicality']['largest_30_day_call_usd']:,.0f}.",
+        f"The steadiest rule that still covers 99 % is the same quantile over ten years, reset "
+        f"each May 1: {slow['breach_rate']:.2%} breaches, an MPD between "
+        f"${slow['mpd_usd_per_mwh']['min']:.0f} and ${slow['mpd_usd_per_mwh']['max']:.0f} in "
+        f"twenty years, and {cheaper_by(MARGIN_SLOW)} less collateral than the daily model.",
+        f"No risk-based rule stopped Uri: {min(uri_breaches):.0%}–{max(uri_breaches):.0%} of "
+        "trader-blocks breached under every one of them.",
+    ]
+    return " ".join(sentences)
+
+
+def margin_page(title, description, data):
+    """The Margin dampeners page (P9)."""
+    rows = []
+    for row in data["rules"]:
+        cycle = row["procyclicality"]
+        rows.append(
+            [
+                row["name"],
+                f"{row['breach_rate']:.2%}",
+                f"{row['share_failing_standard']:.0%}",
+                f"{row['mpd_usd_per_mwh']['mean']:.1f} ({row['mpd_usd_per_mwh']['min']:.0f}–"
+                f"{row['mpd_usd_per_mwh']['max']:.0f})",
+                f"{cycle['peak_to_trough']:.1f}",
+                f"{cycle['largest_rise']['5']:.1f}×",
+                f"{cycle['largest_rise']['30']:.1f}×",
+                f"{cycle['storm_calls'].get('Winter Storm Uri', float('nan')):.1f}×",
+                f"${cycle['largest_30_day_call_usd']:,.0f}",
+                f"{row['unsecured']['0']['usd_per_gwh_submitted']:,.0f}",
+                "yes" if row["is_efficient"] else "",
+            ]
+        )
+    rules = {row["name"]: row for row in data["rules"]}
+    chart_series = {
+        name: [(month, value) for month, value in rules[name]["monthly_peaks"]]
+        for name in MARGIN_CHART_RULES[1:]
+        if name in rules
+    }
+    events = list(rules[MARGIN_BASE]["procyclicality"]["storm_calls"])
+    sections = [
+        section("What happened", data["question"], "text", paragraphs=[margin_story(data)]),
+        section(
+            "Rules compared",
+            "Coverage (breaches of the 2-day collateral; traders failing the 99 % standard), "
+            "procyclicality (peak-to-trough; largest 5- and 30-day rise; the MPD five days after "
+            "Uri ÷ the day before it; the largest 30-day rise in a full-size trader's "
+            "collateral) and harm (unsecured loss per GWh). Efficient: no other rule is better "
+            "on breaches, 30-day rise and cost at once.",
+            "table",
+            headers=[
+                "Rule",
+                "Breaches",
+                "Failing standard",
+                "MPD mean (min–max), $/MWh",
+                "Peak ÷ trough",
+                "5-day rise",
+                "30-day rise",
+                "After Uri",
+                "Largest 30-day call",
+                "Unsecured $/GWh",
+                "Efficient",
+            ],
+            rows=rows,
+        ),
+        section(
+            "The MPD over twenty years",
+            "Highest MPD each month, $/MWh: black = "
+            + MARGIN_CHART_RULES[0]
+            + "; greys = "
+            + ", ".join(MARGIN_CHART_RULES[1:])
+            + ".",
+            "chart",
+            svg=charts.line_chart(
+                rules[MARGIN_BASE]["monthly_peaks"], MARGIN_BASE, unit="$", series=chart_series
+            ),
+        ),
+        section(
+            "Calls after each shock",
+            "The MPD five days after the shock window ÷ the MPD the day before it began.",
+            "table",
+            headers=["Rule"] + events,
+            rows=[
+                [row["name"]]
+                + [
+                    f"{row['procyclicality']['storm_calls'].get(event, float('nan')):.2f}×"
+                    for event in events
+                ]
+                for row in data["rules"]
+            ],
+        ),
+        section(
+            "How to read it",
+            " ".join(data["anchors"]),
+            "list",
+            items=data["assumptions"]
+            + [f"Population: {data['population']}; random seed {data['random_seed']}."],
+        ),
+        section(
+            "Computed",
+            f"{data.get('computed_on')} from {data['source']} by `evobots policy margin`. "
+            "Method: docs/policy/margin_dampeners.md.",
+            "text",
+            paragraphs=[],
+        ),
+    ]
+    return {"title": title, "description": description, "sections": sections}
+
+
 POLICY_PAGES = {
     "credit": (
         "Credit lab",
         "P2: MISO's collateral for virtual bids, backtested as a risk model.",
         "Run `uv run evobots policy credit` (about a minute on the hub data).",
+    ),
+    "margin": (
+        "Margin dampeners",
+        "P9: the EU's anti-procyclicality tools applied to MISO's collateral.",
+        "Run `uv run evobots policy margin` (about a minute on the hub data).",
     ),
     "crowding": (
         "Crowding",
@@ -2129,6 +2282,8 @@ def policy_page(section_name):
     data = json.loads(path.read_text(encoding="utf-8"))
     if section_name == "crowding":
         return crowding_page(title, description, data)
+    if section_name == "margin":
+        return margin_page(title, description, data)
     current = next(row for row in data["rules"] if row["is_current"])
     shell = current["unsecured"]["0"]
     references = [row for row in current.get("traders", []) if row["group"] == "reference"]

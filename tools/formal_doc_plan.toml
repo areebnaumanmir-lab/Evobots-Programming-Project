@@ -49,6 +49,7 @@ evobots is a system for the discovery and evaluation of trading strategies for v
 - **The statistical verdict.** Once the number of trials is accounted for, its record is not distinguishable from selection luck at the required confidence (deflated Sharpe ratio), and the probability of backtest overfitting across the archive is 0.76. The system therefore names it as the leading candidate rather than as a deployable strategy.
 - **Scale-up.** A strategy evolved on clustered representative locations retained its performance when re-scored on all 2,642 priced locations.
 - **Collateral policy.** Applied to twenty years of hub prices, MISO's $12/MWh collateral rule for virtual bids covered about 96 % of two-day exposures, short of the 99 % clearing-house standard. About half of all positions breached it in Winter Storms Uri and Elliott (Part XV).
+- **Margin procyclicality.** A risk-based collateral rule that covers 99 % of losses rose almost tenfold within five days of Winter Storm Uri. Of the anti-procyclicality tools in EU law, the ten-year floor halved that rise for 8 % more collateral, while a 25 % buffer barely changed it; a rule with ten years of memory reset once a year covered 99 % without the spikes (Part XV).
 - **Crowding.** Eighty trading algorithms selected by backtest on data to 2020 behaved as about one strategy in the five unseen years that followed: their daily results correlated +0.95, and all of them lost together in Winter Storm Elliott. A population kept diverse by the quality-diversity archive was about half as correlated and lost about one sixth as much (Part XV).
 - **Data.** MISO granted written permission (2026-11-06) for the use of its public trading data in the project. The system and its browser-based version run on that data.
 
@@ -744,19 +745,20 @@ bridge = "The quantities that remain estimated, unmeasured or open."
 # ----------------------------------------------------------------------------------------
 
 [[part]]
-title = "Part XV. Public policy: collateral and crowding"
+title = "Part XV. Public policy: collateral, margin and crowding"
 intro = """
 Every result of the system depends on MISO's rules: uplift, fees, collateral, the bid deadline and eligibility. Because those rules are implemented as tested code, with the dates on which each changed, the simulator can serve as a laboratory for the rules themselves. This part gives:
-- the literature that links virtual trading to market rules, credit and consumers, and eight proposed policy modules;
+- the literature that links virtual trading to market rules, credit and consumers, and nine proposed policy modules;
 - the first module built, P2: MISO's collateral for virtual bids, backtested as a risk model against the clearing-house standard of 99 % coverage;
-- the second, P8: whether trading algorithms selected by backtest on the same history converge and fail together;
-- the formulation of both.
+- P9: the anti-procyclicality margin tools of EU law, applied to that collateral;
+- P8: whether trading algorithms selected by backtest on the same history converge and fail together;
+- the formulation of each.
 """
 
 [[part.include]]
 source = "docs/policy_track_proposal.md"
 title = "The policy track: literature and proposed modules"
-bridge = "The research that connects virtual trading to public policy, what the system adds to it, and the modules P1–P8."
+bridge = "The research that connects virtual trading to public policy, what the system adds to it, and the modules P1–P9."
 
 [[part.include]]
 source = "docs/policy/credit_laboratory.md"
@@ -768,6 +770,17 @@ source = "docs/maths.md"
 section = "8. The public-policy track"
 title = "Formulation §8: collateral as a risk model"
 bridge = "Exposure blocks, breaches, unsecured losses, the risk-based MPD, the shortfall test and the frontier, with a worked example."
+
+[[part.include]]
+source = "docs/policy/margin_dampeners.md"
+title = "Margin dampeners (P9)"
+bridge = "The anti-procyclicality tools that EU law requires of clearing houses, applied to MISO's collateral: method, results over twenty years, and limits."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "10. Margin dampeners"
+title = "Formulation §10: margin dampeners"
+bridge = "The buffer, the stressed weight, the ten-year floor, the ten-year yearly rule and the procyclicality measures, with a worked example."
 
 [[part.include]]
 source = "docs/policy/crowding.md"

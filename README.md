@@ -75,6 +75,7 @@ A single-file engine (`dist/evobots-<version>-<os>.pyz`, code and dependencies, 
 - `docs/evobots_complete.md`: every document of the project woven into one record, from the first idea to the results.
 - `docs/evobots_formal.md`: a formal, third-person account of the system, from the problem and the data to the methods and the results.
 - `docs/policy/crowding.md`: do trading algorithms picked by backtest on the same history fail together? (`evobots policy crowding`, and the app's Policy → Crowding page).
+- `docs/policy/margin_dampeners.md`: the EU's anti-procyclicality margin tools tested on MISO's collateral (`evobots policy margin`, and the app's Policy → Margin dampeners page).
 - `docs/policy/credit_laboratory.md`: the public-policy track's first module: does MISO's collateral for virtual bids cover the losses it should? (`evobots policy credit`, and the app's Policy → Credit lab page).
 - `docs/tutorial.md`: every step, from install to paper trading.
 - `docs/orfe_report/report.md` and `summary.md`: the write-up and its two-page summary.

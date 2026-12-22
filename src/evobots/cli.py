@@ -185,6 +185,13 @@ def main(argv=None):
     credit.add_argument("--run", type=Path, help="also include this run's archive elites")
     credit.add_argument("--output", type=Path, default=Path("docs/data/policy/credit.json"))
     credit.add_argument("--demo", action="store_true", help="synthetic demo data")
+    margin = policy_commands.add_parser(
+        "margin", help="P9: the EU's anti-procyclicality margin tools on MISO's collateral"
+    )
+    margin.add_argument("--random", type=int, default=200, help="random traders in the population")
+    margin.add_argument("--seed", type=int, default=1)
+    margin.add_argument("--output", type=Path, default=Path("docs/data/policy/margin.json"))
+    margin.add_argument("--demo", action="store_true", help="synthetic demo data")
     crowding = policy_commands.add_parser(
         "crowding", help="P8: do traders picked by backtest on the same history fail together?"
     )
@@ -420,6 +427,8 @@ def run_policy(arguments):
 
     if arguments.policy_command == "crowding":
         return run_crowding(arguments)
+    if arguments.policy_command == "margin":
+        return run_margin(arguments)
     from evobots.policy.credit_laboratory import run_credit_laboratory
 
     evaluator = evaluator_for(arguments.demo)
@@ -439,6 +448,30 @@ def run_policy(arguments):
         f"unsecured loss ${current['unsecured']['0']['usd_per_year']:,.0f} a year "
         "for the population"
     )
+    return 0
+
+
+def run_margin(arguments):
+    """`policy margin`: the margin-dampener study and its summary JSON."""
+    import json
+
+    from evobots.policy.margin_dampeners import run_margin_study
+
+    study = run_margin_study(evaluator_for(arguments.demo), arguments.random, arguments.seed)
+    study["computed_on"] = datetime.date.today().isoformat()
+    arguments.output.parent.mkdir(parents=True, exist_ok=True)
+    arguments.output.write_text(
+        json.dumps(study, indent=1, default=float, allow_nan=True) + "\n", encoding="utf-8"
+    )
+    print(f"wrote {arguments.output}: {study['study']['first_day']} → {study['study']['last_day']}")
+    for row in study["rules"]:
+        cycle = row["procyclicality"]
+        print(
+            f"{row['name']:38} breaches {row['breach_rate']:6.2%}  "
+            f"30-day rise {cycle['largest_rise']['30']:5.1f}x  "
+            f"peak/trough {cycle['peak_to_trough']:5.1f}  "
+            f"mean MPD ${row['mpd_usd_per_mwh']['mean']:6.1f}"
+        )
     return 0
 
 

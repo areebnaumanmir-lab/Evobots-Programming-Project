@@ -75,7 +75,7 @@ The project's dictionary: one word per idea (`docs/design_spec.md` §14.1). Code
 
 | Term | Meaning |
 |---|---|
-| policy track | the modules P1–P8 that use the simulator as a laboratory for market rules (`docs/policy_track_proposal.md`) |
+| policy track | the modules P1–P9 that use the simulator as a laboratory for market rules (`docs/policy_track_proposal.md`) |
 | exposure block | VMEW consecutive days of a trader's history, the span its collateral covers in the credit laboratory (P2) |
 | collateral breach | an exposure block whose loss exceeds the collateral the rule asked for |
 | clearing-house standard | margin covering at least 99 % of exposures (CPMI-IOSCO PFMI Principle 6; 17 CFR §39.13); the credit laboratory's yardstick, which MISO is not bound by |
@@ -88,3 +88,7 @@ The project's dictionary: one word per idea (`docs/design_spec.md` §14.1). Code
 | effective independent strategies | the participation ratio (Σλ)²/Σλ² of the eigenvalues of a population's P&L correlation matrix: how many uncorrelated strategies it behaves like |
 | co-crash | a day that is among the worst 1 % of days for many traders at once |
 | profit-ranked population | the traders with the best backtests on the same window, one per behaviour: what competing firms deploy when each picks its best backtest |
+| procyclicality measures | the peak-to-trough ratio of a margin over a period, and its largest n-day rise (Murphy, Vasios & Vause 2014) |
+| anti-procyclicality tools | the three margin tools of EU Regulation 153/2013, Article 28(1): a drawable 25 % buffer, at least 25 % weight on stressed observations, and a ten-year-lookback floor |
+| margin buffer | extra margin held in calm times and drawn down when the model margin rises, so the charged margin rises less |
+| margin call | an increase in the collateral a participant must post, here measured over 30 days for a full-size trader |

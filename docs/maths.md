@@ -407,3 +407,22 @@ Results: [policy/crowding.md](policy/crowding.md), computed by `evobots policy c
 - **Inference:** the difference D = measure(profit-ranked) − measure(archive) is recomputed on stationary-bootstrap resamples of the test days. Both populations use the same resampled days, with the Politis–White mean block length on the populations' mean P&L. The 5th and 95th percentiles of D give the 90 % interval.
 - **Worked example** (the module doctest): four identical traders and one mirror image give N_eff = 25/25 = 1, so N_eff / N_a = 0.2, and herding |4 − 1| / 5 = 0.6.
 - **Function:** `evobots.policy.crowding`. **Tests:** `tests/test_crowding.py::test_identical_traders_are_fully_crowded`, `::test_independent_traders_are_not`, `::test_half_long_half_short_every_day_is_no_herding`, `::test_simultaneous_breach_counts_collateral_breaches_in_one_block`, `::test_bootstrap_separates_crowded_from_independent`.
+
+## 10. Margin dampeners (P9)
+
+Results: [policy/margin_dampeners.md](policy/margin_dampeners.md), computed by `evobots policy margin` into [data/policy/margin.json](data/policy/margin.json).
+
+- **Base model:** B_d = max(floor, max_j Q_0.99(S_j over blocks ending d − 6 − 364 … d − 6) / W), the daily risk-based MPD of §8. A rule's `lookback_days` sets the window: 365 here, 3,650 for the ten-year rules.
+- **(a) Buffer** (Article 28(1)(a)): M_d = max(B_d, min((1 + b)·B_d, g·M_{d−1})), with b = 0.25 and g = (1 + b)^{1/30}. The buffer absorbs a rise until M_d reaches B_d, then refills by at most g per day.
+- **(b) Stressed weighting** (Article 28(1)(b)): M_d = (1 − w)·B_d + w·max_{t≤d} B_t, with w = 0.25.
+- **(c) Ten-year floor** (Article 28(1)(c)): M_d = max(B_d, B_d^{10y}), with B^{10y} the same quantile over ten years of visible blocks.
+- **Ten-year yearly rule:** the §8 yearly reset with the estimation window April 1 of year Y − 10 to March 31 of year Y, applied May 1 of year Y to April 30 of year Y + 1.
+- **Peak-to-trough:** max_d M_d / min_d M_d.
+- **n-day procyclicality:** max_d M_d / M_{d−n}, for n = 1, 5 and 30.
+- **Call after a shock** [f, l]: M_{l+5} / M_{f−1}.
+- **Largest 30-day call:** 936 MWh × W × max_d (M_d − M_{d−30}), in USD for a full-size trader.
+- **Frontier:** a rule is efficient when no other rule has a lower or equal breach rate, largest 30-day rise and collateral per MWh of limit, with at least one strictly lower.
+- **Worked example** (the module doctest):
+  - **Buffer:** a base of 10, 10, 30, 30, 30 with a 2-day refill gives 12.5, 12.5, 30, 33.54 and 37.5. The rise is absorbed in part, then the buffer refills.
+  - **Stressed weighting:** a base of 10, 30, 10, 10 gives 10, 30, 15 and 15.
+- **Function:** `evobots.policy.margin_dampeners`. **Tests:** `tests/test_margin_dampeners.py::test_buffer_absorbs_a_small_rise_and_only_part_of_a_large_one`, `::test_stressed_weight_and_floor`, `::test_procyclicality_measures_by_hand`, `::test_every_dampened_margin_is_point_in_time`, `::test_the_ten_year_yearly_rule_resets_only_on_may_first`.

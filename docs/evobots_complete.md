@@ -157,6 +157,9 @@ evobots evolves small, readable trading programs for virtual bidding in MISO, th
   - [Policy track P2: the credit laboratory](#policy-track-p2-the-credit-laboratory)
   - [Maths §8: collateral as a risk model (P2)](#maths-8-collateral-as-a-risk-model-p2)
   - [Round 43: the credit-policy laboratory (P2)](#round-43-the-credit-policy-laboratory-p2)
+  - [Policy track P9: margin dampeners](#policy-track-p9-margin-dampeners)
+  - [Maths §10: margin dampeners (P9)](#maths-10-margin-dampeners-p9)
+  - [Round 45: margin dampeners (P9), the EU's anti-procyclicality tools on MISO's collateral](#round-45-margin-dampeners-p9-the-eus-anti-procyclicality-tools-on-misos-collateral)
   - [Policy track P8: crowding](#policy-track-p8-crowding)
   - [Maths §9: crowding measures (P8)](#maths-9-crowding-measures-p8)
   - [Round 44: crowding (P8), do AI traders picked on the same history fail together?](#round-44-crowding-p8-do-ai-traders-picked-on-the-same-history-fail-together)
@@ -326,6 +329,7 @@ A single-file engine (`dist/evobots-<version>-<os>.pyz`, code and dependencies, 
 - `docs/evobots_complete.md`: every document of the project woven into one record, from the first idea to the results.
 - `docs/evobots_formal.md`: a formal, third-person account of the system, from the problem and the data to the methods and the results.
 - `docs/policy/crowding.md`: do trading algorithms picked by backtest on the same history fail together? (`evobots policy crowding`, and the app's Policy → Crowding page).
+- `docs/policy/margin_dampeners.md`: the EU's anti-procyclicality margin tools tested on MISO's collateral (`evobots policy margin`, and the app's Policy → Margin dampeners page).
 - `docs/policy/credit_laboratory.md`: the public-policy track's first module: does MISO's collateral for virtual bids cover the losses it should? (`evobots policy credit`, and the app's Policy → Credit lab page).
 - `docs/tutorial.md`: every step, from install to paper trading.
 - `docs/orfe_report/report.md` and `summary.md`: the write-up and its two-page summary.
@@ -7805,7 +7809,8 @@ Columns:
 
 | Date | Round | Commit | What changed | Why | Files | Decision |
 |---|---|---|---|---|---|---|
-| 2026-12-21 | [round 44](#round-44-crowding-p8-do-ai-traders-picked-on-the-same-history-fail-together) | this commit | P8, crowding: `evobots.policy.crowding` compares four equal populations from one run that saw data only to 2020 (profit-ranked, selected random with no shared ancestors, the MAP-Elites archive, random) over the unseen 2020-03-29 → 2025-09-21: P&L correlation, independent strategies, herding, co-crash, co-breach, tail concentration, bootstrap intervals for two contrasts, shocks; `evobots run --last-day`; `LineageStore.best_on_window`; `evobots policy crowding`; the app's Policy → Crowding page. Run R201 (30,000 traders): profit-ranked +0.954 correlation, 1.1 independent strategies, herding 0.98, all lost in Elliott (−$33.2M); selected random +0.879; archive +0.438 (−$5.4M in Elliott) | integrate market-stability policy, starting with crowding | `src/evobots/policy/crowding.py`, `src/evobots/qd/lineage.py`, `src/evobots/cli.py`, `src/evobots/pages.py`, `src/evobots/service.py`, `src/evobots/app/pages.toml`, `tests/test_crowding.py`, `tests/test_app_pages.py`, `docs/data/policy/crowding.json`, `docs/policy/crowding.md`, `docs/maths.md`, `docs/glossary.md`, `docs/policy_track_proposal.md`, `docs/rounds/round44_policy_crowding.md`, `docs/index.md`, `README.md`, `tools/complete_doc_plan.toml`, `tools/formal_doc_plan.toml`, `docs/evobots_complete.md`, `docs/evobots_formal.md` | selection/test split, one trader per behaviour, the selected-random control and equal sizes: in the round doc |
+| 2026-12-22 | [round 45](#round-45-margin-dampeners-p9-the-eus-anti-procyclicality-tools-on-misos-collateral) | this commit | P9, margin dampeners: `evobots.policy.margin_dampeners` applies the three anti-procyclicality tools of EU Regulation 153/2013, Article 28(1) (a drawable 25 % buffer, a 25 % stressed weight, a ten-year floor, and buffer + floor) to P2's daily risk-based MPD, beside today's $12 floor, a fixed $48 floor, the yearly reset and a ten-year yearly rule; peak-to-trough and n-day procyclicality (Murphy, Vasios & Vause 2014), the call after each shock, the largest 30-day call, P2's coverage measures and a three-way frontier; `CollateralRule.lookback_days` (default unchanged); `evobots policy margin`; the app's Policy → Margin dampeners page. Results: the daily model's MPD was 9.8× its pre-storm level five days after Uri; the ten-year floor cuts it to 5.5× for +8 % collateral; the buffer only to 7.9× and its refill adds a larger second call; ten years of memory reset each May 1 covers 99.57 % with an MPD of $23–$40 and 27 % less collateral | build the margin module | `src/evobots/policy/margin_dampeners.py`, `src/evobots/policy/credit_laboratory.py`, `src/evobots/cli.py`, `src/evobots/pages.py`, `src/evobots/service.py`, `src/evobots/app/pages.toml`, `tests/test_margin_dampeners.py`, `tests/test_app_pages.py`, `docs/data/policy/margin.json`, `docs/policy/margin_dampeners.md`, `docs/maths.md`, `docs/glossary.md`, `docs/policy_track_proposal.md`, `docs/rounds/round45_policy_margin_dampeners.md`, `docs/index.md`, `README.md`, `tools/complete_doc_plan.toml`, `tools/formal_doc_plan.toml`, `docs/evobots_complete.md`, `docs/evobots_formal.md` | the base model, the tools' simplifications and the ten-year yearly rule: in the round doc |
+| 2026-12-21 | [round 44](#round-44-crowding-p8-do-ai-traders-picked-on-the-same-history-fail-together) | `af25356` | P8, crowding: `evobots.policy.crowding` compares four equal populations from one run that saw data only to 2020 (profit-ranked, selected random with no shared ancestors, the MAP-Elites archive, random) over the unseen 2020-03-29 → 2025-09-21: P&L correlation, independent strategies, herding, co-crash, co-breach, tail concentration, bootstrap intervals for two contrasts, shocks; `evobots run --last-day`; `LineageStore.best_on_window`; `evobots policy crowding`; the app's Policy → Crowding page. Run R201 (30,000 traders): profit-ranked +0.954 correlation, 1.1 independent strategies, herding 0.98, all lost in Elliott (−$33.2M); selected random +0.879; archive +0.438 (−$5.4M in Elliott) | integrate market-stability policy, starting with crowding | `src/evobots/policy/crowding.py`, `src/evobots/qd/lineage.py`, `src/evobots/cli.py`, `src/evobots/pages.py`, `src/evobots/service.py`, `src/evobots/app/pages.toml`, `tests/test_crowding.py`, `tests/test_app_pages.py`, `docs/data/policy/crowding.json`, `docs/policy/crowding.md`, `docs/maths.md`, `docs/glossary.md`, `docs/policy_track_proposal.md`, `docs/rounds/round44_policy_crowding.md`, `docs/index.md`, `README.md`, `tools/complete_doc_plan.toml`, `tools/formal_doc_plan.toml`, `docs/evobots_complete.md`, `docs/evobots_formal.md` | selection/test split, one trader per behaviour, the selected-random control and equal sizes: in the round doc |
 | 2026-12-21 | [round 43](#round-43-the-credit-policy-laboratory-p2) | `bdf4808` | O5's Acerbi–Székely test fixed: the p-value is now one-sided in the right direction (the share of simulated Z₂ at least as large; small = tail under-forecast), the docstring's sign corrected, and days with an infinite or non-positive forecast ES left out (they had made about three-quarters of EVT's simulated statistics NaN in 2019–2021); `risk.json` regenerated (breach, Kupiec and Christoffersen values unchanged; the statistic key renamed `acerbi_szekely_statistic`, with the days used); the Risk page shows Z₂; a known-answer test; the credit laboratory now uses the function directly (results unchanged). Corrected readings: the empirical estimator's tail is already too light in 2019–2021 (p 0.04); GARCH-filtered HS under-forecasts in every period; EVT still passes every test in 2019–2021 | the test read backwards: an under-forecast tail showed p ≈ 1, which the page presented as a pass | `src/evobots/orfe/risk.py`, `src/evobots/pages.py`, `src/evobots/policy/credit_laboratory.py`, `tests/test_orfe.py`, `docs/data/orfe/risk.json`, `docs/data/policy/credit.json`, `docs/maths.md`, `docs/orfe_report/report.md`, `docs/orfe_report/summary.md`, `docs/project_dossier.md`, `docs/rounds/round43_policy_credit_laboratory.md`, `docs/evobots_complete.md`, `docs/evobots_formal.md` | – |
 | 2026-12-21 | [round 43](#round-43-the-credit-policy-laboratory-p2) | `810e74c` | P2, the credit-policy laboratory: `evobots.policy.credit_laboratory` (collateral rules, exposure blocks, a point-in-time risk-based MPD, Kupiec/Christoffersen/Acerbi–Székely backtests against the 99 % clearing-house standard, unsecured losses with and without $1M of other capital, a population of 16 single-hub positions, the founders and 200 random traders, the frontier); `evobots policy credit`; the app's Policy → Credit lab page; results on the hub data 2006-05-01 → 2025-09-21: today's rule breaches 3.62 % of trader-blocks, about half in Uri and Elliott; write-up, maths §8, glossary | the proposal's P2, asked for | `src/evobots/policy/`, `src/evobots/cli.py`, `src/evobots/pages.py`, `src/evobots/service.py`, `src/evobots/app/server.py`, `src/evobots/app/pages.toml`, `tests/test_credit_laboratory.py`, `tests/test_app_pages.py`, `docs/data/policy/credit.json`, `docs/policy/credit_laboratory.md`, `docs/maths.md`, `docs/glossary.md`, `docs/rounds/round43_policy_credit_laboratory.md`, `docs/policy_track_proposal.md`, `docs/index.md`, `README.md`, `tools/complete_doc_plan.toml`, `tools/formal_doc_plan.toml`, `docs/evobots_complete.md`, `docs/evobots_formal.md` | yardstick, thin-entity and partial-equilibrium choices in the round doc; O5's ES-test p-value direction flagged, not changed |
 | 2026-12-21 | [round 42](#round-42-misos-written-permission-and-real-data-in-every-download) | `049ec70` | `docs/policy_track_proposal.md`: a proposed public-policy track. Literature read and cited (Jha & Wolak 2023; Mercadal 2022, read in full: MISO's April 2011 RSG change for virtuals, $1.8 → $0.3/MWh; Birge et al. 2018; FERC Orders 741, 809, 841, 844, 895; the PJM UTC uplift order; GreenHat; Uri defaults; agent-based and AI rule design; algorithmic collusion; storage, congestion and open data), what the project adds, and seven modules P1–P7 (limits to arbitrage by uplift regime, collateral backtested as a risk model, rule red-teaming with QD search, convergence and emissions, a storage atlas, a pre-registered transmission baseline, an open-data memo) with order, code plan and limits. Nothing implemented | a request to connect the project to public policy | `docs/policy_track_proposal.md`, `docs/index.md`, `tools/complete_doc_plan.toml`, `docs/evobots_complete.md`, `docs/verify_register.md`, `docs/data/verify_markers.csv` | proposal only; implementing any module needs a decision |
@@ -8036,9 +8041,9 @@ The part ends with the limitations and with a map for an outside reviewer: where
 
 ## Proposal: a public-policy track
 
-> **Source:** `docs/policy_track_proposal.md`. Where the project meets public policy: the literature that connects virtual trading to market rules, credit and consumers, and eight proposed modules that turn the simulator into a rules laboratory.
+> **Source:** `docs/policy_track_proposal.md`. Where the project meets public policy: the literature that connects virtual trading to market rules, credit and consumers, and nine proposed modules that turn the simulator into a rules laboratory.
 
-**Status:** proposal, 2026-12-21. **P2 is built** (round 43): [policy/credit_laboratory.md](#policy-track-p2-the-credit-laboratory). **P8 is built** (round 44): [policy/crowding.md](#policy-track-p8-crowding). The other modules are not built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
+**Status:** proposal, 2026-12-21. **P2 is built** (round 43): [policy/credit_laboratory.md](#policy-track-p2-the-credit-laboratory). **P8 is built** (round 44): [policy/crowding.md](#policy-track-p8-crowding). **P9 is built** (round 45): [policy/margin_dampeners.md](#policy-track-p9-margin-dampeners). The other modules are not built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
 
 ---
 
@@ -8164,7 +8169,7 @@ The project's headline result is already a data point for this literature. On th
 
 ---
 
-### 4. The proposal: eight modules, P1–P8
+### 4. The proposal: nine modules, P1–P9
 
 Each module reuses existing code wherever possible. **Effort:** S = a round or two, M = a milestone-sized round, L = several rounds.
 
@@ -8294,6 +8299,18 @@ Each module reuses existing code wherever possible. **Effort:** S = a round or t
   - the August 2007 quant meltdown (Khandani & Lo);
   - P2's finding that collateral breaches cluster in storms.
 - **Effort:** M.
+
+#### P9. Margin dampeners: the EU's anti-procyclicality tools on MISO's collateral (added 2026-12-22)
+**Built in round 45:** [policy/margin_dampeners.md](#policy-track-p9-margin-dampeners); the app's **Policy → Margin dampeners** page.
+- **Question:** P2 found that a risk-based MPD covers 99 % but can multiply collateral within a month of a storm. Do the tools EU law requires of clearing houses (a drawable 25 % buffer, a 25 % stressed weight, a ten-year floor) keep the coverage and remove the spikes?
+- **Method:**
+  - each tool is applied to P2's daily risk-based MPD, beside the yearly reset, a fixed floor, and a ten-year yearly rule;
+  - each is measured by the Bank of England's peak-to-trough and n-day procyclicality measures, the call after each shock, and P2's coverage measures.
+- **Policy hook:**
+  - Commission Delegated Regulation (EU) No 153/2013, Article 28;
+  - the 2022 Nordic margin crisis;
+  - margin spirals (Brunnermeier & Pedersen).
+- **Effort:** S–M.
 
 ---
 
@@ -8618,6 +8635,204 @@ Under today's rule ($12 × 2 days), 3.62 % of 364,567 trader-blocks lost more th
   - the sealed year is refused;
   - the synthetic study and the command run.
 - **The module's doctests;** the app page (and its 404) in `tests/test_app_pages.py`; naming; the fast suite.
+
+## Policy track P9: margin dampeners
+
+> **Source:** `docs/policy/margin_dampeners.md`. The EU's anti-procyclicality tools applied to MISO's collateral: do they keep 99 % coverage and remove the spikes after storms?
+
+**Status:** built in round 45 (2026-12-22) as a module of the policy track ([policy_track_proposal.md](#proposal-a-public-policy-track) §4, P9).
+- **Reproduce:** `uv run evobots policy margin` (about 40 seconds on the hub data). It writes [data/policy/margin.json](data/policy/margin.json), which the app shows under **Policy → Margin dampeners**.
+- **Code:** `src/evobots/policy/margin_dampeners.py`. **Formulas:** [maths.md §10](#maths-10-margin-dampeners-p9). **Tests:** `tests/test_margin_dampeners.py`.
+
+---
+
+### 1. The question
+
+The credit laboratory (P2, [credit_laboratory.md](#policy-track-p2-the-credit-laboratory)) found that a risk-based MPD meets the 99 % coverage standard but can multiply what a trader must post within a month, usually just after losses. That is procyclicality:
+- **The mechanism:** margin rises when traders can least afford it. That feeds the margin spirals of Brunnermeier & Pedersen.
+- **The precedent:** in 2022, collateral at Nasdaq Clearing's Nordic power market rose from about SEK 25 billion to 180 billion, and Sweden and Finland offered state guarantees to utilities.
+
+EU law requires clearing houses to use at least one of three tools against it (Commission Delegated Regulation (EU) No 153/2013, Article 28(1)):
+- **(a) a margin buffer** of at least 25 %, which can be drawn down when margins rise;
+- **(b) at least 25 % weight** on stressed observations;
+- **(c) a floor** at the margin a ten-year lookback gives.
+
+**The question:** do these tools keep the coverage and remove the spikes in MISO's virtual market?
+
+---
+
+### 2. Design
+
+- **The base model** is P2's risk-based MPD, updated daily. It is the 99th-percentile 2-day loss per MWh of the riskiest single-hub, single-direction position over the trailing 365 visible days (to D − 6), never below $12.
+- **The tools,** applied to it ([maths.md §10](#maths-10-margin-dampeners-p9)):
+  - **(a) buffer:** the charged MPD is max(base, min(1.25 × base, yesterday's × g)). The buffer absorbs a rise until it is used up, then refills over about 30 days. The refill rate is an assumption; the regulation leaves it to the clearing house.
+  - **(b) stressed weighting:** 0.75 × base + 0.25 × the highest base so far, standing in for a quarter weight on the worst year visible on that day.
+  - **(c) ten-year floor:** max(base, the same quantile over ten years of visible days).
+  - **(a) + (c):** the buffer on top of the floor.
+- **The comparison rules:**
+  - today's $12 floor;
+  - P2's yearly reset with one year of memory, the tariff's cadence;
+  - a fixed $48 floor. P2 found it the best fixed floor, but chose it with hindsight of all twenty years;
+  - its point-in-time counterpart, the **ten-year 99 % reset each May 1**: the same quantile over the previous ten years, set once a year.
+- **Measures** (Murphy, Vasios & Vause, Bank of England Financial Stability Paper 29, 2014):
+  - **peak-to-trough ratio** of the MPD;
+  - **largest n-day rise,** n = 1, 5 and 30;
+  - **the call after each shock:** the MPD five days after the window ends, divided by the MPD the day before it began;
+  - **the largest 30-day rise in dollars** in what a full-size trader (936 MWh a day) must post;
+  - **P2's coverage measures:** breach rate, traders failing the 99 % standard, unsecured loss and cost.
+- **Population and period:** P2's: 16 single-hub positions, the 7 founders and 200 random traders, 2006-05-01 → 2025-09-21. Every rule is point in time: its MPD on a day uses only prices visible by then.
+
+---
+
+### 3. Results (obs., `docs/data/policy/margin.json`, computed 2026-12-22)
+
+#### 3.1 The rules compared
+
+| Rule | Breaches | Traders failing the standard | MPD $/MWh: mean (min–max) | Collateral per MWh of limit | Peak ÷ trough | Largest 5-day rise | Largest 30-day rise | After Uri | Largest 30-day call (full-size trader) | Unsecured $/GWh | Efficient |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| MISO today | 3.62% | 85% | 12.0 (12.0–12.0) | $24.0 | 1.0 | 1.0× | 1.0× | 1.00× | $0 | 275 | yes |
+| Floor $48 (hindsight) | 0.19% | 4% | 48.0 (48.0–48.0) | $96.0 | 1.0 | 1.0× | 1.0× | 1.00× | $0 | 71 | yes |
+| Risk-based 99 %, reset each May 1 | 0.51% | 11% | 49.2 (17.0–188.5) | $100.5 | 11.1 | 8.0× | 8.0× | 1.00× | $308,828 (2021-05-01) | 113 |  |
+| **Ten-year 99 %, reset each May 1** | **0.43%** | 10% | **32.4 (23.4–39.7)** | **$64.7** | **1.7** | **1.2×** | **1.2×** | 1.00× | $9,650 (2019-05-01) | 97 | yes |
+| Risk-based 99 %, daily (no dampener) | 0.45% | 10% | 43.5 (14.4–188.5) | $88.7 | 13.1 | 9.8× | 9.8× | 9.82× | $317,030 (2021-02-23) | 106 |  |
+| (a) 25 % buffer | 0.31% | 6% | 53.7 (17.9–235.7) | $109.5 | 13.1 | 8.0× | 9.6× | 7.92× | $388,632 (2021-03-23) | 92 |  |
+| (b) 25 % stressed weight | 0.24% | 4% | 56.6 (22.1–188.5) | $116.6 | 8.5 | 5.0× | 5.0× | 5.03× | $282,827 (2021-02-23) | 73 |  |
+| (c) ten-year floor | 0.29% | 6% | 46.9 (26.2–188.5) | $95.4 | 7.2 | 5.5× | 5.5× | 5.52× | $289,015 (2021-02-23) | 88 | yes |
+| (a) + (c) | 0.20% | 2% | 58.2 (32.7–235.7) | $118.1 | 7.2 | 4.5× | 5.4× | 4.45× | $354,754 (2021-03-23) | 75 |  |
+
+"Efficient": no other rule is better on breaches, largest 30-day rise and collateral at once.
+
+#### 3.2 In the storms: share of trader-blocks breaching
+
+| Rule | Uri | Elliott | Polar vortex | 2022 gas spike |
+|---|---|---|---|---|
+| MISO today | 50% | 50% | 38% | 10.3% |
+| Floor $48 (hindsight) | 37% | 22% | 25% | 0.3% |
+| Risk-based 99 %, reset each May 1 | 48% | 45% | 36% | 3.5% |
+| Ten-year 99 %, reset each May 1 | 44% | 24% | 35% | 0.7% |
+| Risk-based 99 %, daily (no dampener) | 49% | 23% | 38% | 1.9% |
+| (a) 25 % buffer | 48% | 22% | 37% | 1.2% |
+| (b) 25 % stressed weight | 41% | 19% | 35% | 0.1% |
+| (c) ten-year floor | 44% | 23% | 35% | 0.7% |
+| (a) + (c) | 38% | 22% | 32% | 0.4% |
+
+#### 3.3 Findings
+
+1. **An undampened risk-based MPD calls for collateral right after the storm.**
+   - Five days after Winter Storm Uri, the daily model's MPD was 9.8 times its level the day before the storm.
+   - A full-size trader had to post $317,030 more within 30 days, while it was absorbing its storm losses. That is the procyclical pattern the EU's rule targets.
+2. **The ten-year floor and stressed weighting halve the spike.**
+   - They cut the call after Uri to 5.5× and 5.0×, and the peak-to-trough ratio from 13.1 to 7.2 and 8.5. They also lower breaches (0.29 % and 0.24 %).
+   - The ten-year floor costs only 8 % more collateral on average than the daily model; stressed weighting costs 31 % more.
+3. **The 25 % buffer is too small for this market, and its refill adds a second call.**
+   - It cut the call after Uri only from 9.8× to 7.9×. A buffer sized for financial markets, where margins move by tens of percent, cannot absorb a tenfold move.
+   - Once used up, it refills on top of an already high margin. Its largest 30-day call, $388,632, was larger than the undampened model's.
+4. **The steadiest rule that still covers 99 % is the slowest: ten years of memory, reset once a year.**
+   - It breaches 0.43 % of blocks and keeps the MPD between $23 and $40 for twenty years (peak-to-trough 1.7).
+   - It asks for 27 % less collateral than the daily model and beats it on all three counts at once.
+   - It is the tariff's own cadence (a yearly reset) with a long memory instead of one year. With one year of memory, the yearly reset jumped 8× on 2021-05-01, two and a half months after Uri.
+5. **No margin rule stops a storm.**
+   - Under every risk-based rule, 38–49 % of trader-blocks breached in Uri.
+   - The hindsight $48 floor breaches fewer blocks in total (0.19 %) but still 37 % in Uri.
+   - Storm losses are a question of capital, which P2 found MISO's $1M net-worth rule covers at hub scale, not of margin.
+
+---
+
+### 4. What it means for policy
+
+- **MISO's current problem is coverage, not procyclicality.** Its fixed $12 MPD never spikes, but it breaches 3.62 % of blocks (P2).
+- **If MISO moved to a risk-based MPD, the design would matter more than the dampener.**
+  - A long memory with a yearly reset gives 99 % coverage with almost no procyclicality, and at lower cost than a daily model.
+  - A daily one-year model spikes after storms.
+- **Tools calibrated on financial markets may be mis-sized for power markets.**
+  - The EU's 25 % buffer is built for margins that move by tens of percent. Power-market tail risk moves tenfold in a week of extreme weather.
+  - The buffer's refill rule decides whether it creates a second call. This bears on the 2022 energy-margin episode, when utilities' collateral needs on power derivatives rose several-fold.
+- **Of the three EU tools, the ten-year floor gives the most stability per dollar here.** It halves the spike for 8 % more collateral.
+
+---
+
+### 5. Limits
+
+- **Partial equilibrium.** Traders bid the same whatever the rule. A rule that raises collateral would deter some trading; one that spikes could force exits, and with them the spirals the tools aim to prevent. Neither is modelled.
+- **The base model is one choice.** Clearing houses use other models (filtered historical simulation, SPAN-style scenarios). Their procyclicality differs, and the tools could work better or worse on them.
+- **The tools are simplified.**
+  - The buffer's 30-day refill is an assumption.
+  - Stressed weighting is approximated by mixing in the highest margin so far, not by reweighting the sample.
+- **The hubs only, and the evolution period only.**
+- **The $48 floor is not point in time.** It was chosen after seeing all twenty years. The ten-year yearly rule is its fair counterpart.
+
+---
+
+### 6. Files
+- `src/evobots/policy/margin_dampeners.py`: the tools, the measures, the rules and the study. The collateral rule's `lookback_days` setting is in `policy/credit_laboratory.py`.
+- `src/evobots/cli.py`: `evobots policy margin [--random N] [--seed S] [--output PATH] [--demo]`.
+- `src/evobots/pages.py` (`margin_page`): the **Policy → Margin dampeners** page.
+- `docs/data/policy/margin.json`: the results (summary statistics and monthly peak MPDs; MISO-derived).
+- `tests/test_margin_dampeners.py`.
+
+## Maths §10: margin dampeners (P9)
+
+> **Source:** `docs/maths.md`. The buffer, the stressed weight, the ten-year floor, the ten-year yearly rule, and the procyclicality measures.
+
+Results: [policy/margin_dampeners.md](#policy-track-p9-margin-dampeners), computed by `evobots policy margin` into [data/policy/margin.json](data/policy/margin.json).
+
+- **Base model:** B_d = max(floor, max_j Q_0.99(S_j over blocks ending d − 6 − 364 … d − 6) / W), the daily risk-based MPD of §8. A rule's `lookback_days` sets the window: 365 here, 3,650 for the ten-year rules.
+- **(a) Buffer** (Article 28(1)(a)): M_d = max(B_d, min((1 + b)·B_d, g·M_{d−1})), with b = 0.25 and g = (1 + b)^{1/30}. The buffer absorbs a rise until M_d reaches B_d, then refills by at most g per day.
+- **(b) Stressed weighting** (Article 28(1)(b)): M_d = (1 − w)·B_d + w·max_{t≤d} B_t, with w = 0.25.
+- **(c) Ten-year floor** (Article 28(1)(c)): M_d = max(B_d, B_d^{10y}), with B^{10y} the same quantile over ten years of visible blocks.
+- **Ten-year yearly rule:** the §8 yearly reset with the estimation window April 1 of year Y − 10 to March 31 of year Y, applied May 1 of year Y to April 30 of year Y + 1.
+- **Peak-to-trough:** max_d M_d / min_d M_d.
+- **n-day procyclicality:** max_d M_d / M_{d−n}, for n = 1, 5 and 30.
+- **Call after a shock** [f, l]: M_{l+5} / M_{f−1}.
+- **Largest 30-day call:** 936 MWh × W × max_d (M_d − M_{d−30}), in USD for a full-size trader.
+- **Frontier:** a rule is efficient when no other rule has a lower or equal breach rate, largest 30-day rise and collateral per MWh of limit, with at least one strictly lower.
+- **Worked example** (the module doctest):
+  - **Buffer:** a base of 10, 10, 30, 30, 30 with a 2-day refill gives 12.5, 12.5, 30, 33.54 and 37.5. The rise is absorbed in part, then the buffer refills.
+  - **Stressed weighting:** a base of 10, 30, 10, 10 gives 10, 30, 15 and 15.
+- **Function:** `evobots.policy.margin_dampeners`. **Tests:** `tests/test_margin_dampeners.py::test_buffer_absorbs_a_small_rise_and_only_part_of_a_large_one`, `::test_stressed_weight_and_floor`, `::test_procyclicality_measures_by_hand`, `::test_every_dampened_margin_is_point_in_time`, `::test_the_ten_year_yearly_rule_resets_only_on_may_first`.
+
+## Round 45: margin dampeners (P9), the EU's anti-procyclicality tools on MISO's collateral
+
+> **Source:** `docs/rounds/round45_policy_margin_dampeners.md`. How P9 was built, and why a point-in-time counterpart to the hindsight floor was added.
+
+Date: 2026-12-22.
+
+### What was asked
+Build the margin module. It was the second option for bringing financial regulation into the project: P2 had found that a risk-based collateral rule can multiply what a trader must post within a month of a storm.
+
+### What was built
+- **`src/evobots/policy/margin_dampeners.py`:**
+  - the three tools of Commission Delegated Regulation (EU) No 153/2013, Article 28(1), applied to P2's daily risk-based MPD: a drawable 25 % buffer refilled over 30 days, a 25 % stressed weight, and a ten-year floor, plus the buffer and floor together;
+  - comparison rules: today's $12 floor, a fixed $48 floor, the yearly reset, and a ten-year yearly rule;
+  - procyclicality measures from Murphy, Vasios & Vause (2014): peak-to-trough and n-day rises, the call after each shock, and the largest 30-day call in dollars;
+  - P2's coverage measures and a three-way frontier.
+- **`CollateralRule.lookback_days`** in `policy/credit_laboratory.py`. Its default of one year leaves P2's results unchanged, checked by rerunning P2: only the computed date differed.
+- **`evobots policy margin`** writes `docs/data/policy/margin.json`. The app gains **Policy → Margin dampeners**, with the MPD over twenty years.
+- **Documents:** [policy/margin_dampeners.md](#policy-track-p9-margin-dampeners), [maths.md §10](#maths-10-margin-dampeners-p9), glossary terms, and P9 in [policy_track_proposal.md](#proposal-a-public-policy-track).
+
+### Decisions taken here
+- **The base model is P2's daily risk-based MPD.** Clearing houses recompute margin daily, so the tools are tested on a daily model.
+- **Simplified tools.** The buffer refills over 30 days, and stressed weighting is approximated as 75 % of the margin plus 25 % of the highest margin so far. Both are stated as assumptions.
+- **A ten-year yearly rule was added.** The fixed $48 floor that P2 found best was chosen with hindsight; the yearly rule is its point-in-time counterpart. Without it, the best result would have been one no regulator could have set in advance.
+
+### Results in one paragraph
+- **The undampened model calls right after the storm.** Five days after Uri, the daily risk-based MPD was 9.8 times its pre-storm level: $317,030 more for a full-size trader within 30 days.
+- **Two EU tools halve the spike.** The ten-year floor cuts the call to 5.5× for 8 % more collateral, and stressed weighting to 5.0× for 31 % more.
+- **The 25 % buffer is too small.** It manages only 7.9×, and its refill adds a second call ($388,632).
+- **The steadiest rule that covers 99 % is the slowest.** Ten years of memory reset each May 1 breaches 0.43 % of blocks, keeps the MPD between $23 and $40 for twenty years, and asks 27 % less collateral than the daily model.
+- **No margin rule stops a storm:** 38–49 % of blocks breached in Uri under every risk-based rule.
+- Details are in [policy/margin_dampeners.md](#policy-track-p9-margin-dampeners) §3.
+
+### Checks
+- **Tests:** `tests/test_margin_dampeners.py`, eight tests:
+  - the buffer absorbs a small rise and part of a large one, then refills;
+  - the stressed weight and the floor;
+  - the procyclicality measures by hand;
+  - a three-objective Pareto set;
+  - every dampened margin is point in time;
+  - the ten-year yearly rule changes only on May 1;
+  - the synthetic study and the command.
+- **The rest:** the module doctests, the app page in `tests/test_app_pages.py`, naming, and the fast suite.
 
 ## Policy track P8: crowding
 
@@ -8951,7 +9166,7 @@ The project's dictionary: one word per idea (`docs/design_spec.md` §14.1). Code
 
 | Term | Meaning |
 |---|---|
-| policy track | the modules P1–P8 that use the simulator as a laboratory for market rules (`docs/policy_track_proposal.md`) |
+| policy track | the modules P1–P9 that use the simulator as a laboratory for market rules (`docs/policy_track_proposal.md`) |
 | exposure block | VMEW consecutive days of a trader's history, the span its collateral covers in the credit laboratory (P2) |
 | collateral breach | an exposure block whose loss exceeds the collateral the rule asked for |
 | clearing-house standard | margin covering at least 99 % of exposures (CPMI-IOSCO PFMI Principle 6; 17 CFR §39.13); the credit laboratory's yardstick, which MISO is not bound by |
@@ -8964,6 +9179,10 @@ The project's dictionary: one word per idea (`docs/design_spec.md` §14.1). Code
 | effective independent strategies | the participation ratio (Σλ)²/Σλ² of the eigenvalues of a population's P&L correlation matrix: how many uncorrelated strategies it behaves like |
 | co-crash | a day that is among the worst 1 % of days for many traders at once |
 | profit-ranked population | the traders with the best backtests on the same window, one per behaviour: what competing firms deploy when each picks its best backtest |
+| procyclicality measures | the peak-to-trough ratio of a margin over a period, and its largest n-day rise (Murphy, Vasios & Vause 2014) |
+| anti-procyclicality tools | the three margin tools of EU Regulation 153/2013, Article 28(1): a drawable 25 % buffer, at least 25 % weight on stressed observations, and a ten-year-lookback floor |
+| margin buffer | extra margin held in calm times and drawn down when the model margin rises, so the charged margin rises less |
+| margin call | an increase in the collateral a participant must post, here measured over 30 days for a full-size trader |
 
 ## Specification §19: the glossary seed
 

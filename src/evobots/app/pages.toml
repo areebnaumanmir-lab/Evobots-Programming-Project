@@ -43,6 +43,7 @@ page = [
 name = "Policy"
 page = [
   { title = "Credit lab", path = "/policy/credit" },
+  { title = "Margin dampeners", path = "/policy/margin" },
   { title = "Crowding", path = "/policy/crowding" },
 ]
 

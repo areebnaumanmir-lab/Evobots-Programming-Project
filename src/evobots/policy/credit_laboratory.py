@@ -113,6 +113,9 @@ class CollateralRule:
             MPD (0.99 = covers 99 % of past blocks of the riskiest position).
         reset: "annual" (each May 1 from the previous April–March, as the tariff) or "daily".
         is_current: True for the rule the simulator uses (the $12 floor every year).
+        lookback_days: how many days of visible blocks the quantile uses: for "daily", the
+            trailing days to D − 6; for "annual", whole years April → March (365 = the
+            previous year, as the tariff; 3,650 = ten years, `policy.margin_dampeners`).
     """
 
     name: str
@@ -122,6 +125,7 @@ class CollateralRule:
     coverage_level: float | None = None
     reset: str = "annual"
     is_current: bool = False
+    lookback_days: int = DAILY_TRAILING_DAYS
 
 
 STANDARD_RULES = (
@@ -274,7 +278,8 @@ def mpd_by_day(rule, days, reference_loss_per_mwh):
 
     A fixed rule gives its floor every day and no tail forecast (NaN). A risk-based rule uses
     only blocks whose last day is visible: for "annual", the previous April 1 … March 31,
-    applied May 1 … April 30; for "daily", the trailing 365 days ending at D − 6. Before enough
+    applied May 1 … April 30; for "daily", the trailing `lookback_days` (365) ending at D − 6
+    (with less history, all of it from 90 days on). Before enough
     history exists the floor applies (and the tail forecast is NaN).
     """
     count = len(days)
@@ -287,7 +292,7 @@ def mpd_by_day(rule, days, reference_loss_per_mwh):
     if rule.reset == "daily":
         for position in range(count):
             newest = position - VISIBLE_LAG_DAYS
-            oldest = max(window - 1, newest - DAILY_TRAILING_DAYS + 1)
+            oldest = max(window - 1, newest - rule.lookback_days + 1)
             if newest - oldest + 1 < DAILY_MINIMUM_BLOCKS:
                 continue
             candidate, tail = tail_per_mwh_day(
@@ -299,7 +304,8 @@ def mpd_by_day(rule, days, reference_loss_per_mwh):
     ordinals = np.array([day.toordinal() for day in days])
     for year in range(days[0].year, days[-1].year + 1):
         applies = datetime.date(year, RESET_MONTH, 1)
-        estimation = (ordinals >= datetime.date(year - 1, 4, 1).toordinal()) & (
+        years_back = max(1, round(rule.lookback_days / 365))
+        estimation = (ordinals >= datetime.date(year - years_back, 4, 1).toordinal()) & (
             ordinals <= datetime.date(year, 3, 31).toordinal()
         )
         estimation[: window - 1] = False

@@ -882,7 +882,7 @@ bridge = "What is still estimated, unmeasured or open."
 [[part.include]]
 source = "docs/policy_track_proposal.md"
 title = "Proposal: a public-policy track"
-bridge = "Where the project meets public policy: the literature that connects virtual trading to market rules, credit and consumers, and eight proposed modules that turn the simulator into a rules laboratory."
+bridge = "Where the project meets public policy: the literature that connects virtual trading to market rules, credit and consumers, and nine proposed modules that turn the simulator into a rules laboratory."
 
 [[part.include]]
 source = "docs/policy/credit_laboratory.md"
@@ -898,6 +898,21 @@ bridge = "The credit laboratory's formulas: exposure blocks, breaches, unsecured
 [[part.include]]
 source = "docs/rounds/round43_policy_credit_laboratory.md"
 bridge = "How P2 was built: the decisions taken, a problem found in O5's shortfall test, and the checks."
+
+[[part.include]]
+source = "docs/policy/margin_dampeners.md"
+title = "Policy track P9: margin dampeners"
+bridge = "The EU's anti-procyclicality tools applied to MISO's collateral: do they keep 99 % coverage and remove the spikes after storms?"
+
+[[part.include]]
+source = "docs/maths.md"
+section = "10. Margin dampeners"
+title = "Maths §10: margin dampeners (P9)"
+bridge = "The buffer, the stressed weight, the ten-year floor, the ten-year yearly rule, and the procyclicality measures."
+
+[[part.include]]
+source = "docs/rounds/round45_policy_margin_dampeners.md"
+bridge = "How P9 was built, and why a point-in-time counterpart to the hindsight floor was added."
 
 [[part.include]]
 source = "docs/policy/crowding.md"
