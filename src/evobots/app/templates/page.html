@@ -14,7 +14,7 @@
 {% if page.description %}<p class="description">{{ page.description }}</p>{% endif %}
 {% for section in page.sections %}
 <section class="section">
-  {% if section.title %}<h2>{{ section.title }} <a class="help" href="/docs/glossary.md" title="Glossary">?</a></h2>{% endif %}
+  {% if section.title %}<h2>{{ section.title }}{% if not is_website %} <a class="help" href="/docs/glossary.md" title="Glossary">?</a>{% endif %}</h2>{% endif %}
   {% if section.description %}<p class="description">{{ section.description }}</p>{% endif %}
   {% if section.kind == "metrics" %}
   <div class="metrics">

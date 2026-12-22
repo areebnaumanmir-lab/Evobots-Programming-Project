@@ -5098,7 +5098,7 @@ The project's headline result is already a data point for this literature. On th
 Each module reuses existing code wherever possible. **Effort:** S = a round or two, M = a milestone-sized round, L = several rounds.
 
 #### P1. Limits to arbitrage under each uplift regime (flagship)
-**Built in round 47:** [policy/arbitrage_regimes.md](#limits-to-arbitrage-under-each-uplift-regime-p1); the app's **Policy → Arbitrage by RSG regime** page. Built at the hubs only, with the labelled RSG estimates; the nodal event study waits for the Stage C store.
+**Built in round 48:** [policy/arbitrage_regimes.md](#limits-to-arbitrage-under-each-uplift-regime-p1); the app's **Policy → Arbitrage by RSG regime** page. Built at the hubs only, with the labelled RSG estimates; the nodal event study waits for the Stage C store.
 
 - **Question:** How did each FERC-driven RSG regime change the after-cost arbitrage available to a disciplined searcher, and how much of the day-ahead premium did each regime leave?
 - **Method:**
@@ -5949,7 +5949,7 @@ Results: [policy/cover_two.md](#cover-2-under-crowding-p10), computed by `evobot
 
 > **Source document:** `docs/policy/arbitrage_regimes.md`. How much of the day-ahead premium each of MISO's three RSG regimes left to a disciplined search: the premium and its break dates, regime-confined searches and counterfactual rules.
 
-**Status:** built in round 47 (2026-12-22) as the flagship module of the policy track ([policy_track_proposal.md](#the-policy-track-literature-and-proposed-modules) §4, P1). Built at the trading hubs, with labelled estimates of the RSG rates.
+**Status:** built in round 48 (2026-12-22) as the flagship module of the policy track ([policy_track_proposal.md](#the-policy-track-literature-and-proposed-modules) §4, P1). Built at the trading hubs, with labelled estimates of the RSG rates.
 - **Reproduce:** `uv run evobots policy arbitrage --workers 4` (about 25 minutes on four cores). It writes [data/policy/arbitrage.json](data/policy/arbitrage.json), which the app shows under **Policy → Arbitrage by RSG regime**.
 - **Code:** `src/evobots/policy/arbitrage_regimes.py`. **Formulas:** [maths.md §12](#formulation-12-limits-to-arbitrage-by-rsg-regime). **Tests:** `tests/test_arbitrage_regimes.py`.
 

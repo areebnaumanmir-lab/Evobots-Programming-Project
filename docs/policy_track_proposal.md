@@ -131,7 +131,7 @@ The project's headline result is already a data point for this literature. On th
 Each module reuses existing code wherever possible. **Effort:** S = a round or two, M = a milestone-sized round, L = several rounds.
 
 ### P1. Limits to arbitrage under each uplift regime (flagship)
-**Built in round 47:** [policy/arbitrage_regimes.md](policy/arbitrage_regimes.md); the app's **Policy → Arbitrage by RSG regime** page. Built at the hubs only, with the labelled RSG estimates; the nodal event study waits for the Stage C store.
+**Built in round 48:** [policy/arbitrage_regimes.md](policy/arbitrage_regimes.md); the app's **Policy → Arbitrage by RSG regime** page. Built at the hubs only, with the labelled RSG estimates; the nodal event study waits for the Stage C store.
 
 - **Question:** How did each FERC-driven RSG regime change the after-cost arbitrage available to a disciplined searcher, and how much of the day-ahead premium did each regime leave?
 - **Method:**

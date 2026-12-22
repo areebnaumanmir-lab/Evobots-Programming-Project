@@ -35,6 +35,29 @@ def test_page_renders_in_website_mode():
     assert "http://" not in page and "https://" not in page
 
 
+def test_policy_pages_are_written_as_static_pages(tmp_path):
+    build = load_build_module()
+    from evobots.service import Service
+
+    written = build.render_static_pages(tmp_path)
+    assert written == [
+        "policy/arbitrage/",
+        "policy/credit/",
+        "policy/margin/",
+        "policy/crowding/",
+        "policy/cover2/",
+    ]
+    for folder in written:
+        html = (tmp_path / folder / "index.html").read_text(encoding="utf-8")
+        assert 'href="../../static/theme.css"' in html and 'href="../../"' in html
+        assert all(f'href="../../{other}"' in html for other in written)
+        assert 'href="/' not in html and 'src="/' not in html and "app.js" not in html
+        assert "http://" not in html and "https://" not in html
+        assert "Not computed yet" not in html
+    front = build.render_page(Service(is_synthetic=True))
+    assert all(f'href="{folder}"' in front for folder in written)
+
+
 def test_package_zip_holds_the_python_and_templates(tmp_path):
     build = load_build_module()
     path = tmp_path / "package.zip"

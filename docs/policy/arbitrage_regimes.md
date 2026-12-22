@@ -1,6 +1,6 @@
 # Limits to arbitrage under each uplift regime (P1)
 
-**Status:** built in round 47 (2026-12-22) as the flagship module of the policy track ([policy_track_proposal.md](../policy_track_proposal.md) §4, P1). Built at the trading hubs, with labelled estimates of the RSG rates.
+**Status:** built in round 48 (2026-12-22) as the flagship module of the policy track ([policy_track_proposal.md](../policy_track_proposal.md) §4, P1). Built at the trading hubs, with labelled estimates of the RSG rates.
 - **Reproduce:** `uv run evobots policy arbitrage --workers 4` (about 25 minutes on four cores). It writes [data/policy/arbitrage.json](../data/policy/arbitrage.json), which the app shows under **Policy → Arbitrage by RSG regime**.
 - **Code:** `src/evobots/policy/arbitrage_regimes.py`. **Formulas:** [maths.md §12](../maths.md#12-limits-to-arbitrage-by-rsg-regime-p1). **Tests:** `tests/test_arbitrage_regimes.py`.
 

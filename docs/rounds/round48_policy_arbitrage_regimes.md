@@ -1,4 +1,4 @@
-# Round 47: limits to arbitrage under each uplift regime (P1)
+# Round 48: limits to arbitrage under each uplift regime (P1)
 
 Date: 2026-12-22.
 
