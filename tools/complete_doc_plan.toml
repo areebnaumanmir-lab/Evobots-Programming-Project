@@ -882,7 +882,7 @@ bridge = "What is still estimated, unmeasured or open."
 [[part.include]]
 source = "docs/policy_track_proposal.md"
 title = "Proposal: a public-policy track"
-bridge = "Where the project meets public policy: the literature that connects virtual trading to market rules, credit and consumers, and nine proposed modules that turn the simulator into a rules laboratory."
+bridge = "Where the project meets public policy: the literature that connects virtual trading to market rules, credit and consumers, and ten proposed modules that turn the simulator into a rules laboratory."
 
 [[part.include]]
 source = "docs/policy/credit_laboratory.md"
@@ -928,6 +928,21 @@ bridge = "Correlation, independent strategies, herding, co-crash, co-breach, tai
 [[part.include]]
 source = "docs/rounds/round44_policy_crowding.md"
 bridge = "How P8 was built, and why a population of unrelated traders was added as a control."
+
+[[part.include]]
+source = "docs/policy/cover_two.md"
+title = "Policy track P10: Cover 2"
+bridge = "A default fund sized to the two largest defaults, tested on the storms of 2020–2025 with crowded and diverse memberships."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "11. Cover 2"
+title = "Maths §11: Cover 2 (P10)"
+bridge = "Exposures beyond collateral, the funds, the stress outcome and its split into severity and breadth."
+
+[[part.include]]
+source = "docs/rounds/round46_policy_cover_two.md"
+bridge = "How P10 was built, including a one-day boundary leak caught before any result was used."
 
 [[part.include]]
 source = "docs/project_dossier.md"

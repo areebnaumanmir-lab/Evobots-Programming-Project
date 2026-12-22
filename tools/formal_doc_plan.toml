@@ -51,6 +51,7 @@ evobots is a system for the discovery and evaluation of trading strategies for v
 - **Collateral policy.** Applied to twenty years of hub prices, MISO's $12/MWh collateral rule for virtual bids covered about 96 % of two-day exposures, short of the 99 % clearing-house standard. About half of all positions breached it in Winter Storms Uri and Elliott (Part XV).
 - **Margin procyclicality.** A risk-based collateral rule that covers 99 % of losses rose almost tenfold within five days of Winter Storm Uri. Of the anti-procyclicality tools in EU law, the ten-year floor halved that rise for 8 % more collateral, while a 25 % buffer barely changed it; a rule with ten years of memory reset once a year covered 99 % without the spikes (Part XV).
 - **Crowding.** Eighty trading algorithms selected by backtest on data to 2020 behaved as about one strategy in the five unseen years that followed: their daily results correlated +0.95, and all of them lost together in Winter Storm Elliott. A population kept diverse by the quality-diversity archive was about half as correlated and lost about one sixth as much (Part XV).
+- **Default resources.** A default fund sized to the two largest defaults in the worst scenario of 2006–2020 (Cover 2) was exceeded in Winter Storm Elliott 15 times with independent members and 233 times with crowded members, all of whom defaulted together; the crowding was already visible in the sizing data (Part XV).
 - **Data.** MISO granted written permission (2026-11-06) for the use of its public trading data in the project. The system and its browser-based version run on that data.
 
 ## Scope and sources
@@ -745,20 +746,21 @@ bridge = "The quantities that remain estimated, unmeasured or open."
 # ----------------------------------------------------------------------------------------
 
 [[part]]
-title = "Part XV. Public policy: collateral, margin and crowding"
+title = "Part XV. Public policy: collateral, margin, crowding and default resources"
 intro = """
 Every result of the system depends on MISO's rules: uplift, fees, collateral, the bid deadline and eligibility. Because those rules are implemented as tested code, with the dates on which each changed, the simulator can serve as a laboratory for the rules themselves. This part gives:
-- the literature that links virtual trading to market rules, credit and consumers, and nine proposed policy modules;
+- the literature that links virtual trading to market rules, credit and consumers, and ten proposed policy modules;
 - the first module built, P2: MISO's collateral for virtual bids, backtested as a risk model against the clearing-house standard of 99 % coverage;
 - P9: the anti-procyclicality margin tools of EU law, applied to that collateral;
 - P8: whether trading algorithms selected by backtest on the same history converge and fail together;
+- P10: whether a default fund sized to the two largest defaults (Cover 2) survives the storms that followed, with crowded and diverse memberships;
 - the formulation of each.
 """
 
 [[part.include]]
 source = "docs/policy_track_proposal.md"
 title = "The policy track: literature and proposed modules"
-bridge = "The research that connects virtual trading to public policy, what the system adds to it, and the modules P1–P9."
+bridge = "The research that connects virtual trading to public policy, what the system adds to it, and the modules P1–P10."
 
 [[part.include]]
 source = "docs/policy/credit_laboratory.md"
@@ -786,6 +788,17 @@ bridge = "The buffer, the stressed weight, the ten-year floor, the ten-year year
 source = "docs/policy/crowding.md"
 title = "Crowding among selected traders (P8)"
 bridge = "Whether trading algorithms selected by backtest on the same history converge on one position and fail together: method, results over five unseen years, and limits."
+
+[[part.include]]
+source = "docs/policy/cover_two.md"
+title = "Cover 2 under crowding (P10)"
+bridge = "Whether a default fund sized to the two largest defaults in historical scenarios survives the storms of 2020–2025, with crowded and diverse memberships: method, results and limits."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "11. Cover 2"
+title = "Formulation §11: Cover 2"
+bridge = "Exposures beyond collateral, the funds, the stress outcome and its split into severity and breadth, with a worked example."
 
 [[part.include]]
 source = "docs/maths.md"

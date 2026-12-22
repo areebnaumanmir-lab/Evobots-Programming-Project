@@ -45,6 +45,7 @@ page = [
   { title = "Credit lab", path = "/policy/credit" },
   { title = "Margin dampeners", path = "/policy/margin" },
   { title = "Crowding", path = "/policy/crowding" },
+  { title = "Cover 2", path = "/policy/cover2" },
 ]
 
 [[group]]

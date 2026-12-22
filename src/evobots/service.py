@@ -144,6 +144,7 @@ MISO_DERIVED_FILES = (
     "docs/data/policy/credit.json",
     "docs/data/policy/crowding.json",
     "docs/data/policy/margin.json",
+    "docs/data/policy/cover2.json",
     "docs/data/fixed_cost_capital_floor.csv",
     "docs/data/headroom_trailing.csv",
     "docs/data/hub_price_stats.csv",

@@ -192,6 +192,14 @@ def main(argv=None):
     margin.add_argument("--seed", type=int, default=1)
     margin.add_argument("--output", type=Path, default=Path("docs/data/policy/margin.json"))
     margin.add_argument("--demo", action="store_true", help="synthetic demo data")
+    cover = policy_commands.add_parser(
+        "cover2", help="P10: would a Cover 2 default fund survive the next storm?"
+    )
+    cover.add_argument("directory", type=Path, help="a finished run made with --last-day")
+    cover.add_argument("--seed", type=int, default=1)
+    cover.add_argument("--pool-multiple", type=int, default=50)
+    cover.add_argument("--output", type=Path, default=Path("docs/data/policy/cover2.json"))
+    cover.add_argument("--demo", action="store_true", help="the run used synthetic data")
     crowding = policy_commands.add_parser(
         "crowding", help="P8: do traders picked by backtest on the same history fail together?"
     )
@@ -429,6 +437,8 @@ def run_policy(arguments):
         return run_crowding(arguments)
     if arguments.policy_command == "margin":
         return run_margin(arguments)
+    if arguments.policy_command == "cover2":
+        return run_cover_two(arguments)
     from evobots.policy.credit_laboratory import run_credit_laboratory
 
     evaluator = evaluator_for(arguments.demo)
@@ -472,6 +482,37 @@ def run_margin(arguments):
             f"peak/trough {cycle['peak_to_trough']:5.1f}  "
             f"mean MPD ${row['mpd_usd_per_mwh']['mean']:6.1f}"
         )
+    return 0
+
+
+def run_cover_two(arguments):
+    """`policy cover2`: the Cover 2 stress test on a finished run."""
+    import json
+
+    from evobots.policy.cover_two import run_cover_two_study
+    from evobots.qd.run import Run
+
+    run = Run.resume(arguments.directory, evaluator_for(arguments.demo, arguments.directory))
+    study = run_cover_two_study(run, arguments.seed, arguments.pool_multiple)
+    study["computed_on"] = datetime.date.today().isoformat()
+    arguments.output.parent.mkdir(parents=True, exist_ok=True)
+    arguments.output.write_text(
+        json.dumps(study, indent=1, default=float, allow_nan=True) + "\n", encoding="utf-8"
+    )
+    print(
+        f"wrote {arguments.output}: sizing {study['sizing_period'][0]} → "
+        f"{study['sizing_period'][1]}, test {study['test_period'][0]} → {study['test_period'][1]}"
+    )
+    for rule, populations in study["results"].items():
+        for population, values in populations.items():
+            sizing, test = values["sizing"], values["test"]
+            print(
+                f"{rule[:14]:14} {population:16} Cover 2 ${sizing['cover_2_usd']:>10,.0f}  "
+                f"worst realised ${test['worst_total_usd']:>11,.0f} ({test['worst_day']}, "
+                f"{test['defaults_in_worst_block']} defaults) = "
+                f"{test['multiple_of_cover_2']:.1f}x Cover 2 (severity {test['severity']:.1f} "
+                f"x breadth {test['breadth']:.1f})"
+            )
     return 0
 
 

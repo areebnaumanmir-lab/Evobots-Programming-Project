@@ -426,3 +426,24 @@ Results: [policy/margin_dampeners.md](policy/margin_dampeners.md), computed by `
   - **Buffer:** a base of 10, 10, 30, 30, 30 with a 2-day refill gives 12.5, 12.5, 30, 33.54 and 37.5. The rise is absorbed in part, then the buffer refills.
   - **Stressed weighting:** a base of 10, 30, 10, 10 gives 10, 30, 15 and 15.
 - **Function:** `evobots.policy.margin_dampeners`. **Tests:** `tests/test_margin_dampeners.py::test_buffer_absorbs_a_small_rise_and_only_part_of_a_large_one`, `::test_stressed_weight_and_floor`, `::test_procyclicality_measures_by_hand`, `::test_every_dampened_margin_is_point_in_time`, `::test_the_ten_year_yearly_rule_resets_only_on_may_first`.
+
+## 11. Cover 2 (P10)
+
+Results: [policy/cover_two.md](policy/cover_two.md), computed by `evobots policy cover2` into [data/policy/cover2.json](data/policy/cover2.json).
+
+- **Exposure:** E_{i,b} = max(0, L_{i,b} − C_{i,b}) for member i in 2-day block b, with L and C as in §8. A block without bids has E = 0.
+- **Funds sized on the sizing blocks S:** with E_{(1),b} ≥ E_{(2),b} ≥ … the exposures of block b in decreasing order,
+  - Cover 1 = max_{b∈S} E_{(1),b};
+  - Cover 2 = max_{b∈S} (E_{(1),b} + E_{(2),b});
+  - cover-all = max_{b∈S} Σ_i E_{i,b}.
+- **Test on the unseen blocks T:**
+  - the realised mutualised loss is R_b = Σ_i E_{i,b};
+  - the worst block is b* = argmax_{b∈T} R_b;
+  - the multiple is M = R_{b*} / Cover 2.
+- **Decomposition:** M = severity × breadth, with severity = (E_{(1),b*} + E_{(2),b*}) / Cover 2 and breadth = R_{b*} / (E_{(1),b*} + E_{(2),b*}).
+- **The boundary:** sizing blocks end on or before the run's last seen day, and test blocks start after it. A block that straddles the boundary is dropped.
+- **Worked example** (the `stress_outcome` doctest):
+  - Setup: a Cover 2 fund of 10; the storm block has exposures 30, 20, 20 and 10.
+  - The multiple is M = 80 / 10 = 8.
+  - Severity = (30 + 20) / 10 = 5, and breadth = 80 / 50 = 1.6.
+- **Function:** `evobots.policy.cover_two`. **Tests:** `tests/test_cover_two.py::test_exposures_are_losses_beyond_collateral`, `::test_funds_and_their_scenarios`, `::test_the_multiple_splits_into_severity_and_breadth`, `::test_sizing_sees_only_seen_days_and_the_test_only_unseen_ones`.

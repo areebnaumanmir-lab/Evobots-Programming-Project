@@ -1,0 +1,379 @@
+{
+ "question": "A default fund sized to the two largest defaults in the worst historical scenario (Cover 2) assumes that more members do not fail at once. Would it have survived the storms of 2020\u20132025, and how far short does it fall when the membership is crowded?",
+ "anchors": [
+  "CPMI-IOSCO PFMI Principle 4: resources to cover the default of the two participants that would cause the largest aggregate credit exposure in extreme but plausible conditions.",
+  "GreenHat (PJM, 2018): about $165 million left to the other members after one default.",
+  "P8: traders picked by backtest on the same history fail together."
+ ],
+ "assumptions": [
+  "Members have no resources beyond the collateral they post; with MISO's $1M net-worth route no hub-scale loss exceeds collateral plus capital (P2).",
+  "Each 2-day block is a scenario; in it every member whose loss exceeds its collateral defaults, and its excess falls on the fund.",
+  "The fund is sized only from the sizing period, before the selection run's last day; the test period is unseen.",
+  "Members trade at the eight hubs as the project's default account; they do not move prices."
+ ],
+ "source": "MISO",
+ "run_id": "R201",
+ "evaluations": 30000,
+ "final_training_window": [
+  "2014-03-30",
+  "2019-03-29"
+ ],
+ "selection_data_end": "2020-03-28",
+ "profit_ranked_in_archive": 3,
+ "selection_pool_random_traders": 4000,
+ "sizing_period": [
+  "2006-05-01",
+  "2020-03-27"
+ ],
+ "test_period": [
+  "2020-03-30",
+  "2025-09-21"
+ ],
+ "rules": {
+  "MISO today": "the $12 floor every year (estimate)",
+  "Ten-year 99 %, reset each May 1": "P9's steadiest rule that covers 99 %: the 99th-percentile 2-day loss per MWh of the riskiest hub position over the previous ten years, set each May 1, never below $12"
+ },
+ "results": {
+  "MISO today": {
+   "diverse": {
+    "members": 80,
+    "sizing": {
+     "cover_1_usd": 74243.52300000003,
+     "cover_2_usd": 147163.58300000004,
+     "cover_all_usd": 1023056.4164000002,
+     "cover_1_day": "2014-01-07",
+     "cover_2_day": "2014-01-07",
+     "cover_all_day": "2014-01-07"
+    },
+    "test": {
+     "worst_total_usd": 9258634.00008,
+     "defaults_in_worst_block": 53,
+     "two_largest_in_worst_block_usd": 904357.0152000003,
+     "blocks_over_cover_2": 29,
+     "largest_excess_usd": 9111470.41708,
+     "multiple_of_cover_2": 62.91389358249043,
+     "severity": 6.145250045998132,
+     "breadth": 10.23780856947567,
+     "multiple_of_cover_all": 9.049974030425327,
+     "most_defaults_in_one_block": 79,
+     "worst_day": "2022-12-23"
+    },
+    "events": {
+     "COVID-19 lockdowns": {
+      "total_usd": 439.90513999999996,
+      "most_defaults_in_one_block": 1
+     },
+     "Winter Storm Uri": {
+      "total_usd": 5643075.76376,
+      "most_defaults_in_one_block": 79
+     },
+     "2022 gas price spike": {
+      "total_usd": 4210470.793,
+      "most_defaults_in_one_block": 51
+     },
+     "Winter Storm Elliott": {
+      "total_usd": 9258634.00008,
+      "most_defaults_in_one_block": 53
+     }
+    }
+   },
+   "profit-ranked": {
+    "members": 80,
+    "sizing": {
+     "cover_1_usd": 74691.18100000003,
+     "cover_2_usd": 148886.81300000005,
+     "cover_all_usd": 1692174.0704400002,
+     "cover_1_day": "2014-01-07",
+     "cover_2_day": "2014-01-07",
+     "cover_all_day": "2014-04-23"
+    },
+    "test": {
+     "worst_total_usd": 34712662.64830001,
+     "defaults_in_worst_block": 80,
+     "two_largest_in_worst_block_usd": 928213.8314200001,
+     "blocks_over_cover_2": 47,
+     "largest_excess_usd": 34563775.835300006,
+     "multiple_of_cover_2": 233.14799980505992,
+     "severity": 6.2343589248565605,
+     "breadth": 37.3972693287665,
+     "multiple_of_cover_all": 20.513647652852875,
+     "most_defaults_in_one_block": 80,
+     "worst_day": "2022-12-23"
+    },
+    "events": {
+     "COVID-19 lockdowns": {
+      "total_usd": 21557.121960000004,
+      "most_defaults_in_one_block": 15
+     },
+     "Winter Storm Uri": {
+      "total_usd": 5784665.47796,
+      "most_defaults_in_one_block": 80
+     },
+     "2022 gas price spike": {
+      "total_usd": 5765395.229660001,
+      "most_defaults_in_one_block": 80
+     },
+     "Winter Storm Elliott": {
+      "total_usd": 34712662.64830001,
+      "most_defaults_in_one_block": 80
+     }
+    }
+   },
+   "selected random": {
+    "members": 80,
+    "sizing": {
+     "cover_1_usd": 76774.55828000001,
+     "cover_2_usd": 153549.11656000002,
+     "cover_all_usd": 3258670.30354,
+     "cover_1_day": "2014-01-07",
+     "cover_2_day": "2014-01-07",
+     "cover_all_day": "2014-01-07"
+    },
+    "test": {
+     "worst_total_usd": 21034661.8394,
+     "defaults_in_worst_block": 78,
+     "two_largest_in_worst_block_usd": 953989.9797,
+     "blocks_over_cover_2": 30,
+     "largest_excess_usd": 20881112.72284,
+     "multiple_of_cover_2": 136.98979395417498,
+     "severity": 6.212930436022561,
+     "breadth": 22.049143373617763,
+     "multiple_of_cover_all": 6.454983131171435,
+     "most_defaults_in_one_block": 78,
+     "worst_day": "2022-12-23"
+    },
+    "events": {
+     "COVID-19 lockdowns": {
+      "total_usd": 0.0,
+      "most_defaults_in_one_block": 0
+     },
+     "Winter Storm Uri": {
+      "total_usd": 8502982.62928,
+      "most_defaults_in_one_block": 74
+     },
+     "2022 gas price spike": {
+      "total_usd": 4597694.936400002,
+      "most_defaults_in_one_block": 69
+     },
+     "Winter Storm Elliott": {
+      "total_usd": 21034661.8394,
+      "most_defaults_in_one_block": 78
+     }
+    }
+   },
+   "random": {
+    "members": 80,
+    "sizing": {
+     "cover_1_usd": 36744.16592000002,
+     "cover_2_usd": 70268.70796000003,
+     "cover_all_usd": 150836.1520200001,
+     "cover_1_day": "2014-01-07",
+     "cover_2_day": "2014-01-07",
+     "cover_all_day": "2014-01-07"
+    },
+    "test": {
+     "worst_total_usd": 1070027.11968,
+     "defaults_in_worst_block": 15,
+     "two_largest_in_worst_block_usd": 408377.29539999994,
+     "blocks_over_cover_2": 13,
+     "largest_excess_usd": 999758.41172,
+     "multiple_of_cover_2": 15.22764756524491,
+     "severity": 5.811652259672483,
+     "breadth": 2.620192483110314,
+     "multiple_of_cover_all": 7.0939698828840445,
+     "most_defaults_in_one_block": 25,
+     "worst_day": "2022-12-23"
+    },
+    "events": {
+     "COVID-19 lockdowns": {
+      "total_usd": 259.0122800000001,
+      "most_defaults_in_one_block": 2
+     },
+     "Winter Storm Uri": {
+      "total_usd": 1463300.1915000002,
+      "most_defaults_in_one_block": 23
+     },
+     "2022 gas price spike": {
+      "total_usd": 565864.0920599997,
+      "most_defaults_in_one_block": 25
+     },
+     "Winter Storm Elliott": {
+      "total_usd": 1200659.08884,
+      "most_defaults_in_one_block": 20
+     }
+    }
+   }
+  },
+  "Ten-year 99 %, reset each May 1": {
+   "diverse": {
+    "members": 80,
+    "sizing": {
+     "cover_1_usd": 62830.73341666666,
+     "cover_2_usd": 118951.19558333332,
+     "cover_all_usd": 797778.079598333,
+     "cover_1_day": "2014-01-07",
+     "cover_2_day": "2014-01-07",
+     "cover_all_day": "2014-01-07"
+    },
+    "test": {
+     "worst_total_usd": 8464804.157341253,
+     "defaults_in_worst_block": 52,
+     "two_largest_in_worst_block_usd": 825832.4671666673,
+     "blocks_over_cover_2": 12,
+     "largest_excess_usd": 8345852.96175792,
+     "multiple_of_cover_2": 71.16199308321444,
+     "severity": 6.942615945277457,
+     "breadth": 10.25002587556649,
+     "multiple_of_cover_all": 10.610474734531602,
+     "most_defaults_in_one_block": 78,
+     "worst_day": "2022-12-23"
+    },
+    "events": {
+     "COVID-19 lockdowns": {
+      "total_usd": 0.0,
+      "most_defaults_in_one_block": 0
+     },
+     "Winter Storm Uri": {
+      "total_usd": 3784334.088715,
+      "most_defaults_in_one_block": 78
+     },
+     "2022 gas price spike": {
+      "total_usd": 739701.0857579217,
+      "most_defaults_in_one_block": 33
+     },
+     "Winter Storm Elliott": {
+      "total_usd": 8464804.157341253,
+      "most_defaults_in_one_block": 52
+     }
+    }
+   },
+   "profit-ranked": {
+    "members": 80,
+    "sizing": {
+     "cover_1_usd": 62204.906249999985,
+     "cover_2_usd": 124232.58099999998,
+     "cover_all_usd": 749391.3503874935,
+     "cover_1_day": "2014-01-07",
+     "cover_2_day": "2014-01-07",
+     "cover_all_day": "2011-05-31"
+    },
+    "test": {
+     "worst_total_usd": 31481442.26951544,
+     "defaults_in_worst_block": 80,
+     "two_largest_in_worst_block_usd": 835932.5399145838,
+     "blocks_over_cover_2": 12,
+     "largest_excess_usd": 31357209.68851544,
+     "multiple_of_cover_2": 253.4072947378872,
+     "severity": 6.728770610622538,
+     "breadth": 37.66026654822198,
+     "multiple_of_cover_all": 42.009348324126094,
+     "most_defaults_in_one_block": 80,
+     "worst_day": "2022-12-23"
+    },
+    "events": {
+     "COVID-19 lockdowns": {
+      "total_usd": 2773.476896250034,
+      "most_defaults_in_one_block": 7
+     },
+     "Winter Storm Uri": {
+      "total_usd": 2845688.862175,
+      "most_defaults_in_one_block": 78
+     },
+     "2022 gas price spike": {
+      "total_usd": 7346.492589583664,
+      "most_defaults_in_one_block": 2
+     },
+     "Winter Storm Elliott": {
+      "total_usd": 31481442.26951544,
+      "most_defaults_in_one_block": 80
+     }
+    }
+   },
+   "selected random": {
+    "members": 80,
+    "sizing": {
+     "cover_1_usd": 59950.60174833326,
+     "cover_2_usd": 110985.41102833327,
+     "cover_all_usd": 2136146.08508333,
+     "cover_1_day": "2014-01-07",
+     "cover_2_day": "2014-01-07",
+     "cover_all_day": "2014-01-07"
+    },
+    "test": {
+     "worst_total_usd": 19009754.899689175,
+     "defaults_in_worst_block": 78,
+     "two_largest_in_worst_block_usd": 865500.3875000004,
+     "blocks_over_cover_2": 4,
+     "largest_excess_usd": 18898769.488660842,
+     "multiple_of_cover_2": 171.28156505935908,
+     "severity": 7.798325739218539,
+     "breadth": 21.963889530539543,
+     "multiple_of_cover_all": 8.899089361178973,
+     "most_defaults_in_one_block": 78,
+     "worst_day": "2022-12-23"
+    },
+    "events": {
+     "COVID-19 lockdowns": {
+      "total_usd": 0.0,
+      "most_defaults_in_one_block": 0
+     },
+     "Winter Storm Uri": {
+      "total_usd": 6766031.323175002,
+      "most_defaults_in_one_block": 74
+     },
+     "2022 gas price spike": {
+      "total_usd": 86893.40690666772,
+      "most_defaults_in_one_block": 7
+     },
+     "Winter Storm Elliott": {
+      "total_usd": 19009754.899689175,
+      "most_defaults_in_one_block": 78
+     }
+    }
+   },
+   "random": {
+    "members": 80,
+    "sizing": {
+     "cover_1_usd": 25187.543920000022,
+     "cover_2_usd": 49406.75396000002,
+     "cover_all_usd": 95188.70222333331,
+     "cover_1_day": "2014-01-07",
+     "cover_2_day": "2014-01-07",
+     "cover_all_day": "2014-01-07"
+    },
+    "test": {
+     "worst_total_usd": 939002.136508334,
+     "defaults_in_worst_block": 12,
+     "two_largest_in_worst_block_usd": 370350.68686,
+     "blocks_over_cover_2": 8,
+     "largest_excess_usd": 889595.382548334,
+     "multiple_of_cover_2": 19.005541980526697,
+     "severity": 7.495952621373142,
+     "breadth": 2.5354405157706528,
+     "multiple_of_cover_all": 9.864638497804409,
+     "most_defaults_in_one_block": 20,
+     "worst_day": "2022-12-23"
+    },
+    "events": {
+     "COVID-19 lockdowns": {
+      "total_usd": 37.14933000000045,
+      "most_defaults_in_one_block": 1
+     },
+     "Winter Storm Uri": {
+      "total_usd": 873720.965495001,
+      "most_defaults_in_one_block": 20
+     },
+     "2022 gas price spike": {
+      "total_usd": 24098.519622916792,
+      "most_defaults_in_one_block": 2
+     },
+     "Winter Storm Elliott": {
+      "total_usd": 939012.2178583341,
+      "most_defaults_in_one_block": 12
+     }
+    }
+   }
+  }
+ },
+ "computed_on": "2026-12-22"
+}

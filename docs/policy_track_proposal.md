@@ -1,6 +1,6 @@
 # Proposal: a public-policy track for evobots
 
-**Status:** proposal, 2026-12-21. **P2 is built** (round 43): [policy/credit_laboratory.md](policy/credit_laboratory.md). **P8 is built** (round 44): [policy/crowding.md](policy/crowding.md). **P9 is built** (round 45): [policy/margin_dampeners.md](policy/margin_dampeners.md). The other modules are not built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
+**Status:** proposal, 2026-12-21. **P2 is built** (round 43): [policy/credit_laboratory.md](policy/credit_laboratory.md). **P8 is built** (round 44): [policy/crowding.md](policy/crowding.md). **P9 is built** (round 45): [policy/margin_dampeners.md](policy/margin_dampeners.md). **P10 is built** (round 46): [policy/cover_two.md](policy/cover_two.md). The other modules are not built yet, and no decided design point changes. Every outside fact below was checked against the source named in §8 on 2026-12-21. Statements not confirmed against a primary text are marked [verify].
 
 ---
 
@@ -126,7 +126,7 @@ The project's headline result is already a data point for this literature. On th
 
 ---
 
-## 4. The proposal: nine modules, P1–P9
+## 4. The proposal: ten modules, P1–P10
 
 Each module reuses existing code wherever possible. **Effort:** S = a round or two, M = a milestone-sized round, L = several rounds.
 
@@ -267,6 +267,19 @@ Each module reuses existing code wherever possible. **Effort:** S = a round or t
   - Commission Delegated Regulation (EU) No 153/2013, Article 28;
   - the 2022 Nordic margin crisis;
   - margin spirals (Brunnermeier & Pedersen).
+- **Effort:** S–M.
+
+### P10. Cover 2: would a default fund sized to the two largest defaults survive the next storm? (added 2026-12-22)
+**Built in round 46:** [policy/cover_two.md](policy/cover_two.md); the app's **Policy → Cover 2** page.
+- **Question:** Clearing-house standards size default resources to the two largest member defaults in extreme but plausible conditions. Would such a fund, sized on 2006–2020, have survived the storms of 2020–2025? How far short does it fall when the membership is crowded (P8)?
+- **Method:**
+  - P8's four populations are the members, each posting only the collateral the rule asks;
+  - Cover 2 is sized on historical 2-day blocks before the selection run's last day, and tested on the unseen blocks after it;
+  - the shortfall is split into severity (the storm was worse than history) and breadth (more than two members defaulted).
+- **Policy hook:**
+  - CPMI-IOSCO PFMI Principle 4;
+  - GreenHat;
+  - correlated defaults among similar algorithmic traders.
 - **Effort:** S–M.
 
 ---

@@ -2249,6 +2249,128 @@ def margin_page(title, description, data):
     return {"title": title, "description": description, "sections": sections}
 
 
+COVER_RULE = "MISO today"
+
+
+def cover_two_story(data):
+    """The "what happened" paragraph of the Cover 2 page, written from its numbers."""
+    results = data["results"][COVER_RULE]
+    ranked, randoms = results["profit-ranked"], results["random"]
+
+    def in_sample_ratio(values):
+        return values["sizing"]["cover_all_usd"] / values["sizing"]["cover_2_usd"]
+
+    return " ".join(
+        [
+            f"A default fund sized to Cover 2 on {data['sizing_period'][0]} → "
+            f"{data['sizing_period'][1]} (its worst scenario: the block from "
+            f"{ranked['sizing']['cover_2_day']}) held ${ranked['sizing']['cover_2_usd']:,.0f} "
+            "for the 80 profit-ranked members.",
+            f"In the block from {ranked['test']['worst_day']}, "
+            f"{ranked['test']['defaults_in_worst_block']} of them defaulted at once and left "
+            f"${ranked['test']['worst_total_usd']:,.0f}: "
+            f"{ranked['test']['multiple_of_cover_2']:.0f} times the fund.",
+            f"The excess splits into severity (the two largest defaults were "
+            f"{ranked['test']['severity']:.1f}× the fund: worse than any historical scenario) and "
+            f"breadth (all defaults were {ranked['test']['breadth']:.0f}× the two largest).",
+            f"For random members the multiple was {randoms['test']['multiple_of_cover_2']:.0f} "
+            f"(severity {randoms['test']['severity']:.1f}, breadth "
+            f"{randoms['test']['breadth']:.1f}).",
+            f"The crowding showed before the test: in the sizing period the worst simultaneous "
+            f"default was already {in_sample_ratio(ranked):.0f}× Cover 2 for the profit-ranked "
+            f"members, against {in_sample_ratio(randoms):.0f}× for random ones.",
+        ]
+    )
+
+
+def cover_two_page(title, description, data):
+    """The Cover 2 page (P10)."""
+    rows = []
+    for rule, populations in data["results"].items():
+        for population in POPULATION_ORDER:
+            values = populations[population]
+            sizing, test = values["sizing"], values["test"]
+            rows.append(
+                [
+                    rule,
+                    CROWDING_LABELS[population],
+                    f"${sizing['cover_2_usd']:,.0f} ({sizing['cover_2_day']})",
+                    f"{sizing['cover_all_usd'] / sizing['cover_2_usd']:.1f}×",
+                    f"${test['worst_total_usd']:,.0f} ({test['worst_day']})",
+                    f"{test['defaults_in_worst_block']} of {values['members']}",
+                    f"{test['multiple_of_cover_2']:.0f}×",
+                    f"{test['severity']:.1f}",
+                    f"{test['breadth']:.1f}",
+                    f"{test['blocks_over_cover_2']}",
+                ]
+            )
+    events = list(data["results"][COVER_RULE]["profit-ranked"]["events"])
+    event_rows = [
+        [CROWDING_LABELS[population]]
+        + [
+            f"${data['results'][COVER_RULE][population]['events'][event]['total_usd']:,.0f} "
+            f"({data['results'][COVER_RULE][population]['events'][event]['most_defaults_in_one_block']})"
+            if event in data["results"][COVER_RULE][population]["events"]
+            else ""
+            for event in events
+        ]
+        for population in POPULATION_ORDER
+    ]
+    sections = [
+        section("What happened", data["question"], "text", paragraphs=[cover_two_story(data)]),
+        section(
+            "Funds sized in advance against what happened",
+            "Cover 2: the largest sum of two members' losses beyond collateral in one historical "
+            "2-day block of the sizing period. Cover-all ÷ Cover 2: the largest total over all "
+            "members in one sizing block, against Cover 2: a crowding warning visible before the "
+            "test. Worst realised: the "
+            "largest total of all defaults in one block of the unseen test period. Severity: its "
+            "two largest ÷ Cover 2. Breadth: its total ÷ its two largest.",
+            "table",
+            headers=[
+                "Collateral rule",
+                "Members",
+                "Cover 2 fund (scenario)",
+                "Cover-all ÷ Cover 2 (sizing)",
+                "Worst realised (block)",
+                "Defaults",
+                "× Cover 2",
+                "Severity",
+                "Breadth",
+                "Blocks over the fund",
+            ],
+            rows=rows,
+        ),
+        section(
+            "Shocks in the test period (today's rule)",
+            "Total of all defaults beyond collateral over the event, and the most members "
+            "defaulting in one block.",
+            "table",
+            headers=["Members"] + events,
+            rows=event_rows,
+        ),
+        section(
+            "How to read it",
+            " ".join(data["anchors"]),
+            "list",
+            items=data["assumptions"]
+            + [
+                f"Run {data['run_id']} ({data['evaluations']:,} traders scored); sizing "
+                f"{data['sizing_period'][0]} → {data['sizing_period'][1]}; test "
+                f"{data['test_period'][0]} → {data['test_period'][1]}."
+            ],
+        ),
+        section(
+            "Computed",
+            f"{data.get('computed_on')} from {data['source']} by `evobots policy cover2`. "
+            "Method: docs/policy/cover_two.md.",
+            "text",
+            paragraphs=[],
+        ),
+    ]
+    return {"title": title, "description": description, "sections": sections}
+
+
 POLICY_PAGES = {
     "credit": (
         "Credit lab",
@@ -2259,6 +2381,12 @@ POLICY_PAGES = {
         "Margin dampeners",
         "P9: the EU's anti-procyclicality tools applied to MISO's collateral.",
         "Run `uv run evobots policy margin` (about a minute on the hub data).",
+    ),
+    "cover2": (
+        "Cover 2",
+        "P10: would a default fund sized to the two largest defaults survive the next storm?",
+        "Run a search that stops early (`uv run evobots run --run-id R201 --last-day 2020-12-31 "
+        "--evaluations 30000`), then `uv run evobots policy cover2 runs/R201`.",
     ),
     "crowding": (
         "Crowding",
@@ -2284,6 +2412,8 @@ def policy_page(section_name):
         return crowding_page(title, description, data)
     if section_name == "margin":
         return margin_page(title, description, data)
+    if section_name == "cover2":
+        return cover_two_page(title, description, data)
     current = next(row for row in data["rules"] if row["is_current"])
     shell = current["unsecured"]["0"]
     references = [row for row in current.get("traders", []) if row["group"] == "reference"]

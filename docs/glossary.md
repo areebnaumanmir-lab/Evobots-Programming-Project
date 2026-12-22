@@ -75,7 +75,7 @@ The project's dictionary: one word per idea (`docs/design_spec.md` §14.1). Code
 
 | Term | Meaning |
 |---|---|
-| policy track | the modules P1–P9 that use the simulator as a laboratory for market rules (`docs/policy_track_proposal.md`) |
+| policy track | the modules P1–P10 that use the simulator as a laboratory for market rules (`docs/policy_track_proposal.md`) |
 | exposure block | VMEW consecutive days of a trader's history, the span its collateral covers in the credit laboratory (P2) |
 | collateral breach | an exposure block whose loss exceeds the collateral the rule asked for |
 | clearing-house standard | margin covering at least 99 % of exposures (CPMI-IOSCO PFMI Principle 6; 17 CFR §39.13); the credit laboratory's yardstick, which MISO is not bound by |
@@ -92,3 +92,7 @@ The project's dictionary: one word per idea (`docs/design_spec.md` §14.1). Code
 | anti-procyclicality tools | the three margin tools of EU Regulation 153/2013, Article 28(1): a drawable 25 % buffer, at least 25 % weight on stressed observations, and a ten-year-lookback floor |
 | margin buffer | extra margin held in calm times and drawn down when the model margin rises, so the charged margin rises less |
 | margin call | an increase in the collateral a participant must post, here measured over 30 days for a full-size trader |
+| Cover 1, Cover 2 | clearing-house standards (PFMI Principle 4) for resources that cover the default of the largest one or two members in extreme but plausible conditions |
+| default fund | resources pooled in advance to pay losses that defaulting members' collateral does not cover |
+| cover-all | in P10, the largest total of all members' losses beyond collateral in one historical block: what a fund would need if every member short of collateral defaulted at once |
+| severity, breadth | P10's split of how far a storm exceeds a Cover 2 fund: severity = its two largest defaults ÷ the fund; breadth = all its defaults ÷ the two largest |
