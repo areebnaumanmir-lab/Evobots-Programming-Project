@@ -95,4 +95,8 @@ The project's dictionary: one word per idea (`docs/design_spec.md` §14.1). Code
 | Cover 1, Cover 2 | clearing-house standards (PFMI Principle 4) for resources that cover the default of the largest one or two members in extreme but plausible conditions |
 | default fund | resources pooled in advance to pay losses that defaulting members' collateral does not cover |
 | cover-all | in P10, the largest total of all members' losses beyond collateral in one historical block: what a fund would need if every member short of collateral defaulted at once |
+| RSG regime | one of the three periods of MISO's uplift charge on virtual supply: none (2005-04 → 2008-10), high (2008-11 → 2011-03) and reformed (2011-04 on) (`market_rules.md` §3.1) |
+| limits to arbitrage | costs and risks that let a price gap persist although traders could bet against it; in P1, the premium a regime's fees leave and what a disciplined search can still collect |
+| structural break | a date at which a series' mean shifts; P1 finds them with the Bai–Perron test instead of assuming them |
+| counterfactual rule | in P1, a strategy re-scored under another regime's fees with prices unchanged (partial equilibrium) |
 | severity, breadth | P10's split of how far a storm exceeds a Cover 2 fund: severity = its two largest defaults ÷ the fund; breadth = all its defaults ÷ the two largest |

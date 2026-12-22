@@ -74,6 +74,7 @@ A single-file engine (`dist/evobots-<version>-<os>.pyz`, code and dependencies, 
 
 - `docs/evobots_complete.md`: every document of the project woven into one record, from the first idea to the results.
 - `docs/evobots_formal.md`: a formal, third-person account of the system, from the problem and the data to the methods and the results.
+- `docs/policy/arbitrage_regimes.md`: how much of the day-ahead premium did each RSG uplift regime leave to a disciplined searcher? (`evobots policy arbitrage`, and the app's Policy → Arbitrage by RSG regime page).
 - `docs/policy/cover_two.md`: would a Cover 2 default fund survive the next storm, with crowded or diverse members? (`evobots policy cover2`, and the app's Policy → Cover 2 page).
 - `docs/policy/crowding.md`: do trading algorithms picked by backtest on the same history fail together? (`evobots policy crowding`, and the app's Policy → Crowding page).
 - `docs/policy/margin_dampeners.md`: the EU's anti-procyclicality margin tools tested on MISO's collateral (`evobots policy margin`, and the app's Policy → Margin dampeners page).

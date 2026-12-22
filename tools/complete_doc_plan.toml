@@ -945,6 +945,21 @@ source = "docs/rounds/round46_policy_cover_two.md"
 bridge = "How P10 was built, including a one-day boundary leak caught before any result was used."
 
 [[part.include]]
+source = "docs/policy/arbitrage_regimes.md"
+title = "Policy track P1: limits to arbitrage by RSG regime"
+bridge = "How much of the day-ahead premium each of MISO's three uplift regimes left: the premium and its break dates, searches confined to each regime, and counterfactual rules."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "12. Limits to arbitrage by RSG regime"
+title = "Maths §12: limits to arbitrage by RSG regime (P1)"
+bridge = "The premium, the regime regression, the Bai–Perron break search, the equal-length search blocks and the counterfactual rules."
+
+[[part.include]]
+source = "docs/rounds/round47_policy_arbitrage_regimes.md"
+bridge = "How P1 was built at the hubs with labelled RSG estimates, and what waits for the Rates Factors file and the nodal store."
+
+[[part.include]]
 source = "docs/project_dossier.md"
 section = "11. A map for the reviewer"
 title = "Dossier: a map for the reviewer"

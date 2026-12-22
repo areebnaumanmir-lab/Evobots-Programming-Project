@@ -131,6 +131,8 @@ The project's headline result is already a data point for this literature. On th
 Each module reuses existing code wherever possible. **Effort:** S = a round or two, M = a milestone-sized round, L = several rounds.
 
 ### P1. Limits to arbitrage under each uplift regime (flagship)
+**Built in round 47:** [policy/arbitrage_regimes.md](policy/arbitrage_regimes.md); the app's **Policy → Arbitrage by RSG regime** page. Built at the hubs only, with the labelled RSG estimates; the nodal event study waits for the Stage C store.
+
 - **Question:** How did each FERC-driven RSG regime change the after-cost arbitrage available to a disciplined searcher, and how much of the day-ahead premium did each regime leave?
 - **Method:**
   1. **Event study.** Measure the DA − RT premium at hubs and at every node around 2008-11 and 2011-04, plus the 2016-11-05 timetable change. Find the break dates without assuming them (a Bai–Perron test, as Mercadal does), with gas price, weather forecasts and season as controls; all are already features.
