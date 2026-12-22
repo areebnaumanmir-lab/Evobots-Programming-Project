@@ -447,3 +447,17 @@ Results: [policy/cover_two.md](policy/cover_two.md), computed by `evobots policy
   - The multiple is M = 80 / 10 = 8.
   - Severity = (30 + 20) / 10 = 5, and breadth = 80 / 50 = 1.6.
 - **Function:** `evobots.policy.cover_two`. **Tests:** `tests/test_cover_two.py::test_exposures_are_losses_beyond_collateral`, `::test_funds_and_their_scenarios`, `::test_the_multiple_splits_into_severity_and_breadth`, `::test_sizing_sees_only_seen_days_and_the_test_only_unseen_ones`.
+
+## 12. Limits to arbitrage by RSG regime (P1)
+
+Results: [policy/arbitrage_regimes.md](policy/arbitrage_regimes.md), computed by `evobots policy arbitrage` into [data/policy/arbitrage.json](data/policy/arbitrage.json).
+
+- **Regimes** r ∈ {0, 1, 2}: no RSG on virtuals (2005-04-01 → 2008-10-31), high RSG (2008-11-01 → 2011-03-31), reformed RSG (2011-04-01 → 2025-09-21). Each has estimated rates (§4, `simulate.fees`): DDC_r = $0, $1.80, $0.11/MWh; DA RSG_r = $0, $0.05, $0.05/MWh; administration a = $0.0902/MWh.
+- **The premium:** π_d = mean over hours h and hubs k ∈ {Illinois, Michigan, Minnesota} of DA_{d,h,k} − RT_{d,h,k}; the absolute spread |π|_d uses |DA − RT| inside the mean. Weekly means y_w over consecutive 7-day blocks.
+- **What a constant position keeps after fees** in regime r: INC (virtual supply) π̄_r − a − DDC_r; DEC (virtual demand) −π̄_r − a − DA RSG_r.
+- **Regime regression:** y_w = Σ_r α_r·1[w ∈ r] + Σ_c δ_c·1[w ≥ t_c] + x_wᵀβ + ε_w, with the confounder steps t_c (MISO South 2013-12-19, extended LMP 2015-03-01, bid deadline 2016-11-05) and the centred controls x_w (log Henry Hub gas, the mean over the hubs of |(forecast high + low)/2 − 65 °F| issued on D−1, eleven month indicators). α_r is regime r's level at mean controls with every step off. Standard errors: Newey–West, Bartlett kernel, ⌊4(T/100)^{2/9}⌋ lags.
+- **Break dates** (Bai & Perron 1998, 2003; partial structural change): y_w = μ_j + x_wᵀβ + ε_w for w in segment j = 0 … m, β common. For a given m, alternate (i) breaks = argmin Σ_j SSR_j of y − Xβ by dynamic programming over segments of at least h = 52 weeks and (ii) (μ, β) by OLS given the breaks, until the breaks repeat. m = 0 … 8 is chosen by BIC = T ln(SSR/T) + p ln T and, for comparison, LWZ = T ln(SSR/(T − p)) + 0.299·p·(ln T)^{2.1}, with p = (m + 1) + q + m. The fit is repeated with y winsorised at its 1 % and 99 % quantiles.
+- **Searches:** blocks B of equal length L = 881 days (the high-RSG regime's): the last L days of regime 0, regime 1, and the first ⌊5288/L⌋ = 6 consecutive blocks of regime 2. In each, one MAP-Elites run with the same budget, training on the first L − 365 days; the last 365 are unseen. For the best elite by training fitness: the deflated Sharpe ratio DSR = PSR(SR*) with SR* the expected maximum of N_eff unskilled trials (§6, variance 1/(T − 1)); for the archive: PBO by CSCV with 8 blocks (§6).
+- **Counterfactual rules:** the top 10 elites of block B are re-scored on all of B with the rates of each regime r′ in every month, prices unchanged. The rule effect is the change in P&L per cleared MWh.
+- **Worked example** (the module doctest): a series at 2 for 60 weeks and −1 for 60, with noise of standard deviation 0.3; one break with segments of at least 20 weeks is found at week 60.
+- **Function:** `evobots.policy.arbitrage_regimes`. **Tests:** `tests/test_arbitrage_regimes.py`.

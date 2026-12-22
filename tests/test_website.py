@@ -40,7 +40,13 @@ def test_policy_pages_are_written_as_static_pages(tmp_path):
     from evobots.service import Service
 
     written = build.render_static_pages(tmp_path)
-    assert written == ["policy/credit/", "policy/margin/", "policy/crowding/", "policy/cover2/"]
+    assert written == [
+        "policy/arbitrage/",
+        "policy/credit/",
+        "policy/margin/",
+        "policy/crowding/",
+        "policy/cover2/",
+    ]
     for folder in written:
         html = (tmp_path / folder / "index.html").read_text(encoding="utf-8")
         assert 'href="../../static/theme.css"' in html and 'href="../../"' in html

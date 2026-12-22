@@ -200,6 +200,19 @@ def main(argv=None):
     cover.add_argument("--pool-multiple", type=int, default=50)
     cover.add_argument("--output", type=Path, default=Path("docs/data/policy/cover2.json"))
     cover.add_argument("--demo", action="store_true", help="the run used synthetic data")
+    arbitrage = policy_commands.add_parser(
+        "arbitrage", help="P1: limits to arbitrage under each RSG uplift regime"
+    )
+    arbitrage.add_argument(
+        "--evaluations", type=int, default=20000, help="the identical budget of each block's search"
+    )
+    arbitrage.add_argument("--seed", type=int, default=1)
+    arbitrage.add_argument("--workers", type=int, default=1)
+    arbitrage.add_argument(
+        "--reformed-blocks", type=int, help="reformed-regime blocks to search (default: all)"
+    )
+    arbitrage.add_argument("--output", type=Path, default=Path("docs/data/policy/arbitrage.json"))
+    arbitrage.add_argument("--demo", action="store_true", help="synthetic demo data")
     crowding = policy_commands.add_parser(
         "crowding", help="P8: do traders picked by backtest on the same history fail together?"
     )
@@ -439,6 +452,8 @@ def run_policy(arguments):
         return run_margin(arguments)
     if arguments.policy_command == "cover2":
         return run_cover_two(arguments)
+    if arguments.policy_command == "arbitrage":
+        return run_arbitrage(arguments)
     from evobots.policy.credit_laboratory import run_credit_laboratory
 
     evaluator = evaluator_for(arguments.demo)
@@ -513,6 +528,46 @@ def run_cover_two(arguments):
                 f"{test['multiple_of_cover_2']:.1f}x Cover 2 (severity {test['severity']:.1f} "
                 f"x breadth {test['breadth']:.1f})"
             )
+    return 0
+
+
+def run_arbitrage(arguments):
+    """`policy arbitrage`: P1, limits to arbitrage by RSG regime, and its summary JSON."""
+    import json
+
+    from evobots.policy.arbitrage_regimes import run_arbitrage_study
+    from evobots.qd.evaluation import Evaluator
+
+    if arguments.demo:
+        print("Using synthetic demo data over 2005-04-01 → 2025-09-21 (all three regimes).")
+        evaluator = Evaluator.synthetic(days=7479)
+    else:
+        evaluator = evaluator_for(False)
+    study = run_arbitrage_study(
+        evaluator,
+        evaluations=arguments.evaluations,
+        seed=arguments.seed,
+        workers=arguments.workers,
+        reformed_blocks=arguments.reformed_blocks,
+    )
+    study["computed_on"] = datetime.date.today().isoformat()
+    arguments.output.parent.mkdir(parents=True, exist_ok=True)
+    arguments.output.write_text(
+        json.dumps(study, indent=1, default=float, allow_nan=True) + "\n", encoding="utf-8"
+    )
+    print(f"wrote {arguments.output}")
+    for row in study["event_study"]["residual"]:
+        print(
+            f"{row['name']:22} premium {row['premium_usd_per_mwh']:+6.2f} $/MWh  "
+            f"INC after fees {row['inc_after_fees_usd_per_mwh']:+6.2f}"
+        )
+    for block in study["search"]["blocks"]:
+        best = block["best"]
+        print(
+            f"{block['name']:11} deflated Sharpe {best['deflated_sharpe']:.2f}  "
+            f"PBO {block['pbo'] if block['pbo'] is None else round(block['pbo'], 2)}  "
+            f"unseen-year P&L {block['top']['mean_unseen_pnl_per_mwh']:+.2f} $/MWh (top elites)"
+        )
     return 0
 
 

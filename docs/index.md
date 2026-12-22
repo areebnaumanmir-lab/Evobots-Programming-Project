@@ -35,6 +35,7 @@ The documentation follows the four Diátaxis kinds (`docs/design_spec.md` §14.2
 - [orfe_report/report.md](orfe_report/report.md) and [orfe_report/summary.md](orfe_report/summary.md): the ORFE write-up and its two-page summary.
 - [project_dossier.md](project_dossier.md): the whole project in one document, from the first idea to the results, with the decisions and how they were reached.
 - [policy_track_proposal.md](policy_track_proposal.md): a proposed public-policy track: the literature linking virtual trading to market rules, credit and consumers, and ten modules that use the simulator as a rules laboratory.
+- [policy/arbitrage_regimes.md](policy/arbitrage_regimes.md): P1, limits to arbitrage under each RSG uplift regime: how much of the day-ahead premium each rule left, break dates found from the data, regime-confined searches and counterfactual rules (`evobots policy arbitrage`).
 - [policy/credit_laboratory.md](policy/credit_laboratory.md): P2, MISO's collateral for virtual bids backtested as a risk model: method, results and limits (`evobots policy credit`).
 - [policy/margin_dampeners.md](policy/margin_dampeners.md): P9, the EU's anti-procyclicality margin tools applied to MISO's collateral: do they keep coverage and remove the post-storm spikes? (`evobots policy margin`).
 - [policy/crowding.md](policy/crowding.md): P8, do AI traders picked by backtest on the same history fail together? Four populations over the unseen 2020–2025 period (`evobots policy crowding`).

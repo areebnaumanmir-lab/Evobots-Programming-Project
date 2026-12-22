@@ -2371,7 +2371,253 @@ def cover_two_page(title, description, data):
     return {"title": title, "description": description, "sections": sections}
 
 
+def signed_usd(value):
+    """+$1.23 or −$1.23."""
+    return f"{'+' if value >= 0 else '−'}${abs(value):.2f}"
+
+
+def arbitrage_story(data):
+    """The "what happened" paragraph of the P1 page, written from its numbers."""
+    residual = {row["name"]: row for row in data["event_study"]["residual"]}
+    names = [regime["name"] for regime in data["regimes"]]
+    premium = data["event_study"]["outcomes"]["premium"]
+    blocks = data["search"]["blocks"]
+    passing = [block["name"] for block in blocks if block["best"]["deflated_sharpe"] >= 0.95]
+    unseen = {block["name"]: block["top"]["mean_unseen_pnl_per_mwh"] for block in blocks}
+    high = data["counterfactual"].get("High RSG", {})
+    high_rule = names[1]
+    later = [name for name in data["counterfactual"] if name.startswith("Reformed")]
+    return " ".join(
+        [
+            "A constant virtual-supply (INC) position kept, after the estimated fees, "
+            + ", ".join(
+                f"{signed_usd(residual[name]['inc_after_fees_usd_per_mwh'])}/MWh under {name}"
+                for name in names
+                if name in residual
+            )
+            + ".",
+            f"The break test on the weekly hub premium chose {premium['raw']['chosen_bic']} "
+            "break(s) by BIC"
+            + (
+                f" ({', '.join(premium['raw']['dates_bic'])})"
+                if premium["raw"]["dates_bic"]
+                else ""
+            )
+            + ": at the hubs the premium did not shift detectably at the rule dates.",
+            f"Searches of {data['search']['evaluations_per_block']:,} traders confined to blocks "
+            f"of {data['search']['block_days']} days found "
+            + (
+                f"a deflated Sharpe ratio of at least 0.95 only in {', '.join(passing)}"
+                if passing
+                else "no elite with a deflated Sharpe ratio of 0.95 in any regime"
+            )
+            + ".",
+            "In each block's unseen last year, the top elites earned "
+            + ", ".join(f"{signed_usd(value)}/MWh ({name})" for name, value in unseen.items())
+            + ".",
+            (
+                f"Re-scored under the high-RSG rates, the top elites of the {len(later)} reformed "
+                "blocks would have earned "
+                + ", ".join(
+                    signed_usd(data["counterfactual"][name][high_rule]["mean_pnl_per_mwh"])
+                    for name in later
+                )
+                + f" per MWh; the high-RSG elites, under the reformed rates, "
+                f"{signed_usd(high[names[2]]['mean_pnl_per_mwh'])} instead of "
+                f"{signed_usd(high[high_rule]['mean_pnl_per_mwh'])}."
+            )
+            if high and later
+            else "",
+        ]
+    ).strip()
+
+
+def arbitrage_page(title, description, data):
+    """The limits-to-arbitrage page (P1)."""
+    events = data["event_study"]
+    regression_rows = []
+    for outcome, label in (("premium", "DA − RT premium"), ("absolute_spread", "|DA − RT|")):
+        for row in events["outcomes"][outcome]["regression"]["regimes"]:
+            regression_rows.append(
+                [
+                    label,
+                    row["name"],
+                    f"{row['weeks']}",
+                    f"{row['raw_mean']:+.2f}",
+                    f"{row['adjusted']:+.2f} ± {row['se']:.2f}",
+                ]
+            )
+    break_rows = []
+    for outcome, label in (("premium", "DA − RT premium"), ("absolute_spread", "|DA − RT|")):
+        for version in ("raw", "winsorised"):
+            values = events["outcomes"][outcome][version]
+            nearest = "; ".join(
+                f"{name}: {row['days']:+d} days" if row["days"] is not None else f"{name}: none"
+                for name, row in values["rule_dates"].items()
+            )
+            break_rows.append(
+                [
+                    f"{label} ({version})",
+                    f"{values['chosen_bic']}: {', '.join(values['dates_bic']) or '–'}",
+                    f"{values['chosen_lwz']}: {', '.join(values['dates_lwz']) or '–'}",
+                    nearest,
+                ]
+            )
+    residual_rows = [
+        [
+            row["name"],
+            f"{row['first_day']} → {row['last_day']}",
+            f"{row['premium_usd_per_mwh']:+.2f}",
+            f"{row['absolute_premium_usd_per_mwh']:.2f}",
+            f"{row['ddc_usd_per_mwh']:.2f}",
+            f"{row['inc_after_fees_usd_per_mwh']:+.2f}",
+            f"{row['dec_after_fees_usd_per_mwh']:+.2f}",
+        ]
+        for row in events["residual"]
+    ]
+    search_rows = [
+        [
+            block["name"],
+            f"{block['first_day']} → {block['unseen_year'][1]}",
+            f"{block['best']['annual_sharpe']:.2f}",
+            f"{block['best']['deflated_sharpe']:.2f}",
+            "–" if block["pbo"] is None else f"{block['pbo']:.2f}",
+            f"{block['top']['share_net_inc']:.0%}",
+            f"{block['top']['mean_training_pnl_per_mwh']:+.2f}",
+            f"{block['top']['mean_unseen_pnl_per_mwh']:+.2f}",
+            f"{block['top']['share_unseen_positive']:.0%}",
+        ]
+        for block in data["search"]["blocks"]
+    ]
+    rules = list(next(iter(data["counterfactual"].values())))
+    counterfactual_rows = [
+        [name]
+        + [
+            f"{values[rule]['mean_pnl_per_mwh']:+.2f}"
+            + (" (own)" if values[rule]["is_own_rule"] else "")
+            for rule in rules
+        ]
+        for name, values in data["counterfactual"].items()
+    ]
+    monthly = events["monthly"]
+    window = 12
+    premium = [
+        value if value is not None else float("nan") for value in monthly["premium_usd_per_mwh"]
+    ]
+    rolling = [
+        (monthly["months"][index], float(np.nanmean(premium[index - window + 1 : index + 1])))
+        for index in range(window - 1, len(premium))
+    ]
+    sections = [
+        section("What happened", data["question"], "text", paragraphs=[arbitrage_story(data)]),
+        section(
+            "Residual arbitrage by regime",
+            "Top elites' mean P&L per cleared MWh in the unseen last year of each block, after "
+            "the block's own fees (estimates).",
+            "chart",
+            svg=charts.bar_chart(
+                [
+                    (block["name"], block["top"]["mean_unseen_pnl_per_mwh"])
+                    for block in data["search"]["blocks"]
+                ],
+                "residual arbitrage by regime",
+                unit="$",
+            ),
+        ),
+        section(
+            "The premium and what fees left",
+            f"Mean DA − RT over hours at {', '.join(events['hubs'])}, $/MWh. A constant INC "
+            "earns the premium and pays administration and the DDC; a constant DEC earns its "
+            "negative and pays administration and DA RSG. Rates are estimates.",
+            "table",
+            headers=[
+                "Regime",
+                "Days",
+                "Premium",
+                "|DA − RT|",
+                "DDC",
+                "INC after fees",
+                "DEC after fees",
+            ],
+            rows=residual_rows,
+        ),
+        section(
+            "The premium, 12-month mean",
+            "DA − RT at the three hubs priced since 2005, $/MWh, trailing 12-month mean of "
+            "monthly means.",
+            "chart",
+            svg=charts.line_chart(rolling, "premium", unit="$"),
+        ),
+        section(
+            "Regime levels with controls",
+            "Weekly outcome on regime intercepts, step dummies for MISO South (2013-12-19), "
+            "extended LMP (2015-03-01) and the 10:30 EPT bid deadline (2016-11-05), and "
+            "controls (log gas, forecast degree-days, month). Adjusted: the level at mean "
+            "controls with the steps off, ± a Newey–West standard error.",
+            "table",
+            headers=["Outcome", "Regime", "Weeks", "Raw mean", "Adjusted"],
+            rows=regression_rows,
+        ),
+        section(
+            "Break dates found from the data",
+            "Bai–Perron breaks in the intercept (controls' coefficients common), at least 52 "
+            "weeks apart; the count chosen by BIC and by LWZ. Last column: the nearest BIC "
+            "break to each rule date.",
+            "table",
+            headers=["Outcome", "BIC: breaks", "LWZ: breaks", "Nearest break to each rule date"],
+            rows=break_rows,
+        ),
+        section(
+            "Searches confined to each regime",
+            f"Identical budget ({data['search']['evaluations_per_block']:,} traders), blocks of "
+            f"{data['search']['block_days']} days: train, then an unseen last year inside the "
+            "regime. Deflated Sharpe of the best elite against the run's effective trials; PBO "
+            "of the archive; the top 10 elites' side, training and unseen-year P&L per MWh.",
+            "table",
+            headers=[
+                "Block",
+                "Days",
+                "Best Sharpe",
+                "Deflated",
+                "PBO",
+                "Top 10 net INC",
+                "Train $/MWh",
+                "Unseen $/MWh",
+                "Unseen > 0",
+            ],
+            rows=search_rows,
+        ),
+        section(
+            "Counterfactual rules",
+            "Each block's top 10 elites re-scored on their whole block under each regime's "
+            "rates: mean P&L per cleared MWh. Prices stay as they were (price-takers).",
+            "table",
+            headers=["Block"] + rules,
+            rows=counterfactual_rows,
+        ),
+        section(
+            "How to read it",
+            " ".join(data["anchors"]),
+            "list",
+            items=data["assumptions"],
+        ),
+        section(
+            "Computed",
+            f"{data.get('computed_on')} from {data['source']} by `evobots policy arbitrage`. "
+            "Method: docs/policy/arbitrage_regimes.md.",
+            "text",
+            paragraphs=[],
+        ),
+    ]
+    return {"title": title, "description": description, "sections": sections}
+
+
 POLICY_PAGES = {
+    "arbitrage": (
+        "Arbitrage by RSG regime",
+        "P1: how much of the day-ahead premium did each uplift regime leave?",
+        "Run `uv run evobots policy arbitrage --workers 4` (about 25 minutes on the hub data).",
+    ),
     "credit": (
         "Credit lab",
         "P2: MISO's collateral for virtual bids, backtested as a risk model.",
@@ -2414,6 +2660,8 @@ def policy_page(section_name):
         return margin_page(title, description, data)
     if section_name == "cover2":
         return cover_two_page(title, description, data)
+    if section_name == "arbitrage":
+        return arbitrage_page(title, description, data)
     current = next(row for row in data["rules"] if row["is_current"])
     shell = current["unsecured"]["0"]
     references = [row for row in current.get("traders", []) if row["group"] == "reference"]
