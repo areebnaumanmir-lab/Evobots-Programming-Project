@@ -226,6 +226,15 @@ def orfe(request: Request, name: str):
         raise HTTPException(404, "no such page") from error
 
 
+@app.get("/policy/{name}", response_class=HTMLResponse)
+def policy(request: Request, name: str):
+    """The Policy pages (the public-policy track)."""
+    try:
+        return render_page(request, builder("policy", section_name=name))
+    except KeyError as error:
+        raise HTTPException(404, "no such page") from error
+
+
 def simple_route(name):
     """A route for a page without arguments."""
 

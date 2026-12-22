@@ -43,6 +43,7 @@ LOG_DIRECTORY = RUNS_DIRECTORY / "logs"
 CAPITAL_SETTINGS_PATH = REPOSITORY_ROOT / "config" / "capital.local.toml"
 PAGES_PATH = Path(__file__).resolve().parent / "app" / "pages.toml"
 ORFE_DIRECTORY = DOCS_DIRECTORY / "data" / "orfe"
+POLICY_DIRECTORY = DOCS_DIRECTORY / "data" / "policy"
 STOP_FILE_NAME = "stop.request"
 HOLDOUT_LOG_PATH = REPOSITORY_ROOT / "data" / "holdout_access_log.jsonl"
 TRADERS_PER_PAGE = 100
@@ -1674,7 +1675,8 @@ def orfe_page(section_name):
                 "Backtests",
                 "Breach rate (target 1 %) and p-values: Kupiec (rate), Christoffersen "
                 "(independence, coverage), Acerbi–Székely (expected shortfall). Small p-values "
-                "reject the estimator.",
+                "reject the estimator. Z₂ > 0 means the tail beyond VaR was worse than forecast; "
+                "its p-value is one-sided (small = the tail is under-forecast).",
                 "table",
                 headers=[
                     "Estimator",
@@ -1684,6 +1686,7 @@ def orfe_page(section_name):
                     "Kupiec",
                     "Independence",
                     "Coverage",
+                    "Z₂",
                     "ES test",
                 ],
                 rows=[
@@ -1695,6 +1698,7 @@ def orfe_page(section_name):
                         f"{row['kupiec']:.3f}",
                         f"{row['christoffersen_independence']:.3f}",
                         f"{row['christoffersen_coverage']:.3f}",
+                        f"{row['acerbi_szekely_statistic']:+.2f}",
                         f"{row['acerbi_szekely_significance']:.3f}",
                     ]
                     for row in data["rows"]
@@ -1869,6 +1873,693 @@ def orfe_page(section_name):
             "Computed",
             f"{data.get('computed_on')} in {data.get('seconds', 0):.0f} s by "
             "tools/build_orfe_results.py.",
+            "text",
+            paragraphs=[],
+        )
+    )
+    return {"title": title, "description": description, "sections": sections}
+
+
+def credit_story(data):
+    """The "what happened" paragraph of the Credit lab, written from its numbers."""
+    rules = {row["name"]: row for row in data["rules"]}
+    current = next(row for row in data["rules"] if row["is_current"])
+    shell = current["unsecured"]["0"]
+    storms = [
+        f"{values['breach_rate']:.0%} in {label}"
+        for label, values in current["periods"].items()
+        if label.startswith("Winter Storm") and values["blocks"]
+    ]
+    passing = [
+        row
+        for row in data["rules"]
+        if row["coverage_level"] is None
+        and row["exposure_window_days"] == current["exposure_window_days"]
+        and row["breach_rate"] <= 0.01
+    ]
+    lowest = min(passing, key=lambda row: row["floor_usd_per_mwh"]) if passing else None
+    covered_by_net_worth = all(row["unsecured"]["1000000"]["events"] == 0 for row in data["rules"])
+    sentences = [
+        f"Under today's rule (${current['floor_usd_per_mwh']:.0f}/MWh × "
+        f"{current['exposure_window_days']} days), a trader's losses exceeded its collateral in "
+        f"{current['breach_rate']:.1%} of {current['trader_blocks']:,} trader-blocks from "
+        f"{data['study']['first_day']} to {data['study']['last_day']}, against the "
+        f"clearing-house standard of 1 %. {current['share_failing_standard']:.0%} of the "
+        f"{current['tested_traders']} traders with enough history fail Kupiec's test of it.",
+    ]
+    if storms:
+        sentences.append(
+            "The shortfalls come together: trader-blocks breached " + " and ".join(storms) + "."
+        )
+    if shell["worst_usd"]:
+        sentences.append(
+            f"If every trader were a shell posting only the required collateral, "
+            f"${shell['usd_per_year']:,.0f} a year would fall on the other members; the worst "
+            f"block left ${shell['worst_usd']:,.0f} unsecured ({shell['worst_trader']}, "
+            f"{shell['worst_day']})."
+        )
+    if covered_by_net_worth:
+        sentences.append(
+            "The $1M net-worth route of MISO's minimum capitalisation would have covered every "
+            "shortfall at hub scale, under every rule."
+        )
+    if lowest is not None:
+        sentences.append(
+            f"The lowest floor tested that meets the standard on the pooled rate is "
+            f"${lowest['floor_usd_per_mwh']:.0f} ({lowest['breach_rate']:.2%} breaches)."
+        )
+    risk = rules.get("Risk-based 99 %")
+    if risk is not None:
+        sentences.append(
+            f"A risk-based MPD at the 99th percentile breaches {risk['breach_rate']:.2%} of "
+            "blocks but can multiply collateral "
+            f"{risk['mpd_usd_per_mwh']['largest_30_day_rise']:.0f}-fold within a month, usually "
+            "after a loss."
+        )
+    return " ".join(sentences)
+
+
+CROWDING_LABELS = {
+    "diverse": "Diverse (the MAP-Elites archive)",
+    "profit-ranked": "Profit-ranked (best backtests)",
+    "selected random": "Selected random (best backtests, no shared ancestors)",
+    "random": "Random",
+}
+
+
+def crowding_story(data):
+    """The "what happened" paragraph of the Crowding page, written from its numbers."""
+    test = {name: values["test"] for name, values in data["measures"].items()}
+    ranked, diverse, randoms = test["profit-ranked"], test["diverse"], test["random"]
+    difference = data["contrasts"]["profit-ranked minus diverse"]["mean_pairwise_correlation"]
+    selected = test["selected random"]
+    sentences = [
+        f"From one search that saw data only to {data['selection_data_end']}, the "
+        f"{data['population_sizes']['profit-ranked']} traders with the best backtests and the "
+        f"{data['population_sizes']['diverse']} traders of the diverse archive were traded "
+        f"through {data['test_period'][0]} → {data['test_period'][1]}, which none of them saw.",
+        f"Their daily P&L correlated {ranked['mean_pairwise_correlation']:+.2f} on average "
+        f"among the profit-ranked traders, {diverse['mean_pairwise_correlation']:+.2f} in the "
+        f"archive and {randoms['mean_pairwise_correlation']:+.2f} among random traders.",
+        f"They behaved like {ranked['effective_strategies']:.1f} independent strategies "
+        f"({ranked['effective_strategy_share']:.0%} of the active traders) against "
+        f"{diverse['effective_strategies']:.1f} ({diverse['effective_strategy_share']:.0%}) in "
+        "the archive.",
+        f"On the worst day ({ranked['co_crash_day']}), {ranked['co_crash_share']:.0%} of the "
+        "profit-ranked traders had one of their own worst 1 % of days at once; independence "
+        "would give about 1 %.",
+        f"The best backtests among independently generated random traders, which share no "
+        f"ancestors, correlated {selected['mean_pairwise_correlation']:+.2f} and herded "
+        f"{selected['herding']:.2f} (random traders: {randoms['herding']:.2f}), so selection on "
+        "the same history is enough to crowd.",
+    ]
+    if difference["low"] > 0:
+        sentences.append(
+            f"The profit-ranked traders are more correlated than the archive: the difference, "
+            f"{difference['difference']:+.3f}, has a 90 % interval of "
+            f"[{difference['low']:+.3f}, {difference['high']:+.3f}]."
+        )
+    elif difference["high"] < 0:
+        sentences.append(
+            f"The profit-ranked traders are less correlated than the archive: the difference, "
+            f"{difference['difference']:+.3f}, has a 90 % interval of "
+            f"[{difference['low']:+.3f}, {difference['high']:+.3f}]."
+        )
+    else:
+        sentences.append(
+            f"The difference in correlation from the archive, {difference['difference']:+.3f}, "
+            f"is not distinguishable from zero (90 % interval [{difference['low']:+.3f}, "
+            f"{difference['high']:+.3f}])."
+        )
+    return " ".join(sentences)
+
+
+def crowding_page(title, description, data):
+    """The Crowding page (P8)."""
+    headers = [
+        "Population",
+        "Period",
+        "Active traders",
+        "P&L correlation",
+        "Independent strategies",
+        "Herding",
+        "Worst co-crash",
+        "Worst co-breach",
+        "Tail concentration",
+    ]
+    rows = []
+    for period, label in (("test", "test (unseen)"), ("selection", "selection window")):
+        for population in POPULATION_ORDER:
+            values = data["measures"][population][period]
+            rows.append(
+                [
+                    CROWDING_LABELS[population],
+                    label,
+                    f"{values['active_traders']} of {values['traders']}",
+                    f"{values['mean_pairwise_correlation']:+.3f}",
+                    f"{values['effective_strategies']:.1f} "
+                    f"({values['effective_strategy_share']:.0%})",
+                    f"{values['herding']:.2f}",
+                    f"{values['co_crash_share']:.0%} ({values['co_crash_day']})",
+                    f"{values['co_breach_share']:.0%} ({values['co_breach_day']})",
+                    f"{values['tail_concentration']:.2f}",
+                ]
+            )
+    event_rows = []
+    for event in data["events"]["profit-ranked"]:
+        event_rows.append(
+            [event]
+            + [
+                f"{data['events'][population][event]['share_of_traders_losing']:.0%}"
+                for population in POPULATION_ORDER
+            ]
+        )
+    sections = [
+        section("What happened", data["question"], "text", paragraphs=[crowding_story(data)]),
+        section(
+            "Crowding by population",
+            "P&L correlation: mean over pairs. Independent strategies: the participation ratio "
+            "of the correlation matrix (share of active traders). Herding: |#net long − #net "
+            "short| ÷ #with a position, averaged over days. Co-crash: the largest share of "
+            "traders in their own worst 1 % of days on one day. Co-breach: the largest share "
+            "breaching MISO's $12 × 2-day collateral in one block. Tail concentration: the "
+            "population's worst day ÷ the sum of each trader's worst day.",
+            "table",
+            headers=headers,
+            rows=rows,
+        ),
+        section(
+            "Differences (test period)",
+            "Profit-ranked minus diverse: does keeping diversity help? Selected random minus "
+            "random: does selection on the same history alone crowd? With a 90 % "
+            "stationary-bootstrap interval over days; an interval that excludes 0 is a "
+            "difference the data can tell apart.",
+            "table",
+            headers=["Contrast", "Measure", "Difference", "90 % interval", "Mean block, days"],
+            rows=[
+                [
+                    contrast,
+                    name.replace("_", " "),
+                    f"{values['difference']:+.3f}",
+                    f"[{values['low']:+.3f}, {values['high']:+.3f}]",
+                    f"{values['block_days']:.1f}",
+                ]
+                for contrast, measures in data["contrasts"].items()
+                for name, values in measures.items()
+            ],
+        ),
+        section(
+            "Shocks in the test period",
+            "Share of each population that lost money over the event.",
+            "table",
+            headers=["Event"] + [CROWDING_LABELS[name] for name in POPULATION_ORDER],
+            rows=event_rows,
+        ),
+        section(
+            "How to read it",
+            " ".join(data["anchors"]),
+            "list",
+            items=data["assumptions"]
+            + [
+                f"Run {data['run_id']} ({data['evaluations']:,} traders scored); selection "
+                f"window {data['selection_period'][0]} → {data['selection_period'][1]}; "
+                f"{data['profit_ranked_in_archive']} profit-ranked traders are also in the "
+                "archive."
+            ],
+        ),
+        section(
+            "Computed",
+            f"{data.get('computed_on')} from {data['source']} by `evobots policy crowding`. "
+            "Method: docs/policy/crowding.md.",
+            "text",
+            paragraphs=[],
+        ),
+    ]
+    return {"title": title, "description": description, "sections": sections}
+
+
+POPULATION_ORDER = ("profit-ranked", "selected random", "diverse", "random")
+
+
+MARGIN_BASE = "Risk-based 99 %, daily (no dampener)"
+MARGIN_SLOW = "Ten-year 99 %, reset each May 1"
+MARGIN_CHART_RULES = (MARGIN_BASE, "(c) ten-year floor", MARGIN_SLOW, "MISO today")
+
+
+def margin_story(data):
+    """The "what happened" paragraph of the Margin dampeners page, written from its numbers."""
+    rules = {row["name"]: row for row in data["rules"]}
+    base, slow = rules[MARGIN_BASE], rules[MARGIN_SLOW]
+    uri = "Winter Storm Uri"
+
+    def call(name):
+        return rules[name]["procyclicality"]["storm_calls"].get(uri, float("nan"))
+
+    def extra_cost(name):
+        ratio = (
+            rules[name]["collateral_usd_per_mwh_of_limit"] / base["collateral_usd_per_mwh_of_limit"]
+        )
+        return f"{ratio - 1:+.0%}"
+
+    def cheaper_by(name):
+        ratio = (
+            rules[name]["collateral_usd_per_mwh_of_limit"] / base["collateral_usd_per_mwh_of_limit"]
+        )
+        return f"{1 - ratio:.0%}"
+
+    risk_based = [row for row in data["rules"] if row["coverage_level"] is not None]
+    uri_breaches = [row["periods"][uri]["breach_rate"] for row in risk_based]
+    base_cycle = base["procyclicality"]
+    sentences = [
+        f"With a daily risk-based MPD and no dampener, the collateral a trader must post was "
+        f"{call(MARGIN_BASE):.1f} times its pre-storm level five days after Winter Storm Uri; "
+        f"the largest 30-day call on a full-size trader was "
+        f"${base_cycle['largest_30_day_call_usd']:,.0f} ({base_cycle['largest_30_day_call_day']}).",
+        f"Of the EU's tools, the ten-year floor cut the call after Uri to "
+        f"{call('(c) ten-year floor'):.1f}× for {extra_cost('(c) ten-year floor')} collateral on "
+        f"average, and stressed weighting to {call('(b) 25 % stressed weight'):.1f}× for "
+        f"{extra_cost('(b) 25 % stressed weight')}.",
+        f"The 25 % buffer cut it only to {call('(a) 25 % buffer'):.1f}×, and refilling it added "
+        "a second call: its largest 30-day call was "
+        f"${rules['(a) 25 % buffer']['procyclicality']['largest_30_day_call_usd']:,.0f}.",
+        f"The steadiest rule that still covers 99 % is the same quantile over ten years, reset "
+        f"each May 1: {slow['breach_rate']:.2%} breaches, an MPD between "
+        f"${slow['mpd_usd_per_mwh']['min']:.0f} and ${slow['mpd_usd_per_mwh']['max']:.0f} in "
+        f"twenty years, and {cheaper_by(MARGIN_SLOW)} less collateral than the daily model.",
+        f"No risk-based rule stopped Uri: {min(uri_breaches):.0%}–{max(uri_breaches):.0%} of "
+        "trader-blocks breached under every one of them.",
+    ]
+    return " ".join(sentences)
+
+
+def margin_page(title, description, data):
+    """The Margin dampeners page (P9)."""
+    rows = []
+    for row in data["rules"]:
+        cycle = row["procyclicality"]
+        rows.append(
+            [
+                row["name"],
+                f"{row['breach_rate']:.2%}",
+                f"{row['share_failing_standard']:.0%}",
+                f"{row['mpd_usd_per_mwh']['mean']:.1f} ({row['mpd_usd_per_mwh']['min']:.0f}–"
+                f"{row['mpd_usd_per_mwh']['max']:.0f})",
+                f"{cycle['peak_to_trough']:.1f}",
+                f"{cycle['largest_rise']['5']:.1f}×",
+                f"{cycle['largest_rise']['30']:.1f}×",
+                f"{cycle['storm_calls'].get('Winter Storm Uri', float('nan')):.1f}×",
+                f"${cycle['largest_30_day_call_usd']:,.0f}",
+                f"{row['unsecured']['0']['usd_per_gwh_submitted']:,.0f}",
+                "yes" if row["is_efficient"] else "",
+            ]
+        )
+    rules = {row["name"]: row for row in data["rules"]}
+    chart_series = {
+        name: [(month, value) for month, value in rules[name]["monthly_peaks"]]
+        for name in MARGIN_CHART_RULES[1:]
+        if name in rules
+    }
+    events = list(rules[MARGIN_BASE]["procyclicality"]["storm_calls"])
+    sections = [
+        section("What happened", data["question"], "text", paragraphs=[margin_story(data)]),
+        section(
+            "Rules compared",
+            "Coverage (breaches of the 2-day collateral; traders failing the 99 % standard), "
+            "procyclicality (peak-to-trough; largest 5- and 30-day rise; the MPD five days after "
+            "Uri ÷ the day before it; the largest 30-day rise in a full-size trader's "
+            "collateral) and harm (unsecured loss per GWh). Efficient: no other rule is better "
+            "on breaches, 30-day rise and cost at once.",
+            "table",
+            headers=[
+                "Rule",
+                "Breaches",
+                "Failing standard",
+                "MPD mean (min–max), $/MWh",
+                "Peak ÷ trough",
+                "5-day rise",
+                "30-day rise",
+                "After Uri",
+                "Largest 30-day call",
+                "Unsecured $/GWh",
+                "Efficient",
+            ],
+            rows=rows,
+        ),
+        section(
+            "The MPD over twenty years",
+            "Highest MPD each month, $/MWh: black = "
+            + MARGIN_CHART_RULES[0]
+            + "; greys = "
+            + ", ".join(MARGIN_CHART_RULES[1:])
+            + ".",
+            "chart",
+            svg=charts.line_chart(
+                rules[MARGIN_BASE]["monthly_peaks"], MARGIN_BASE, unit="$", series=chart_series
+            ),
+        ),
+        section(
+            "Calls after each shock",
+            "The MPD five days after the shock window ÷ the MPD the day before it began.",
+            "table",
+            headers=["Rule"] + events,
+            rows=[
+                [row["name"]]
+                + [
+                    f"{row['procyclicality']['storm_calls'].get(event, float('nan')):.2f}×"
+                    for event in events
+                ]
+                for row in data["rules"]
+            ],
+        ),
+        section(
+            "How to read it",
+            " ".join(data["anchors"]),
+            "list",
+            items=data["assumptions"]
+            + [f"Population: {data['population']}; random seed {data['random_seed']}."],
+        ),
+        section(
+            "Computed",
+            f"{data.get('computed_on')} from {data['source']} by `evobots policy margin`. "
+            "Method: docs/policy/margin_dampeners.md.",
+            "text",
+            paragraphs=[],
+        ),
+    ]
+    return {"title": title, "description": description, "sections": sections}
+
+
+COVER_RULE = "MISO today"
+
+
+def cover_two_story(data):
+    """The "what happened" paragraph of the Cover 2 page, written from its numbers."""
+    results = data["results"][COVER_RULE]
+    ranked, randoms = results["profit-ranked"], results["random"]
+
+    def in_sample_ratio(values):
+        return values["sizing"]["cover_all_usd"] / values["sizing"]["cover_2_usd"]
+
+    return " ".join(
+        [
+            f"A default fund sized to Cover 2 on {data['sizing_period'][0]} → "
+            f"{data['sizing_period'][1]} (its worst scenario: the block from "
+            f"{ranked['sizing']['cover_2_day']}) held ${ranked['sizing']['cover_2_usd']:,.0f} "
+            "for the 80 profit-ranked members.",
+            f"In the block from {ranked['test']['worst_day']}, "
+            f"{ranked['test']['defaults_in_worst_block']} of them defaulted at once and left "
+            f"${ranked['test']['worst_total_usd']:,.0f}: "
+            f"{ranked['test']['multiple_of_cover_2']:.0f} times the fund.",
+            f"The excess splits into severity (the two largest defaults were "
+            f"{ranked['test']['severity']:.1f}× the fund: worse than any historical scenario) and "
+            f"breadth (all defaults were {ranked['test']['breadth']:.0f}× the two largest).",
+            f"For random members the multiple was {randoms['test']['multiple_of_cover_2']:.0f} "
+            f"(severity {randoms['test']['severity']:.1f}, breadth "
+            f"{randoms['test']['breadth']:.1f}).",
+            f"The crowding showed before the test: in the sizing period the worst simultaneous "
+            f"default was already {in_sample_ratio(ranked):.0f}× Cover 2 for the profit-ranked "
+            f"members, against {in_sample_ratio(randoms):.0f}× for random ones.",
+        ]
+    )
+
+
+def cover_two_page(title, description, data):
+    """The Cover 2 page (P10)."""
+    rows = []
+    for rule, populations in data["results"].items():
+        for population in POPULATION_ORDER:
+            values = populations[population]
+            sizing, test = values["sizing"], values["test"]
+            rows.append(
+                [
+                    rule,
+                    CROWDING_LABELS[population],
+                    f"${sizing['cover_2_usd']:,.0f} ({sizing['cover_2_day']})",
+                    f"{sizing['cover_all_usd'] / sizing['cover_2_usd']:.1f}×",
+                    f"${test['worst_total_usd']:,.0f} ({test['worst_day']})",
+                    f"{test['defaults_in_worst_block']} of {values['members']}",
+                    f"{test['multiple_of_cover_2']:.0f}×",
+                    f"{test['severity']:.1f}",
+                    f"{test['breadth']:.1f}",
+                    f"{test['blocks_over_cover_2']}",
+                ]
+            )
+    events = list(data["results"][COVER_RULE]["profit-ranked"]["events"])
+    event_rows = [
+        [CROWDING_LABELS[population]]
+        + [
+            f"${data['results'][COVER_RULE][population]['events'][event]['total_usd']:,.0f} "
+            f"({data['results'][COVER_RULE][population]['events'][event]['most_defaults_in_one_block']})"
+            if event in data["results"][COVER_RULE][population]["events"]
+            else ""
+            for event in events
+        ]
+        for population in POPULATION_ORDER
+    ]
+    sections = [
+        section("What happened", data["question"], "text", paragraphs=[cover_two_story(data)]),
+        section(
+            "Funds sized in advance against what happened",
+            "Cover 2: the largest sum of two members' losses beyond collateral in one historical "
+            "2-day block of the sizing period. Cover-all ÷ Cover 2: the largest total over all "
+            "members in one sizing block, against Cover 2: a crowding warning visible before the "
+            "test. Worst realised: the "
+            "largest total of all defaults in one block of the unseen test period. Severity: its "
+            "two largest ÷ Cover 2. Breadth: its total ÷ its two largest.",
+            "table",
+            headers=[
+                "Collateral rule",
+                "Members",
+                "Cover 2 fund (scenario)",
+                "Cover-all ÷ Cover 2 (sizing)",
+                "Worst realised (block)",
+                "Defaults",
+                "× Cover 2",
+                "Severity",
+                "Breadth",
+                "Blocks over the fund",
+            ],
+            rows=rows,
+        ),
+        section(
+            "Shocks in the test period (today's rule)",
+            "Total of all defaults beyond collateral over the event, and the most members "
+            "defaulting in one block.",
+            "table",
+            headers=["Members"] + events,
+            rows=event_rows,
+        ),
+        section(
+            "How to read it",
+            " ".join(data["anchors"]),
+            "list",
+            items=data["assumptions"]
+            + [
+                f"Run {data['run_id']} ({data['evaluations']:,} traders scored); sizing "
+                f"{data['sizing_period'][0]} → {data['sizing_period'][1]}; test "
+                f"{data['test_period'][0]} → {data['test_period'][1]}."
+            ],
+        ),
+        section(
+            "Computed",
+            f"{data.get('computed_on')} from {data['source']} by `evobots policy cover2`. "
+            "Method: docs/policy/cover_two.md.",
+            "text",
+            paragraphs=[],
+        ),
+    ]
+    return {"title": title, "description": description, "sections": sections}
+
+
+POLICY_PAGES = {
+    "credit": (
+        "Credit lab",
+        "P2: MISO's collateral for virtual bids, backtested as a risk model.",
+        "Run `uv run evobots policy credit` (about a minute on the hub data).",
+    ),
+    "margin": (
+        "Margin dampeners",
+        "P9: the EU's anti-procyclicality tools applied to MISO's collateral.",
+        "Run `uv run evobots policy margin` (about a minute on the hub data).",
+    ),
+    "cover2": (
+        "Cover 2",
+        "P10: would a default fund sized to the two largest defaults survive the next storm?",
+        "Run a search that stops early (`uv run evobots run --run-id R201 --last-day 2020-12-31 "
+        "--evaluations 30000`), then `uv run evobots policy cover2 runs/R201`.",
+    ),
+    "crowding": (
+        "Crowding",
+        "P8: do traders picked by backtest on the same history fail together?",
+        "Run a search that stops early, `uv run evobots run --run-id R201 --last-day 2020-12-31 "
+        "--evaluations 30000`, then `uv run evobots policy crowding runs/R201`.",
+    ),
+}
+
+
+def policy_page(section_name):
+    """The Policy pages: the credit-policy laboratory (P2) and crowding (P8)."""
+    title, description, how_to_compute = POLICY_PAGES[section_name]
+    path = POLICY_DIRECTORY / f"{section_name}.json"
+    if not path.exists():
+        return {
+            "title": title,
+            "description": description,
+            "sections": [section("Not computed yet", how_to_compute, "text", paragraphs=[])],
+        }
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if section_name == "crowding":
+        return crowding_page(title, description, data)
+    if section_name == "margin":
+        return margin_page(title, description, data)
+    if section_name == "cover2":
+        return cover_two_page(title, description, data)
+    current = next(row for row in data["rules"] if row["is_current"])
+    shell = current["unsecured"]["0"]
+    references = [row for row in current.get("traders", []) if row["group"] == "reference"]
+    worst_multiple = max((row["worst_loss_to_collateral"] for row in references), default=0)
+    sections = [
+        section("What happened", data["question"], "text", paragraphs=[credit_story(data)]),
+        section(
+            "Today's rule",
+            "MPD at the $12 floor × the 2-day exposure window; a block is VMEW days.",
+            "metrics",
+            items=[
+                (
+                    "Breach rate",
+                    f"{current['breach_rate']:.2%}",
+                    "share of trader-blocks losing more than the collateral; the standard is 1 %",
+                ),
+                (
+                    "Traders failing the standard",
+                    f"{current['share_failing_standard']:.0%}",
+                    f"of {current['tested_traders']} with 100 or more blocks (Kupiec, 5 %)",
+                ),
+                (
+                    "Unsecured loss",
+                    f"${shell['usd_per_year']:,.0f} a year",
+                    "falls on other members if every trader were a shell company",
+                ),
+                (
+                    "Worst block",
+                    f"${shell['worst_usd']:,.0f}",
+                    f"{shell['worst_trader']}, {shell['worst_day']}",
+                ),
+                (
+                    "Worst loss ÷ collateral",
+                    f"{worst_multiple:.0f}×",
+                    "a single-hub position's worst block against what it posted",
+                ),
+            ],
+        ),
+        section(
+            "Rules compared",
+            "Collateral per MWh of daily limit against loss left unsecured (shell traders). "
+            "Efficient: no other rule asks less and leaves less unsecured.",
+            "table",
+            headers=[
+                "Rule",
+                "MPD mean (min–max), $/MWh",
+                "Collateral $/MWh",
+                "Breaches",
+                "Failing standard",
+                "Unsecured $/year",
+                "Unsecured $/GWh",
+                "Rise in 30 days",
+                "Efficient",
+            ],
+            rows=[
+                [
+                    row["name"],
+                    f"{row['mpd_usd_per_mwh']['mean']:.1f} ({row['mpd_usd_per_mwh']['min']:.1f}–"
+                    f"{row['mpd_usd_per_mwh']['max']:.1f})",
+                    f"{row['collateral_usd_per_mwh_of_limit']:.1f}",
+                    f"{row['breach_rate']:.2%}",
+                    f"{row['share_failing_standard']:.0%}",
+                    f"{row['unsecured']['0']['usd_per_year']:,.0f}",
+                    f"{row['unsecured']['0']['usd_per_gwh_submitted']:,.0f}",
+                    f"{row['mpd_usd_per_mwh']['largest_30_day_rise']:.1f}×",
+                    "yes" if frontier["is_efficient"] else "",
+                ]
+                for row, frontier in zip(data["rules"], data["frontier"], strict=True)
+            ],
+        ),
+        section(
+            "Breach rate by rule",
+            "Percent of trader-blocks; the clearing-house standard is 1.",
+            "chart",
+            svg=charts.bar_chart(
+                [(row["name"], 100 * row["breach_rate"]) for row in data["rules"]],
+                "breach rate, percent",
+            ),
+        ),
+        section(
+            "When it fails (today's rule)",
+            "By era and in the G7 shock windows: breaches, and the share of all unsecured loss.",
+            "table",
+            headers=["Period", "Blocks", "Breaches", "Share of unsecured loss"],
+            rows=[
+                [
+                    label,
+                    f"{values['blocks']:,}",
+                    f"{values['breach_rate']:.1%}" if values["blocks"] else "",
+                    f"{values['unsecured_share']:.0%}",
+                ]
+                for label, values in current["periods"].items()
+            ],
+        ),
+    ]
+    risk = next((row for row in data["rules"] if row["name"] == "Risk-based 99 %"), None)
+    if references and risk is not None:
+        risk_by_name = {row["name"]: row for row in risk["traders"]}
+        sections.append(
+            section(
+                "Single-hub positions",
+                "Today's rule and the risk-based 99 % rule. Kupiec and independence p-values "
+                "(small rejects); Z₂ > 0 and a small p mean the tail beyond the collateral is "
+                "worse than the rule forecast.",
+                "table",
+                headers=[
+                    "Position",
+                    "Blocks",
+                    "Breaches today",
+                    "Kupiec",
+                    "Independence",
+                    "Worst ÷ collateral",
+                    "Breaches risk-based",
+                    "Z₂",
+                    "Z₂ p",
+                ],
+                rows=[
+                    [
+                        row["name"],
+                        f"{row['blocks']:,}",
+                        f"{row['breach_rate']:.2%}",
+                        f"{row['kupiec']:.3f}",
+                        f"{row['christoffersen_independence']:.3f}",
+                        f"{row['worst_loss_to_collateral']:.0f}×",
+                        f"{risk_by_name[row['name']]['breach_rate']:.2%}",
+                        f"{risk_by_name[row['name']]['tail_test_statistic']:+.2f}",
+                        f"{risk_by_name[row['name']]['tail_test_significance']:.3f}",
+                    ]
+                    for row in references
+                ],
+            )
+        )
+    sections.append(
+        section(
+            "How to read it",
+            data["standard"],
+            "list",
+            items=data["assumptions"]
+            + [f"Population: {data['population']}; random seed {data['random_seed']}."],
+        )
+    )
+    sections.append(
+        section(
+            "Computed",
+            f"{data.get('computed_on')} from {data['source']} by `evobots policy credit`. "
+            "Method: docs/policy/credit_laboratory.md.",
             "text",
             paragraphs=[],
         )

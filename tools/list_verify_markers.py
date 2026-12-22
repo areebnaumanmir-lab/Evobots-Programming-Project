@@ -16,6 +16,10 @@ from pathlib import Path
 
 CSV_PATH = Path("docs/data/verify_markers.csv")
 REGISTER_PATH = Path("docs/verify_register.md")
+# The complete record and the formal account repeat other documents; their markers are
+# counted in their sources.
+COMPLETE_RECORD_PATH = Path("docs/evobots_complete.md")
+FORMAL_ACCOUNT_PATH = Path("docs/evobots_formal.md")
 MARKER_PATTERN = re.compile(r"\[verify")
 
 # Group letter → (title, recommendation, decision). Edit the decision when Areeb answers.
@@ -100,6 +104,9 @@ RULES = [
     # History rows: the change ledger and the decisions log record what was open at the time.
     ("M", "change_ledger.md", []),
     ("M", "decisions_log.md", []),
+    # The dossier describes the marker convention and its history; its claims are sourced
+    # in the documents it summarises.
+    ("M", "project_dossier.md", []),
     (
         "F",
         None,
@@ -151,7 +158,8 @@ def marker_rows():
     paths = [Path("docs/design_spec.md")] + sorted(
         path
         for path in Path("docs").rglob("*.md")
-        if "rounds" not in path.parts and path != REGISTER_PATH
+        if "rounds" not in path.parts
+        and path not in (REGISTER_PATH, COMPLETE_RECORD_PATH, FORMAL_ACCOUNT_PATH)
     )
     rows = []
     for path in paths:

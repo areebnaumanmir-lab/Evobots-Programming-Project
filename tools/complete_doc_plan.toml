@@ -1,0 +1,975 @@
+# The plan of docs/evobots_complete.md, built by tools/build_complete_doc.py.
+#
+# Each [[part]] is a chapter of the complete record: a title, an opening narrative that ties
+# it to the rest, and the documents (or sections of documents) it holds, in reading order.
+# Each [[part.include]] names a source file and, optionally, which part of it:
+#   section = "text"        the heading that starts with this text, down to the next heading
+#                           of the same or a higher level;
+#   from / to = "text"      consecutive sections from the heading starting with `from` up to,
+#                           but not including, the heading starting with `to` (or the end);
+#   preamble = true         the text before the file's first second-level heading;
+#   exclude = ["text", ...] subsections (by heading prefix) left out because they are placed
+#                           elsewhere.
+# With none of these, the whole file. `bridge` is a short note shown under the section's
+# heading: where the text came from and how it connects. `title` renames the section's own
+# heading here (links to the old name still land on it); `group_title` puts a new heading
+# above a run of sections instead.
+#
+# Every Markdown file in the repository must be placed here, or listed in `left_out`, or
+# the builder stops. Edit this file to change the order or the narrative; never edit the
+# output by hand.
+
+title = "evobots: the complete record"
+output = "docs/evobots_complete.md"
+
+introduction = """
+*Every Markdown document of the evobots project, woven into one story: from the first idea to the results.*
+
+evobots evolves small, readable trading programs for virtual bidding in MISO, the US Midwest's day-ahead electricity market. Each program is judged as a trading career with real capital, fees and bankruptcy, and statistical gates decide whether its record is skill or luck. Around that engine sits a set of Operations Research and Financial Engineering (ORFE) modules, compared head-to-head with evolution. The project was designed and built by Areeb with three AI systems:
+- **Claude Science** for rounds 1–16, the design;
+- **Claude** for the handoff plan;
+- **Claude Code** for rounds 17–42 and the release.
+
+**What this document is.** The repository holds more than fifty documents, written across 42 numbered rounds: the specification, the decisions log, the design rationale, the rules of the market, the maths, the data records, the ORFE write-up, the guides, the round-by-round record and a dossier. This file holds all of them, arranged as one story in fifteen parts:
+- **Part I:** the project at a glance;
+- **Part II:** the first sixteen rounds, where the idea took shape;
+- **Parts III–XI:** each stage of the system, from the market and its data to judging traders, the ORFE track and scaling up;
+- **Part XII:** the product;
+- **Parts XIII–XV:** how the facts were checked, how the work was run, and what it achieved.
+
+**How to read it.**
+- **Each part opens with a short narrative** connecting it to the rest. Then come the primary documents themselves, each under its own title, with a note saying where it comes from and why it sits there. The facts appear first in summary (Part I), then in the record of the round in which each was decided.
+- **The round documents sit with their topic, not in date order.** The date-ordered record is Part XIV: the decisions log and the change ledger.
+- **Links jump within this file** wherever their target is included here, and to the file in the repository otherwise.
+- **Evidence markers are the project's own:**
+  - **(obs.)** for anything measured, downloaded or computed in the project;
+  - **[verify]** for anything not checked against a primary source;
+  - "Measured vs assumed" lists at the end of analyses.
+
+**How it was made.** `tools/build_complete_doc.py` assembles this file from `tools/complete_doc_plan.toml`, which holds the order and the connecting text, and the documents themselves. A test checks that every Markdown file in the repository is placed, so nothing can be left out silently. Only the two files listed in "Left out" below are not included, with the reason.
+"""
+
+[[left_out]]
+source = "docs/index.md"
+reason = "the documentation index; this file's contents list replaces it"
+
+[[left_out]]
+source = "docs/evobots_complete.md"
+reason = "this file"
+
+[[left_out]]
+source = "docs/evobots_formal.md"
+reason = "the formal, impersonal account, built from the same documents by `tools/formal_doc_plan.toml`"
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part I. The project at a glance"
+intro = """
+Start here. This part gives the whole project in a few pages, before the detailed record that follows:
+- the dossier's one-page summary: what was built, at what scale, with what results;
+- its conventions for evidence;
+- the README a visitor to the repository sees first;
+- the two-page plain-English summary of the ORFE write-up;
+- a map of the system's modules.
+
+Every number in these summaries is backed later in this document by the round that produced it.
+"""
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "How to read this document"
+title = "Dossier: how to read it"
+bridge = "The dossier was written last, as a guide for outside readers. Its evidence conventions hold for the whole of this record."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "1. One-page summary"
+title = "Dossier: the project in one page"
+bridge = "The project in one page. Parts II–XV unfold each line of it."
+
+[[part.include]]
+source = "README.md"
+title = "README: the repository's front page"
+bridge = "The repository's front page: what evobots is, how to open the website, and how to start the app with one click. It runs on real MISO data since round 42 (Part IV)."
+
+[[part.include]]
+source = "docs/orfe_report/summary.md"
+bridge = "The two-page plain-English summary of the ORFE write-up. The full write-up is in Part X."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "6. The system"
+title = "Dossier: the system at a glance"
+bridge = "How the pieces fit: the data, features, simulator, traders, career model, search, assessment, ORFE modules and app, each with the rules the tests enforce. Each piece has its own part below."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part II. Origins: the goal, the market and the first sixteen rounds"
+intro = """
+The project began on 2026-09-26 in Claude Science with a goal, not a market.
+- **The goal:** a natural-selection engine "as close to the real world as possible", where traders die when they lose too much. It should generate bots, say how deployable they are, and be able to deploy them.
+- **The search for a market (rounds 1–5):** crypto derivatives, then US energy futures, then electricity virtual bidding. MISO was chosen because none of the eight virtual-bidding papers found studies it.
+- **The design settled (rounds 6–16):** the history and the sealed year, the inputs, the representation of a trader, the career model and, in a long and self-correcting analysis, the starting capital.
+
+This part holds:
+- the specification's statement of the goal;
+- the dossier's account of the ideation;
+- the decisions log for rounds 1–16;
+- the rationale's later review of those decisions, which corrected the record where needed.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "1. What the project is"
+title = "Specification §1: what the project is"
+bridge = "From the specification (the handoff briefing written after round 16): the goal in Areeb's words, what it became, why this market, and the priorities."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "3. Ideation"
+title = "Dossier: ideation, from trading bots to MISO virtual bidding"
+bridge = "The story of how the market was chosen, told with the evidence that decided it."
+
+[[part.include]]
+source = "docs/decisions_log.md"
+preamble = true
+title = "Decisions log: what it is"
+bridge = "The decisions log is the project's running record of what was agreed, written as it happened. Rounds 1–16 follow; rounds 17–42 are in Part XIV."
+
+[[part.include]]
+source = "docs/decisions_log.md"
+from = "Round 1 ("
+group_title = "Decisions log: rounds 1–16 (Claude Science)"
+to = "Round 17 ("
+bridge = "Rounds 1–16, from the first scope to the capital default. Note the corrections in round 15: they appear in the log as they were made."
+
+[[part.include]]
+source = "docs/design_rationale.md"
+preamble = true
+title = "Design rationale: how it is kept"
+bridge = "The design rationale was started in round 20 to hold the *why* of every decision. Its parts are spread through this document beside the topics they explain. Its conventions come first."
+
+[[part.include]]
+source = "docs/design_rationale.md"
+section = "Part C."
+title = "Design rationale, Part C: the decisions of rounds 1–16 reviewed"
+bridge = "Every decision of rounds 1–16, reviewed in round 21 against the log: which still stand, which were superseded, and what the first reconstruction of the history got wrong."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part III. The market: how MISO virtual bidding works"
+intro = """
+Everything rests on getting the market right.
+- **The bid.** A virtual bid is a purely financial position in MISO's day-ahead market, reversed automatically in real time. It earns the difference between the two prices at one location and hour, minus fees and uplift.
+- **What decides profit:** when bids are due, which prices a trader can see, how clearing works, what fees and uplift are charged and how they net, what collateral MISO demands, and who may trade.
+
+This part holds:
+- the specification's market section;
+- the full market-rules document, researched in round 18 from thirteen MISO, market-monitor and FERC documents;
+- the record of that round;
+- O0, the first ORFE module: an explanation of where locational prices come from, using a small DC optimal power flow whose duals are the prices.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "6. The market"
+title = "Specification §6: the market, what a bot trades"
+bridge = "From the specification: the mechanics, the facts measured in the design phase, credit and eligibility, the information timeline, and the risk that MISO's public reports end."
+
+[[part.include]]
+source = "docs/market_rules.md"
+bridge = "The market rules, researched from primary documents in round 18 and corrected in round 27. The simulator implements them (Part VI)."
+
+[[part.include]]
+source = "docs/rounds/round18_m0_market_rules.md"
+bridge = "The round in which the rules were researched: what was found, which markers were resolved, and what stayed open."
+
+[[part.include]]
+source = "docs/explanations/lmp_from_opf.md"
+bridge = "ORFE module O0: why prices differ by location, shown with a three-bus power-flow problem."
+
+[[part.include]]
+source = "docs/maths.md"
+preamble = true
+title = "Maths: purpose and notation"
+bridge = "`maths.md` holds every formula in the project, each with a worked example, the function that implements it and the test that checks it. Its sections are spread through this document beside their topics. Its notation comes first."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "2. Why prices differ by location"
+title = "Maths §2: why prices differ by location (DC optimal power flow, O0)"
+bridge = "The formal statement of O0: power transfer distribution factors, the linear program, its duals, and the worked three-bus example."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part IV. Data: twenty years of a market, point in time"
+intro = """
+A trading simulation is only as honest as its data.
+- **The history.** In round 7 Areeb chose the whole of MISO's history, from its first day (2005-04-01), and sealed the twelve months from 2025-09-22 for one final test.
+- **What was gathered:** every MISO day-ahead and real-time price at every location, weather forecasts as issued, gas prices, policy uncertainty, the generator fleet, interest rates.
+- **What every input must satisfy:** it exists for the whole span, comes from one consistent source, and is read only as it was known at 10:30 on the day before.
+
+This part follows the data from the design to the store:
+- the specification's data section and the dossier's account of the history decision;
+- the sources and their terms;
+- coverage, and the maths of the series;
+- the rounds in which the weather, the cleared bids, the risk-free rate and the holiday rule were settled.
+
+It ends with the five-step story of MISO's terms of use. MISO's terms forbid both redistribution and automated access. The story runs from building only locally, to a private data pack, to written permission from MISO and real data in every download.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "7. Data"
+title = "Specification §7: data"
+bridge = "From the specification: import status, principles, periods and the sealed year, every source with its URL, format and quirks, the location universe, and storage."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "4.1 How much history"
+title = "Dossier: how much history, and a sealed test year (rounds 5–7)"
+bridge = "How the history and the sealed year were decided, with the back-and-forth of rounds 5–7."
+
+[[part.include]]
+source = "docs/data_sources.md"
+bridge = "Every source the project reads: what it is used for, how it is fetched, its terms, and what may be bundled. MISO's permission of 2026-11-06 is recorded here."
+
+[[part.include]]
+source = "docs/data_coverage.md"
+bridge = "What the downloaded MISO archive covers, day by day and era by era."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "3. Data series"
+title = "Maths §3: data series"
+bridge = "The formulas for the risk-free rate and the hub spread statistics, with worked examples."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "5.4 Data quirks"
+title = "Dossier: data quirks found and fixed"
+bridge = "The data problems found along the way, each measured and fixed."
+
+[[part.include]]
+source = "docs/rounds/round23_m0_data_and_pacing.md"
+bridge = "Round 23: which weather office serves each hub, every day of cleared bids, the weather download, and the decision to work on between check-ins."
+
+[[part.include]]
+source = "docs/rounds/round28_answers.md"
+bridge = "Round 28: Areeb's answers on the rate file, the risk-free rate, the holiday rule, the battery and each hub's weather town, plus the publication lag of every series."
+
+[[part.include]]
+source = "docs/rounds/round31_weather_complete.md"
+bridge = "Round 31: the weather download finished, and two renumbered forecast zones found and fixed."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "4.6 Data rights"
+title = "Dossier: data rights, a five-step negotiation (rounds 24–26, 32, 42)"
+bridge = "The thread of MISO's terms, in five steps, before the records of each step."
+
+[[part.include]]
+source = "docs/rounds/round25_miso_terms.md"
+bridge = "Round 25: the terms read; scripted MISO downloads stopped at once; the options."
+
+[[part.include]]
+source = "docs/rounds/round26_m1_start.md"
+bridge = "Round 26: the data kept for private use, with the AI noting that the terms as pasted contain no commercial carve-out; the data builder starts."
+
+[[part.include]]
+source = "docs/rounds/round42_miso_permission_bundled_data.md"
+bridge = "Round 42: MISO's written permission, and real data in every download and on the website."
+
+[[part.include]]
+source = "data/bundled/NOTICE.md"
+bridge = "The notice that travels with the bundled data and meets MISO's two conditions: the source acknowledged, and the conditions of reproduction explained."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part V. What a bot sees: the 25 inputs"
+intro = """
+A trader reads twenty-five inputs, settled in rounds 7–12 and built in round 33.
+- **Prices:** seven price statistics for each location and hour.
+- **Places:** the location's type and its hub area.
+- **Weather:** seven weather forecasts, as issued.
+- **Capacity:** wind and solar capacity in the area.
+- **Fuel and uncertainty:** the gas price, its change and its volatility, and the policy-uncertainty index.
+- **Calendar:** hour, weekday and holiday.
+
+Each input carries its physical unit, so a formula can't add a temperature to a price. Each is read through one point-in-time gate.
+
+The interesting part is what was left out, and why:
+- news read by a language model, because of the hindsight leak;
+- geopolitical risk, because gas volatility tracks MISO's real exposure better;
+- global gas prices;
+- futures, because there is no free source for the whole history.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "8. Bot inputs"
+title = "Specification §8: bot inputs, the 25 features"
+bridge = "From the specification: the rules every input follows and the table of all 25."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "4.2 What a bot may see"
+title = "Dossier: what a bot may see (rounds 7–12)"
+bridge = "How the inputs were chosen, with the evidence behind each swap."
+
+[[part.include]]
+source = "docs/features.md"
+bridge = "The feature catalogue as built: definitions, units, publication rules and populated status, generated from the code."
+
+[[part.include]]
+source = "docs/rounds/round33_m2_features.md"
+bridge = "Round 33: the feature layer built and checked for look-ahead."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part VI. Money, risk and death: capital, the simulator and the career"
+intro = """
+This is the part that makes evobots a simulation of careers rather than of signals.
+- **Capital and sizing.** A trader starts with $1.5 million and sizes its bids from its own recent tail losses.
+- **The simulator.** It clears bids by price, charges MISO's fees with their netting, applies the credit limit, and marks equity daily.
+- **Death.** A trader dies when it can't post collateral for even the smallest bid. Optional career layers model the ways real traders stop: a capital floor, a loss limit, quitting after poor results, and a statistical edge check.
+
+The capital analysis is the most corrected document in the project. Areeb's review in round 15 found three errors in the AI's work, and the corrections are visible in the record.
+
+This part holds:
+- the specification's capital section and the dossier's account of the corrections;
+- the full capital analysis;
+- its maths and the configuration reference;
+- the round in which the analysis was rebuilt and proved number for number;
+- the career model, with its maths and the rounds that built the simulator and the career.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "13. Capital and sizing"
+title = "Specification §13: capital and sizing"
+bridge = "From the specification: the defaults, the sizing rule, the liquidity cap, the numbers to reproduce, and who sets each value."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "4.3 Capital, sizing and death"
+title = "Dossier: capital, sizing and death, the rounds with the most corrections"
+bridge = "The capital rounds told with their corrections."
+
+[[part.include]]
+source = "docs/capital_sizing.md"
+bridge = "The capital analysis itself, from the design phase, reproduced exactly in round 22 (below)."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "1. Capital and sizing"
+title = "Maths §1: capital and sizing"
+bridge = "The formulas of the capital analysis, each with a worked example, its function and its test."
+
+[[part.include]]
+source = "docs/config_reference.md"
+bridge = "Every configuration key, with its meaning, unit, default and bounds."
+
+[[part.include]]
+source = "docs/rounds/round22_independent_build.md"
+bridge = "Round 22: the capital code was lost with the design phase, so it was rebuilt from the analysis alone and proved by 133 tests against every recorded number."
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "10. Career model"
+title = "Specification §10: the career model and fitness"
+bridge = "From the specification: the default death and the optional career layers, and the fitness that ranks traders."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "4. The market simulator"
+title = "Maths §4: the market simulator"
+bridge = "The simulator's formulas: clearing, fees with netting, daily limits, death."
+
+[[part.include]]
+source = "docs/rounds/round34_m3_simulator.md"
+bridge = "Round 34: the simulator built, with a fast engine checked against a plain reference."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "5. Career model and fitness"
+title = "Maths §5: the career model and fitness"
+bridge = "The career's formulas: fitness, the quit hazard fitted by simulated moments, CUSUM and its run length, quitting as optimal stopping, survival."
+
+[[part.include]]
+source = "docs/rounds/round36_m5_career.md"
+bridge = "Round 36: the career model and O6 (sequential analysis and survival) built."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part VII. The trader: an organism with its own code"
+intro = """
+What is a trader? Areeb's round-19 question was what makes each trader an organism. The answer has three parts:
+- a **genome** of typed, unit-checked formula trees and a few numbers;
+- **source code**, a standalone Python file generated at birth, which parses back into the same genome and must bid exactly what the engine bids;
+- a **life**: an account, bids, offspring and, perhaps, a death.
+
+The representation was chosen against a field of alternatives, from neural networks to self-replicating machine code. Language-model mutation of code was rejected for the same hindsight leak that ruled out reading news.
+
+This part holds:
+- the specification's trader section and the dossier's account of the choice;
+- the rationale's literature review;
+- the round that built it;
+- a closing explanation of how the first traders are made and how one real family line evolved.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "9. The bot"
+title = "Specification §9: the trader"
+bridge = "From the specification: the organism, the skeleton, formulas, identity and lineage, founders, mutation, and the size gene that was proposed and not adopted."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "4.4 What a trader is"
+title = "Dossier: what a trader is (rounds 9, 19, 20)"
+bridge = "The choice of representation, told briefly."
+
+[[part.include]]
+source = "docs/design_rationale.md"
+section = "Part A."
+title = "Design rationale, Part A: the trader itself, with the literature"
+bridge = "The literature behind the trader's design: representation, starting population, identity and variation, with the options considered and rejected."
+
+[[part.include]]
+source = "docs/rounds/round35_m4_traders.md"
+bridge = "Round 35: the trader built as a typed program, with code generation and the equivalence test."
+
+[[part.include]]
+source = "docs/explanations/how_bots_evolve.md"
+bridge = "Written after Areeb asked how bots start and whether they evolve: the shape, the 70 starting traders, how children are bred, and the measured family tree of the best trader."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part VIII. Evolution: quality-diversity search through twenty years"
+intro = """
+The search is MAP-Elites. It keeps the best trader of each kind, mapped by trading direction and by how often it bids, so many different ideas survive side by side.
+- **Windows.** Traders are scored on rolling five-year windows that move a year at a time. Every elite is re-scored when the window moves, so children and elites are always compared on the same years.
+- **Selection.** Parents are chosen with a tunable selection pressure, and an adaptive bandit chooses the mutation operator.
+- **Runs.** A run can stop and resume byte for byte on a laptop that isn't always on.
+- **Life mode.** A second, literal ecology lets traders live and breed day by day through the history.
+
+Round 20 changed the window from one year to five, on statistical grounds: a one-year Sharpe ratio has a standard error of about 1.
+
+This part holds:
+- the specification's search section and the dossier's account;
+- the rationale's reasoning;
+- the explanation of the search;
+- round 20, where the search design was fixed under Areeb's delegation;
+- round 37, where it ran on real data for the first time.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "11. Quality-diversity search"
+title = "Specification §11: quality-diversity search"
+bridge = "From the specification: the map, the loop, long runs, reproduction, compute time versus market time, the best bot, Refine runs and the map explained."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "4.5 How evolution works"
+title = "Dossier: how evolution works (rounds 19–20)"
+bridge = "The search design and the reasons for it, told briefly."
+
+[[part.include]]
+source = "docs/design_rationale.md"
+section = "Part B."
+title = "Design rationale, Part B: the other sixteen questions, the window and re-evaluation"
+bridge = "The other sixteen of Areeb's round-19 questions, and why the training window became five years and elites are re-scored when it moves."
+
+[[part.include]]
+source = "docs/qd_explained.md"
+bridge = "How the search works, as built."
+
+[[part.include]]
+source = "docs/rounds/round20_literature_data_style.md"
+bridge = "Round 20: under Areeb's \"NOW is the time to fix any of the previous decisions\", the search design was revised from the literature. The same round downloaded the MISO archive (Part IV) and set the visual style (Part XII)."
+
+[[part.include]]
+source = "docs/rounds/round37_m6_search.md"
+bridge = "Round 37: the search and Life mode built, and the first real run: \"do nothing\"."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part IX. Judging a bot: the deployment gates and the sealed year"
+intro = """
+A profitable backtest is easy to find when you try thirty thousand rules. evobots therefore judges every candidate with eight gates:
+- **G1:** survival under reshuffled histories;
+- **G2:** skill beyond what the number of tries would give by luck, using the deflated Sharpe ratio with the effective number of trials;
+- **G3:** the probability of backtest overfitting;
+- **G4:** doubled costs;
+- **G5:** scale-up;
+- **G6:** an unseen year;
+- **G7:** shock periods;
+- **G8:** a sealed final year, opened once per run.
+
+Across strategies, White's Reality Check, Hansen's SPA, Romano–Wolf and the model confidence set ask whether anything beats doing nothing.
+
+The best evolved trader passes most gates and fails two. That led to the exchange in which Areeb said the strict verdict "ruins the entire point". The result was a new framing: the best bot is always named, with its confidence label.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "12. Evaluation"
+title = "Specification §12: evaluation, baselines and gates"
+bridge = "From the specification: baselines, the gates, what the literature says, and the sealed test in practice."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "4.7 The statistical bar"
+title = "Dossier: the statistical bar, and Areeb's challenge to it"
+bridge = "The first real verdicts, and Areeb's challenge to them."
+
+[[part.include]]
+source = "docs/report_card.md"
+bridge = "What a report card contains and how to read it."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "6. The deployment gates"
+title = "Maths §6: the deployment gates and inference"
+bridge = "The formulas behind the gates: the deflated Sharpe ratio and minimum backtest length, effective trials, the stationary bootstrap, overfitting probability, and the multiple-testing procedures."
+
+[[part.include]]
+source = "docs/rounds/round38_m7_report_card.md"
+bridge = "Round 38: the report card built, and the first full report card on a real trader."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part X. The ORFE track: optimisation, stochastic models, risk and inference"
+intro = """
+On 2026-10-23 Areeb added a priority: the project should show Operations Research and Financial Engineering, not only evolutionary computation. So beside the evolutionary engine sit ten modules:
+- **O0:** power flow;
+- **O1:** scenarios;
+- **O2:** an optimisation bidder and a published online algorithm;
+- **O3:** portfolios of evolved traders;
+- **O4:** a battery;
+- **O5:** risk measures;
+- **O6:** sequential analysis and survival;
+- **O7:** inference;
+- **O8:** the search treated as an OR problem;
+- **O9:** price impact.
+
+Each one states its model formally, uses only point-in-time data, is solved with open-source solvers, settles through the same simulator, and appears on one leaderboard under one protocol.
+
+The centrepiece question is what an optimiser finds, what evolution finds, and why they differ.
+
+This part holds:
+- the specification's ORFE section and the methods map;
+- the ORFE formulas;
+- the full write-up with its results;
+- the price-impact study;
+- the round in which the results were computed.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "20. The ORFE track"
+title = "Specification §20: the ORFE track"
+bridge = "From the specification: why the track exists, its rules, each module's design, the order of work, and the write-up required."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "7. The ORFE content"
+title = "Dossier: the ORFE methods map"
+bridge = "Every ORFE method mapped to its area and its file."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "7. The ORFE track"
+title = "Maths §7: the ORFE formulas"
+bridge = "The ORFE formulas: scenarios and scoring rules, the CVaR program and DPDS, portfolios, the battery, VaR and its backtests, search as OR, price impact, and the location groups of Part XI."
+
+[[part.include]]
+source = "docs/orfe_report/report.md"
+bridge = "The paper-style write-up: problem, rules, data, models, protocol, every result, limitations, and what an honest \"no edge\" means."
+
+[[part.include]]
+source = "docs/explanations/price_impact.md"
+bridge = "O9 in full: do our bids move prices? The estimate, its caveats and the sensitivity run."
+
+[[part.include]]
+source = "docs/rounds/round39_m15_app_and_orfe.md"
+bridge = "Round 39: the ORFE results computed (with corrections made in round 41), and the multi-page app built (Part XII)."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part XI. Scaling up: from eight hubs to every location"
+intro = """
+The search began on MISO's eight trading hubs. Round 40 widened it:
+- **every location** (about 2,600 a year) in a memory-mapped store, checked against the hub table on over a million hub-hours;
+- **yearly groups of locations** whose prices move together, chosen point in time by correlation clustering, so a search can cover the market's distinct patterns at a fraction of the cost;
+- **gate G5,** which now re-scores a trader on every location before calling it deployable.
+
+The first such test passed: a trader evolved on the groups kept its edge across 2,642 locations.
+"""
+
+[[part.include]]
+source = "docs/rounds/round40_m8_scale_up.md"
+bridge = "Round 40: the stores, the groups, the benchmark against the hub search, the first G5 at every location, and the memory problem solved on the way."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part XII. The product: app, website, packaging and paper trading"
+intro = """
+Areeb's measure of the product was blunt: "your goal was to make an app that someone could download and use intuitively with no further input." The finished product:
+- **The app** opens with a double-click, installs its own data, and runs offline in the browser. Every metric has a one-line plain-English description, and every result page opens with a paragraph saying what happened.
+- **The same Python runs on a public website** inside the visitor's browser, on real MISO prices.
+- **A trader can be exported** as one standard-library Python file, checked to bid exactly as the engine does.
+- **Paper trading** runs on new data after the sealed year.
+
+This part holds:
+- the dossier's description of the product;
+- the engineering standards and the app design from the specification;
+- the visual design;
+- the architecture, guides and tutorial;
+- the dependencies;
+- the rounds that built the preview app, the website and the release.
+"""
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "9. The finished product"
+title = "Dossier: the finished product"
+bridge = "What the product does, in one place."
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "14. Engineering standards"
+title = "Specification §14: engineering standards"
+bridge = "From the specification: naming, documentation, efficiency, offline use, an editable UI, single-file deliverables, and the definition of done."
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "15. The app"
+title = "Specification §15: the app"
+bridge = "From the specification: the app's architecture, pages and actions, and how results are explained."
+
+[[part.include]]
+source = "docs/design_rationale.md"
+section = "Part E."
+title = "Design rationale, Part E: the visual design"
+bridge = "The visual design: what was taken from Areeb's reference image and what was changed, down to the colour tokens."
+
+[[part.include]]
+source = "docs/architecture.md"
+bridge = "The app as built: how a page is assembled and which file holds each kind of thing."
+
+[[part.include]]
+source = "docs/how_to/index.md"
+bridge = "Short recipes for common changes."
+
+[[part.include]]
+source = "docs/how_to/change_the_ui.md"
+bridge = "Which single file to edit for each kind of change to the interface."
+
+[[part.include]]
+source = "docs/tutorial.md"
+bridge = "From nothing to a judged, exported trader, step by step. The demo steps were tested in round 41."
+
+[[part.include]]
+source = "docs/dependencies.md"
+bridge = "Every library, its licence and its purpose."
+
+[[part.include]]
+source = "docs/rounds/round29_preview_app.md"
+bridge = "Round 29: a one-click preview app built to a deadline, before the full engine existed."
+
+[[part.include]]
+source = "docs/rounds/round30_website.md"
+bridge = "Round 30: the same page published as a website running Python in the browser."
+
+[[part.include]]
+source = "docs/rounds/round41_m9_paper_export_writeup.md"
+bridge = "Round 41: export, paper trading, the single-file engine, the tutorial and the ORFE write-up."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part XIII. Research and verification: how the facts were checked"
+intro = """
+The project's honesty rules came from a failure. In the design phase, a fresh-context reviewer caught fabricated and unsupported citations. From then on:
+- every fact carries its provenance;
+- every reference is checked by script against Crossref, arXiv or a named primary record;
+- in round 27, every unchecked marker in the project was resolved against a primary source.
+
+That checking found real corrections: a retracted study, a paper that doesn't exist under the cited title, data that is revised after the fact, and a battery efficiency off by three points. The numbers of the design phase were reproduced from the raw archive to the dollar.
+
+This part holds:
+- the dossier's summary of the practice;
+- the rounds of reconciliation, the end of M0, and full verification;
+- the references;
+- the register of markers.
+"""
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "5. Research and verification practice"
+title = "Dossier: research and verification practice"
+exclude = ["5.4 Data quirks"]
+bridge = "The checking practice, summarised. Its data section sits in Part IV."
+
+[[part.include]]
+source = "docs/rounds/round21_reconciliation.md"
+bridge = "Round 21: the design phase's numbers reproduced exactly from the downloaded archive, and the history of rounds 1–16 corrected."
+
+[[part.include]]
+source = "docs/rounds/round24_m0_finish.md"
+bridge = "Round 24: the end of the first milestone, with the standards tooling, the capital explorer rebuilt and tested in a browser, and the power-flow module."
+
+[[part.include]]
+source = "docs/rounds/round27_verification.md"
+bridge = "Round 27: every [verify] marker checked against a primary source, with the corrections found."
+
+[[part.include]]
+source = "docs/references.md"
+bridge = "The literature, with how each citation was checked."
+
+[[part.include]]
+source = "docs/verify_register.md"
+bridge = "The generated register of the markers still open, grouped, with a test that fails when it goes stale."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part XIV. How the project was run: process, people and AI"
+intro = """
+This part is the project seen as a collaboration between one person and three AI systems.
+- **The briefing.** After the design phase, the whole design was written into a 1,500-line handoff briefing. Every Claude Code session read it first: role and rules, data sources, decided points, open questions, a "Do not" list, and check-in points.
+- **The round loop.** Work followed one loop: propose with options and evidence, decide or delegate, record, then code and test.
+
+This part holds:
+- the dossier's account of the division of labour and of how Areeb steered the AI;
+- the briefing's own opening and process sections;
+- the rounds that reshaped the brief: the kickoff, the twenty-question review, and "finish all of this";
+- the rationale's record of rounds 17–28;
+- the decisions log for rounds 17–42 and the change ledger: the date-ordered record of the whole build.
+"""
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "2. How the work was organised"
+title = "Dossier: one person and three AI systems"
+bridge = "The timeline, the working method, who did what, and how the AI was steered."
+
+[[part.include]]
+source = "docs/design_spec.md"
+preamble = true
+title = "Specification: its opening and revision history"
+bridge = "The opening of the specification, which began as the handoff briefing and kept its revision history."
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "2. How we work together"
+title = "Specification §2: how we work together"
+bridge = "The round loop, the honesty rules, the communication style and the check-in points, as written in the briefing."
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "3. Where things stand"
+title = "Specification §3: where things stood at the handoff"
+bridge = "The state of the project at the handoff (2026-10-23), with later status notes."
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "4. Files you should find"
+title = "Specification §4: files expected at the handoff"
+bridge = "The folder layout expected at the handoff, and the decision of round 22 to rebuild what was missing."
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "5. Environment"
+title = "Specification §5: environment"
+bridge = "Areeb's machine, the stack, and the rules for network access and polite downloading."
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "16. Milestones"
+title = "Specification §16: milestones"
+bridge = "The milestone plan, M0–M9, with what \"done\" meant for each."
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "17. Open decisions"
+title = "Specification §17: open decisions"
+bridge = "The questions put to Areeb, and the round-18 and round-19 choices decided under his delegation."
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "18. Do not"
+title = "Specification §18: do not"
+bridge = "The list of things never to do."
+
+[[part.include]]
+source = "docs/rounds/round17_m0_kickoff.md"
+bridge = "Round 17: the first Claude Code session."
+
+[[part.include]]
+source = "docs/rounds/round19_prompt_review.md"
+bridge = "Round 19: the briefing reviewed against Areeb's twenty questions, which reshaped the trader, the career, the app and the documentation."
+
+[[part.include]]
+source = "docs/rounds/round32_build_everything.md"
+bridge = "Round 32: housekeeping, MISO's non-commercial note, and Areeb's \"finish all of this please\"."
+
+[[part.include]]
+source = "docs/design_rationale.md"
+section = "Part D."
+title = "Design rationale, Part D: rounds 17–28"
+bridge = "The rationale for the decisions of rounds 17–28."
+
+[[part.include]]
+source = "docs/design_rationale.md"
+section = "Part F."
+title = "Design rationale, Part F: changes to the specification in round 20"
+bridge = "The changes made to the specification in round 20."
+
+[[part.include]]
+source = "docs/decisions_log.md"
+from = "Round 17 ("
+group_title = "Decisions log: rounds 17–42 (Claude Code)"
+bridge = "The decisions log for rounds 17–42, the build, in date order."
+
+[[part.include]]
+source = "docs/change_ledger.md"
+bridge = "One row per change, newest first, with the commit, the reason, the files and the decision."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part XV. Results and assessment"
+intro = """
+What came of it all, stated as measured:
+- **Calibration** reproduced exactly.
+- **A planted signal** recovered, and nothing found in noise.
+- **Searches of up to thirty thousand traders.**
+- **A best evolved trader** that beat every strategy class on growth in its unseen year, survived every storm, and made money in its first month of paper trading.
+- **The strict verdict:** the statistical gates still decline to call its record proven skill.
+- **The results of every ORFE module.**
+
+The part ends with the limitations and with a map for an outside reviewer: where the evidence of ORFE proficiency and of skill with AI systems can be found, and fourteen errors with who caught each.
+"""
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "8. Results"
+title = "Dossier: results"
+bridge = "Every result, with the file that holds it."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "10. Limitations"
+title = "Dossier: limitations and open items"
+bridge = "What is still estimated, unmeasured or open."
+
+[[part.include]]
+source = "docs/policy_track_proposal.md"
+title = "Proposal: a public-policy track"
+bridge = "Where the project meets public policy: the literature that connects virtual trading to market rules, credit and consumers, and ten proposed modules that turn the simulator into a rules laboratory."
+
+[[part.include]]
+source = "docs/policy/credit_laboratory.md"
+title = "Policy track P2: the credit laboratory"
+bridge = "The first policy module built: MISO's collateral for virtual bids backtested as a risk model against the clearing-house standard, with eleven rules compared."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "8. The public-policy track"
+title = "Maths §8: collateral as a risk model (P2)"
+bridge = "The credit laboratory's formulas: exposure blocks, breaches, unsecured losses, the risk-based MPD and the frontier, with a worked example."
+
+[[part.include]]
+source = "docs/rounds/round43_policy_credit_laboratory.md"
+bridge = "How P2 was built: the decisions taken, a problem found in O5's shortfall test, and the checks."
+
+[[part.include]]
+source = "docs/policy/margin_dampeners.md"
+title = "Policy track P9: margin dampeners"
+bridge = "The EU's anti-procyclicality tools applied to MISO's collateral: do they keep 99 % coverage and remove the spikes after storms?"
+
+[[part.include]]
+source = "docs/maths.md"
+section = "10. Margin dampeners"
+title = "Maths §10: margin dampeners (P9)"
+bridge = "The buffer, the stressed weight, the ten-year floor, the ten-year yearly rule, and the procyclicality measures."
+
+[[part.include]]
+source = "docs/rounds/round45_policy_margin_dampeners.md"
+bridge = "How P9 was built, and why a point-in-time counterpart to the hindsight floor was added."
+
+[[part.include]]
+source = "docs/policy/crowding.md"
+title = "Policy track P8: crowding"
+bridge = "Do AI traders picked by backtest on the same history fail together? Four populations from one run, traded through five unseen years."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "9. Crowding among evolved traders"
+title = "Maths §9: crowding measures (P8)"
+bridge = "Correlation, independent strategies, herding, co-crash, co-breach, tail concentration and the bootstrap of the contrasts."
+
+[[part.include]]
+source = "docs/rounds/round44_policy_crowding.md"
+bridge = "How P8 was built, and why a population of unrelated traders was added as a control."
+
+[[part.include]]
+source = "docs/policy/cover_two.md"
+title = "Policy track P10: Cover 2"
+bridge = "A default fund sized to the two largest defaults, tested on the storms of 2020–2025 with crowded and diverse memberships."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "11. Cover 2"
+title = "Maths §11: Cover 2 (P10)"
+bridge = "Exposures beyond collateral, the funds, the stress outcome and its split into severity and breadth."
+
+[[part.include]]
+source = "docs/rounds/round46_policy_cover_two.md"
+bridge = "How P10 was built, including a one-day boundary leak caught before any result was used."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "11. A map for the reviewer"
+title = "Dossier: a map for the reviewer"
+bridge = "Where to look for each kind of evidence, and the errors that were caught."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Appendices"
+intro = """
+Reference material: the glossary, the specification's original glossary seed, where things are in the repository, and the acknowledgements.
+"""
+
+[[part.include]]
+source = "docs/glossary.md"
+bridge = "Every term, one definition each."
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "19. Glossary seed"
+title = "Specification §19: the glossary seed"
+bridge = "The glossary as first seeded in the briefing, before the build extended it."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "12. Appendices"
+title = "Dossier: where things are, key terms and acknowledgements"
+bridge = "Where things are, key terms, and the acknowledgements."

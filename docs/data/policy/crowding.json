@@ -1,0 +1,285 @@
+{
+ "question": "When firms pick trading algorithms by backtest on the same history, do the algorithms converge on the same positions and lose on the same days, and does a search that keeps diverse strategies fail together less?",
+ "anchors": [
+  "FSB (2024), The Financial Stability Implications of Artificial Intelligence: firms using similar models may herd and amplify market swings.",
+  "Khandani & Lo, What Happened to the Quants in August 2007?: similar quantitative strategies lost together as they unwound."
+ ],
+ "assumptions": [
+  "Selection sees only data up to the run's last window; the test period is unseen.",
+  "Each trader trades as the project's default account trades it ($1.5M, the 2 % risk budget, its own pause and cap genes), alone: traders do not move prices (price-takers).",
+  "Populations are the same size; the profit-ranked one keeps one trader per distinct behaviour, so exact copies do not inflate crowding.",
+  "Virtual bids at the eight trading hubs (Stage A); the sealed year is never read."
+ ],
+ "source": "MISO",
+ "run_id": "R201",
+ "evaluations": 30000,
+ "final_training_window": [
+  "2014-03-30",
+  "2019-03-29"
+ ],
+ "selection_data_end": "2020-03-28",
+ "profit_ranked_in_archive": 3,
+ "selection_pool_random_traders": 4000,
+ "selection_period": [
+  "2014-03-30",
+  "2019-03-29"
+ ],
+ "test_period": [
+  "2020-03-29",
+  "2025-09-21"
+ ],
+ "population_sizes": {
+  "diverse": 80,
+  "profit-ranked": 80,
+  "selected random": 80,
+  "random": 80
+ },
+ "measures": {
+  "diverse": {
+   "selection": {
+    "traders": 80,
+    "active_traders": 80,
+    "mean_pairwise_correlation": 0.5955145254452062,
+    "effective_strategies": 2.374267971445887,
+    "effective_strategy_share": 0.029678349643073587,
+    "herding": 0.4644124254503727,
+    "co_crash_share": 0.6,
+    "co_breach_share": 0.8305084745762712,
+    "tail_concentration": 0.3688548876341168,
+    "co_crash_day": "2016-06-17",
+    "co_breach_day": "2018-06-27"
+   },
+   "test": {
+    "traders": 80,
+    "active_traders": 80,
+    "mean_pairwise_correlation": 0.4379496622734442,
+    "effective_strategies": 2.92692872394014,
+    "effective_strategy_share": 0.03658660904925175,
+    "herding": 0.5156113757888923,
+    "co_crash_share": 0.925,
+    "co_breach_share": 0.9871794871794872,
+    "tail_concentration": 0.5085255565492828,
+    "co_crash_day": "2021-02-15",
+    "co_breach_day": "2021-02-14"
+   }
+  },
+  "profit-ranked": {
+   "selection": {
+    "traders": 80,
+    "active_traders": 80,
+    "mean_pairwise_correlation": 0.7685531896530835,
+    "effective_strategies": 1.6352550616776622,
+    "effective_strategy_share": 0.02044068827097078,
+    "herding": 0.9922258808882647,
+    "co_crash_share": 0.975,
+    "co_breach_share": 0.9625,
+    "tail_concentration": 0.6001183164253697,
+    "co_crash_day": "2015-03-06",
+    "co_breach_day": "2015-03-05"
+   },
+   "test": {
+    "traders": 80,
+    "active_traders": 80,
+    "mean_pairwise_correlation": 0.9541145394935011,
+    "effective_strategies": 1.0956796404518059,
+    "effective_strategy_share": 0.013695995505647573,
+    "herding": 0.981124769187531,
+    "co_crash_share": 1.0,
+    "co_breach_share": 1.0,
+    "tail_concentration": 1.0,
+    "co_crash_day": "2020-08-27",
+    "co_breach_day": "2020-08-26"
+   }
+  },
+  "selected random": {
+   "selection": {
+    "traders": 80,
+    "active_traders": 80,
+    "mean_pairwise_correlation": 0.786664902693787,
+    "effective_strategies": 1.455621384236074,
+    "effective_strategy_share": 0.018195267302950922,
+    "herding": 0.9603993605943736,
+    "co_crash_share": 0.875,
+    "co_breach_share": 0.9722222222222222,
+    "tail_concentration": 0.830457815339754,
+    "co_crash_day": "2015-03-06",
+    "co_breach_day": "2017-09-20"
+   },
+   "test": {
+    "traders": 80,
+    "active_traders": 80,
+    "mean_pairwise_correlation": 0.8786105542270634,
+    "effective_strategies": 1.2489517121065865,
+    "effective_strategy_share": 0.015611896401332332,
+    "herding": 0.9539217746794523,
+    "co_crash_share": 0.975,
+    "co_breach_share": 0.9873417721518988,
+    "tail_concentration": 0.9912916005104042,
+    "co_crash_day": "2022-12-23",
+    "co_breach_day": "2022-01-30"
+   }
+  },
+  "random": {
+   "selection": {
+    "traders": 80,
+    "active_traders": 56,
+    "mean_pairwise_correlation": 0.023206688751182047,
+    "effective_strategies": 5.888695187273041,
+    "effective_strategy_share": 0.1051552712013043,
+    "herding": 0.33903871538839264,
+    "co_crash_share": 0.35714285714285715,
+    "co_breach_share": 0.5806451612903226,
+    "tail_concentration": 0.16510027240449596,
+    "co_crash_day": "2014-04-05",
+    "co_breach_day": "2016-07-21"
+   },
+   "test": {
+    "traders": 80,
+    "active_traders": 57,
+    "mean_pairwise_correlation": 0.017933724998609842,
+    "effective_strategies": 4.838797045636221,
+    "effective_strategy_share": 0.08489117623923194,
+    "herding": 0.3109628567673764,
+    "co_crash_share": 0.38596491228070173,
+    "co_breach_share": 0.6388888888888888,
+    "tail_concentration": 0.2078733891908558,
+    "co_crash_day": "2021-02-19",
+    "co_breach_day": "2022-06-15"
+   }
+  }
+ },
+ "contrasts": {
+  "profit-ranked minus diverse": {
+   "mean_pairwise_correlation": {
+    "difference": 0.5161648772200569,
+    "low": 0.25748330690891424,
+    "high": 0.7096847871912566,
+    "block_days": 18.95045022043461
+   },
+   "effective_strategy_share": {
+    "difference": -0.022890613543604173,
+    "low": -0.04507781565857119,
+    "high": -0.01271683429208294,
+    "block_days": 18.95045022043461
+   },
+   "herding": {
+    "difference": 0.46551339339863873,
+    "low": 0.4239051055335473,
+    "high": 0.5090076799544494,
+    "block_days": 107.33928643587842
+   }
+  },
+  "selected random minus random": {
+   "mean_pairwise_correlation": {
+    "difference": 0.8606768292284536,
+    "low": 0.7321132607613673,
+    "high": 0.9069999599662196,
+    "block_days": 12.966540677565547
+   },
+   "effective_strategy_share": {
+    "difference": -0.06927927983789961,
+    "low": -0.07429525794658735,
+    "high": -0.05951942596205777,
+    "block_days": 12.966540677565547
+   },
+   "herding": {
+    "difference": 0.6429589179120758,
+    "low": 0.624726760974401,
+    "high": 0.6606330034825532,
+    "block_days": 103.6119558737146
+   }
+  }
+ },
+ "events": {
+  "diverse": {
+   "COVID-19 lockdowns": {
+    "days": 33,
+    "population_pnl_usd": 1782.108840000022,
+    "share_of_traders_losing": 0.3625
+   },
+   "Winter Storm Uri": {
+    "days": 5,
+    "population_pnl_usd": 4683597.134640001,
+    "share_of_traders_losing": 0.1875
+   },
+   "2022 gas price spike": {
+    "days": 153,
+    "population_pnl_usd": 9734110.066540001,
+    "share_of_traders_losing": 0.0875
+   },
+   "Winter Storm Elliott": {
+    "days": 3,
+    "population_pnl_usd": -5357095.980120001,
+    "share_of_traders_losing": 0.65
+   }
+  },
+  "profit-ranked": {
+   "COVID-19 lockdowns": {
+    "days": 33,
+    "population_pnl_usd": -55871.41267999983,
+    "share_of_traders_losing": 0.5
+   },
+   "Winter Storm Uri": {
+    "days": 5,
+    "population_pnl_usd": 7091339.096540001,
+    "share_of_traders_losing": 0.0
+   },
+   "2022 gas price spike": {
+    "days": 153,
+    "population_pnl_usd": 23451208.953220006,
+    "share_of_traders_losing": 0.0
+   },
+   "Winter Storm Elliott": {
+    "days": 3,
+    "population_pnl_usd": -33179122.709400006,
+    "share_of_traders_losing": 1.0
+   }
+  },
+  "selected random": {
+   "COVID-19 lockdowns": {
+    "days": 33,
+    "population_pnl_usd": 106751.38041999988,
+    "share_of_traders_losing": 0.1875
+   },
+   "Winter Storm Uri": {
+    "days": 5,
+    "population_pnl_usd": -472174.6383,
+    "share_of_traders_losing": 0.675
+   },
+   "2022 gas price spike": {
+    "days": 153,
+    "population_pnl_usd": 7980661.78552,
+    "share_of_traders_losing": 0.0625
+   },
+   "Winter Storm Elliott": {
+    "days": 3,
+    "population_pnl_usd": -20374382.984640002,
+    "share_of_traders_losing": 0.975
+   }
+  },
+  "random": {
+   "COVID-19 lockdowns": {
+    "days": 33,
+    "population_pnl_usd": -46365.790860000016,
+    "share_of_traders_losing": 0.45614035087719296
+   },
+   "Winter Storm Uri": {
+    "days": 5,
+    "population_pnl_usd": -571673.97512,
+    "share_of_traders_losing": 0.5263157894736842
+   },
+   "2022 gas price spike": {
+    "days": 153,
+    "population_pnl_usd": -741208.6745400003,
+    "share_of_traders_losing": 0.5263157894736842
+   },
+   "Winter Storm Elliott": {
+    "days": 3,
+    "population_pnl_usd": 701212.4510199999,
+    "share_of_traders_losing": 0.2807017543859649
+   }
+  }
+ },
+ "bootstrap_draws": 500,
+ "computed_on": "2026-12-21"
+}

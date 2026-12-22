@@ -9,8 +9,9 @@
       "kupiec": 0.6001296595595499,
       "christoffersen_independence": 0.01005801177140491,
       "christoffersen_coverage": 0.03175526485388368,
-      "acerbi_szekely_z2": 0.3297867054308472,
-      "acerbi_szekely_significance": 0.879
+      "acerbi_szekely_statistic": 0.3297867054308472,
+      "acerbi_szekely_days": 1307,
+      "acerbi_szekely_significance": 0.121
     },
     {
       "estimator": "empirical",
@@ -20,8 +21,9 @@
       "kupiec": 0.7558238612131178,
       "christoffersen_independence": 0.005295863358245555,
       "christoffersen_coverage": 0.019523884389477664,
-      "acerbi_szekely_z2": 0.6509197449278898,
-      "acerbi_szekely_significance": 0.9605
+      "acerbi_szekely_statistic": 0.6509197449278898,
+      "acerbi_szekely_days": 1096,
+      "acerbi_szekely_significance": 0.0395
     },
     {
       "estimator": "empirical",
@@ -31,8 +33,9 @@
       "kupiec": 0.010525182255997308,
       "christoffersen_independence": 0.007374161347101406,
       "christoffersen_coverage": 0.0010472027321378578,
-      "acerbi_szekely_z2": 1.5054830523377185,
-      "acerbi_szekely_significance": 1.0
+      "acerbi_szekely_statistic": 1.5054830523377185,
+      "acerbi_szekely_days": 1360,
+      "acerbi_szekely_significance": 0.0
     },
     {
       "estimator": "evt_pot",
@@ -42,8 +45,9 @@
       "kupiec": 0.4313246433033414,
       "christoffersen_independence": 0.013412772918238865,
       "christoffersen_coverage": 0.034508663023149255,
-      "acerbi_szekely_z2": 0.36293574465790734,
-      "acerbi_szekely_significance": 0.9005
+      "acerbi_szekely_statistic": 0.36293574465790734,
+      "acerbi_szekely_days": 1307,
+      "acerbi_szekely_significance": 0.0995
     },
     {
       "estimator": "evt_pot",
@@ -53,8 +57,9 @@
       "kupiec": 0.990317102467402,
       "christoffersen_independence": 0.09564971914514955,
       "christoffersen_coverage": 0.24947798282239422,
-      "acerbi_szekely_z2": 0.27391406729034995,
-      "acerbi_szekely_significance": 0.2025
+      "acerbi_szekely_statistic": 0.4696945450002352,
+      "acerbi_szekely_days": 950,
+      "acerbi_szekely_significance": 0.122
     },
     {
       "estimator": "evt_pot",
@@ -64,8 +69,9 @@
       "kupiec": 0.01973366018971795,
       "christoffersen_independence": 0.00037618146282527144,
       "christoffersen_coverage": 0.00011843806480807822,
-      "acerbi_szekely_z2": 1.037816183618021,
-      "acerbi_szekely_significance": 0.404
+      "acerbi_szekely_statistic": 1.1908537626249078,
+      "acerbi_szekely_days": 1265,
+      "acerbi_szekely_significance": 0.001
     },
     {
       "estimator": "garch_fhs",
@@ -75,8 +81,9 @@
       "kupiec": 0.042750985217340075,
       "christoffersen_independence": 0.04370849048062476,
       "christoffersen_coverage": 0.016797846475218963,
-      "acerbi_szekely_z2": 0.8737004966489152,
-      "acerbi_szekely_significance": 0.998
+      "acerbi_szekely_statistic": 0.8737004966489152,
+      "acerbi_szekely_days": 1307,
+      "acerbi_szekely_significance": 0.002
     },
     {
       "estimator": "garch_fhs",
@@ -86,8 +93,9 @@
       "kupiec": 0.0504608942624629,
       "christoffersen_independence": 0.0022073510621473578,
       "christoffersen_coverage": 0.00136399916361961,
-      "acerbi_szekely_z2": 1.8385633413511395,
-      "acerbi_szekely_significance": 0.9995
+      "acerbi_szekely_statistic": 1.8385633413511395,
+      "acerbi_szekely_days": 1096,
+      "acerbi_szekely_significance": 0.0005
     },
     {
       "estimator": "garch_fhs",
@@ -97,8 +105,9 @@
       "kupiec": 0.0005941851037914538,
       "christoffersen_independence": 0.0001579909331930951,
       "christoffersen_coverage": 2.184109182617305e-06,
-      "acerbi_szekely_z2": 2.35403278400111,
-      "acerbi_szekely_significance": 1.0
+      "acerbi_szekely_statistic": 2.35403278400111,
+      "acerbi_szekely_days": 1360,
+      "acerbi_szekely_significance": 0.0
     },
     {
       "estimator": "cornish_fisher",
@@ -108,8 +117,9 @@
       "kupiec": 0.010304919621288577,
       "christoffersen_independence": 0.8445780825435234,
       "christoffersen_coverage": 0.03651904600531455,
-      "acerbi_szekely_z2": -0.4910803540253097,
-      "acerbi_szekely_significance": 0.031
+      "acerbi_szekely_statistic": -0.4910803540253097,
+      "acerbi_szekely_days": 1307,
+      "acerbi_szekely_significance": 0.969
     },
     {
       "estimator": "cornish_fisher",
@@ -119,8 +129,9 @@
       "kupiec": 1.6173374657747205e-148,
       "christoffersen_independence": 1.360678835190834e-188,
       "christoffersen_coverage": 0.0,
-      "acerbi_szekely_z2": -44.442160614226026,
-      "acerbi_szekely_significance": 0.073
+      "acerbi_szekely_statistic": -44.442160614226026,
+      "acerbi_szekely_days": 936,
+      "acerbi_szekely_significance": 0.927
     },
     {
       "estimator": "cornish_fisher",
@@ -130,10 +141,11 @@
       "kupiec": 0.0,
       "christoffersen_independence": 3.959706697487532e-297,
       "christoffersen_coverage": 0.0,
-      "acerbi_szekely_z2": -7297.992504204689,
-      "acerbi_szekely_significance": 0.0175
+      "acerbi_szekely_statistic": -7297.992504204689,
+      "acerbi_szekely_days": 1200,
+      "acerbi_szekely_significance": 0.9825
     }
   ],
-  "computed_on": "2026-11-07",
-  "seconds": 383.24946641921997
+  "computed_on": "2026-12-21",
+  "seconds": 410.5618908405304
 }

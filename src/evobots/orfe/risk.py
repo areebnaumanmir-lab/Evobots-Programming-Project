@@ -18,7 +18,8 @@ standard backtests of their breaches.
 - Kupiec's proportion-of-failures likelihood ratio (χ²₁);
 - Christoffersen's independence and conditional-coverage tests (χ²₁, χ²₂);
 - Acerbi & Székely's Z₂ test of expected shortfall: Z₂ = Σ L_t·1{L_t > VaR_t} / (T·(1 − p)·ES_t)
-  − 1, with a p-value by simulation under the estimated tail.
+  − 1. With losses positive, Z₂ > 0 means the tail beyond VaR is worse than forecast. Its
+  one-sided p-value is simulated under the forecast tail: small = the tail is under-forecast.
 
 Example:
     >>> import numpy as np
@@ -205,13 +206,42 @@ def christoffersen_significance(breaches, expected_rate):
     )
 
 
-def acerbi_szekely_test(losses, var, es, level=LEVEL, draws=2000, seed=0):
-    """Acerbi–Székely Z₂ statistic and its simulated p-value (resampling the forecast tail).
+def shortfall_test_days(var, es):
+    """Days the shortfall test can use: a finite VaR and a finite, positive ES.
 
-    Under H₀ each day's loss beyond VaR has mean ES; Z₂ near 0, negative when ES is too small.
+    ES ≤ 0 (a forecast tail of gains) and an infinite ES (an EVT tail with shape ≥ 1, whose
+    mean doesn't exist) leave the ratio L/ES undefined, so those days are left out.
+
+    Example:
+        >>> shortfall_test_days(np.array([1.0, 1.0, 1.0]), np.array([2.0, -1.0, np.inf])).tolist()
+        [True, False, False]
+    """
+    var, es = np.asarray(var, dtype=float), np.asarray(es, dtype=float)
+    return np.isfinite(var) & np.isfinite(es) & (es > 0)
+
+
+def acerbi_szekely_test(losses, var, es, level=LEVEL, draws=2000, seed=0):
+    """Acerbi–Székely Z₂ and its one-sided simulated p-value.
+
+    In this loss convention (losses positive) Z₂ = Σ L·1{L > VaR} / (T·(1 − p)·ES) − 1:
+    - near 0 when VaR and ES are right (breaches at rate 1 − p, mean loss beyond VaR = ES);
+    - positive when the tail is worse than forecast (breaches too frequent or too large);
+    - negative when the forecast is conservative (−1 with no breach at all).
+
+    The p-value is the share of statistics simulated under the forecast (breaches at rate 1 − p,
+    each VaR plus an exponential excess of mean ES − VaR) that are at least as large as the
+    observed one. A small p-value rejects the forecast for under-stating the tail. Days without
+    a usable forecast (`shortfall_test_days`) are left out.
+
+    Example (100 days, VaR 10, ES 12; two breaches of 30, far beyond the forecast tail):
+        >>> losses = np.array([1.0] * 98 + [30.0, 30.0])
+        >>> statistic, significance = acerbi_szekely_test(losses, np.full(100, 10.0),
+        ...                                               np.full(100, 12.0))
+        >>> round(statistic, 2), significance < 0.05
+        (4.0, True)
     """
     losses, var, es = (np.asarray(array, dtype=float) for array in (losses, var, es))
-    usable = es > 0  # ES ≤ 0 (a forecast tail of gains) makes the ratio meaningless
+    usable = shortfall_test_days(var, es)
     if usable.sum() < 10:
         return float("nan"), float("nan")
     losses, var, es = losses[usable], var[usable], es[usable]
@@ -223,7 +253,7 @@ def acerbi_szekely_test(losses, var, es, level=LEVEL, draws=2000, seed=0):
         breaches = generator.random(count) < 1 - level
         tail = var + generator.exponential(np.maximum(es - var, 1e-9))
         simulated.append(np.sum(np.where(breaches, tail, 0.0) / es) / (count * (1 - level)) - 1)
-    return statistic, float(np.mean(np.array(simulated) <= statistic))
+    return statistic, float(np.mean(np.array(simulated) >= statistic))
 
 
 def backtest_table(daily_pnl, days, periods, level=LEVEL):
@@ -241,6 +271,7 @@ def backtest_table(daily_pnl, days, periods, level=LEVEL):
             tail_statistic, tail_test_significance = acerbi_szekely_test(
                 losses[selected], var[selected], es[selected], level
             )
+            tail_test_days = int(shortfall_test_days(var[selected], es[selected]).sum())
             rows.append(
                 {
                     "estimator": name,
@@ -250,7 +281,8 @@ def backtest_table(daily_pnl, days, periods, level=LEVEL):
                     "kupiec": kupiec_significance(breaches, 1 - level),
                     "christoffersen_independence": independence,
                     "christoffersen_coverage": coverage,
-                    "acerbi_szekely_test": tail_statistic,
+                    "acerbi_szekely_statistic": tail_statistic,
+                    "acerbi_szekely_days": tail_test_days,
                     "acerbi_szekely_significance": tail_test_significance,
                 }
             )

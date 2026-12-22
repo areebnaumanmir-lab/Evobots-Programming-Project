@@ -1,0 +1,1648 @@
+# The plan of docs/evobots_formal.md, built by tools/build_complete_doc.py --plan.
+#
+# A formal, impersonal account of the evobots system. It holds the project's technical
+# documents (the specification's technical sections, the market rules, the data records, the
+# maths, the design rationale, the evaluation framework, the ORFE modules, the implementation
+# guides and the results) and chapters written for it. The round-by-round records, the
+# decisions log and the change ledger are not included: they record how the work was carried
+# out, not what the system is. `tests/test_formal_doc.py` keeps the text in the third person.
+#
+# The format is that of tools/complete_doc_plan.toml. In addition:
+#   an include with `title` and `text` (no `source`) is a chapter written for this document;
+#   [[replacement]] entries (`old` text or a regex `pattern`, `new`, optionally `source`)
+#   put the source documents' wording into an impersonal register. They never change a
+#   number, a formula or a finding.
+
+title = "evobots: Evolutionary Search and Statistical Validation of Virtual-Bidding Strategies in the MISO Day-Ahead Electricity Market"
+output = "docs/evobots_formal.md"
+requires_every_source = false
+source_label = "Source document"
+
+introduction = """
+*A complete technical account of the evobots system: the problem, the market, the data, the models and methods, the implementation and the results.*
+
+## Abstract
+
+evobots is a system for the discovery and evaluation of trading strategies for virtual bidding in the day-ahead electricity market operated by the Midcontinent Independent System Operator (MISO).
+- **Representation and search.** Candidate strategies are small, strongly typed, unit-checked programs. They are evolved by quality-diversity search (MAP-Elites) over 20.5 years of point-in-time market data, from 2005-04-01 to 2025-09-21.
+- **Evaluation as a career.** Each candidate is evaluated as a trading career:
+  - it is endowed with $1.5 million of simulated capital;
+  - it sizes its positions from its own trailing tail losses;
+  - it pays the market's administrative charges and uplift;
+  - it is bound by the collateral rules of MISO's tariff;
+  - it is removed when it can no longer post collateral.
+- **Admission to deployment.** A candidate is admitted only after eight statistical gates. They test survival, skill relative to the number of trials, overfitting, cost stress, scale, an unseen year, shock periods, and a sealed final year that is opened once per run.
+- **Comparison with formal methods.** A set of operations-research and financial-engineering (ORFE) modules is evaluated under the same protocol and compared with the evolutionary results on a common leaderboard:
+  - stochastic price scenarios;
+  - a mean-CVaR linear-programming bidder and a published online bidding algorithm;
+  - portfolio optimisation over evolved strategies;
+  - battery storage by dynamic programming;
+  - value-at-risk and expected-shortfall backtesting;
+  - multiple-testing inference;
+  - search methods from simulation optimisation;
+  - a price-impact regression;
+  - a DC optimal-power-flow account of locational prices.
+
+**Principal results.**
+- **Scale.** The largest search evaluated 30,000 candidate strategies over fifteen rolling five-year windows.
+- **The best evolved strategy** achieved the highest log growth of all strategy classes on the unseen evaluation year: +0.084 under the common protocol. It passed the gates for survival (G1), doubled costs (G4), scale (G5), the unseen year (G6) and shock periods (G7).
+- **The statistical verdict.** Once the number of trials is accounted for, its record is not distinguishable from selection luck at the required confidence (deflated Sharpe ratio), and the probability of backtest overfitting across the archive is 0.76. The system therefore names it as the leading candidate rather than as a deployable strategy.
+- **Scale-up.** A strategy evolved on clustered representative locations retained its performance when re-scored on all 2,642 priced locations.
+- **Collateral policy.** Applied to twenty years of hub prices, MISO's $12/MWh collateral rule for virtual bids covered about 96 % of two-day exposures, short of the 99 % clearing-house standard. About half of all positions breached it in Winter Storms Uri and Elliott (Part XV).
+- **Margin procyclicality.** A risk-based collateral rule that covers 99 % of losses rose almost tenfold within five days of Winter Storm Uri. Of the anti-procyclicality tools in EU law, the ten-year floor halved that rise for 8 % more collateral, while a 25 % buffer barely changed it; a rule with ten years of memory reset once a year covered 99 % without the spikes (Part XV).
+- **Crowding.** Eighty trading algorithms selected by backtest on data to 2020 behaved as about one strategy in the five unseen years that followed: their daily results correlated +0.95, and all of them lost together in Winter Storm Elliott. A population kept diverse by the quality-diversity archive was about half as correlated and lost about one sixth as much (Part XV).
+- **Default resources.** A default fund sized to the two largest defaults in the worst scenario of 2006–2020 (Cover 2) was exceeded in Winter Storm Elliott 15 times with independent members and 233 times with crowded members, all of whom defaulted together; the crowding was already visible in the sizing data (Part XV).
+- **Data.** MISO granted written permission (2026-11-06) for the use of its public trading data in the project. The system and its browser-based version run on that data.
+
+## Scope and sources
+
+This document combines the project's technical documentation into one account:
+- the market rules and the data records;
+- the mathematical formulation of every model, with worked examples;
+- the design rationale with its literature;
+- the evaluation framework and the operations-research modules;
+- the implementation and the results.
+
+Each part opens with an introduction. Chapters written for this account then lead into the technical documents, each identified by its source file in the repository (https://github.com/areebnaumanmir-lab/Evobots-Programming-Project). Wording in the source documents has been placed in an impersonal register; numbers, formulas and findings are unchanged.
+
+## Conventions
+
+- **(obs.)** marks a value measured, downloaded or computed within the project, with the producing script or file named. **[verify]** marks a statement not yet confirmed against a primary source.
+- **"Round n"** refers to the project's numbered design and implementation iterations. Their dates and subjects are listed in Appendix B.
+- **M0–M9** denote the implementation milestones (Part XIII), and **O0–O9** the operations-research modules (Part X).
+- **Analyses end with separate lists** of measured and assumed quantities.
+- **Section numbers such as "§7.2"** inside source documents refer to the specification, whose technical sections appear in this document under the title "Specification §n".
+"""
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part I. Overview"
+intro = """
+This part presents the system as a whole:
+- a summary of its scale and principal results;
+- a plain-language summary of the operations-research evaluation;
+- the architecture, with the invariants enforced by its test suite.
+
+The following parts treat each component in detail.
+"""
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "1. One-page summary"
+title = "Summary of the system and its results"
+bridge = "The system, its scale and its principal results. Each item is developed in Parts II–XIV."
+
+[[part.include]]
+source = "docs/orfe_report/summary.md"
+title = "Plain-language summary"
+bridge = "The question, the approach, the key figures and the conclusion, without technical notation. The full evaluation is given in Part X."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "6. The system"
+title = "System architecture"
+bridge = "The components of the system and the design rules enforced by its tests. Each component is the subject of a later part."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part II. Objective and choice of market"
+intro = """
+This part states the objective of the project and the reasoning by which the market was selected. It closes with the register of the design decisions taken during the first sixteen iterations, each with its rationale and its later review.
+"""
+
+[[part.include]]
+title = "The objective and the selection of the market"
+text = """
+### Objective
+The project set out to construct a selection process for trading strategies that approximates real-world conditions as closely as practicable:
+- candidate strategies hold simulated capital and cease trading when they lose too much;
+- each is scored on how deployable it is;
+- a selected strategy can be handed over for deployment.
+
+The priorities, in order, were:
+1. the quality and speed of selection in producing a viable strategy;
+2. long runs over weeks, interruptible, on a computer that is not always on;
+3. realism, transparency about overfitting, and readable code;
+4. relevance to operations research and financial engineering: formal optimisation, stochastic modelling, risk measurement and statistical inference.
+
+### Markets considered
+Three markets were evaluated before one was selected (rounds 1–5):
+
+| Round | Market | Assessment |
+|---|---|---|
+| 1–2 | cryptocurrency derivatives (perpetual futures, minute bars) | the only free source of futures and swaps at minute resolution over several years; rejected because of manipulation risk, concentrated holdings and the absence of supply-chain fundamentals |
+| 3 | US energy futures (WTI crude, daily) | rejected: the market is heavily optimised by the managed-futures industry, and the free price series ends on 2024-04-05 |
+| 4 | electricity virtual bidding | selected: not covered by the surveyed literature and software |
+
+**The survey behind "not previously optimised":**
+- 11 papers (foreign exchange, US equities, simulated markets) and 24 open-source repositories (predominantly cryptocurrency and equities, with one equity-index futures repository). None trades electricity.
+- Of eight arXiv papers on electricity virtual bidding, none studies MISO (CAISO 5, PJM 2, NYISO 2, ISO-NE 1, ERCOT 1), and none applies evolutionary or quality-diversity methods. All eight papers were read in full, and 24 quotations were checked against their texts.
+
+### Selection of MISO
+MISO was preferred to CAISO (round 5) on three grounds:
+- no prior study of virtual bidding in MISO among the eight papers, against five for CAISO;
+- a single all-node price file per day;
+- keyless public archives reaching back to the market's opening on 2005-04-01.
+
+A CAISO adapter is retained as a later extension for three purposes:
+- a benchmark against published results;
+- a market that arXiv 2104.02754 finds the least efficient of those it studies;
+- a fallback should MISO withdraw its public reports.
+
+### The instrument
+- **What a virtual bid is.** A financial position in the day-ahead (DA) market at one location and hour, reversed automatically in the real-time (RT) market.
+- **The two sides.** A DEC (virtual demand) clears when its bid is at or above the DA price and earns RT − DA per MWh. An INC (virtual supply) clears when its offer is at or below the DA price and earns DA − RT.
+- **Charges.** Administrative fees and Revenue Sufficiency Guarantee (RSG) uplift, netted as MISO's rules prescribe.
+- **Measured clearing behaviour** (obs., 33 sampled days of MISO's cleared-bids report):
+  - clearing is all-or-nothing by price: the price rule predicts cleared status for 99.5 % of virtual bid-hours market-wide and 100.0 % at the trading hubs;
+  - other participants' bids clear 72.1 % of the time at hubs [70.7, 73.5];
+  - a single participant clears a median of 8 MW at a hub-hour, which supports the price-taker assumption enforced by a 5 MW cap and tested in Part X (O9).
+
+### Location universe
+Strategies select locations by their properties, never by name, so a strategy evolved on early data can act on later locations. The search proceeds in three stages:
+- **Stage A:** the trading hubs that exist on each day (four in 2005, eight from December 2017);
+- **Stage D:** yearly representatives of groups of locations whose prices move together;
+- **Stage C:** every priced location (Part XI).
+"""
+
+[[part.include]]
+source = "docs/design_rationale.md"
+section = "Part C."
+title = "Register of the design decisions of rounds 1–16"
+bridge = "Each decision taken in the design iterations, with its rationale and its later review. \"Superseded\" marks a decision replaced in a later iteration; the replacement carries the current rule."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part III. The market: rules and price formation"
+intro = """
+The profitability of a virtual bid depends on precise market rules:
+- the bid deadline and the prices visible before it;
+- the clearing rule;
+- the administrative charges and uplift, and how they net;
+- the collateral the tariff requires;
+- the conditions of eligibility.
+
+This part gives the specification of the market as modelled, and the rules as established from thirteen primary documents of MISO, its Independent Market Monitor and the Federal Energy Regulatory Commission. It closes with operations-research module O0, which derives locational marginal prices as the dual variables of a DC optimal power flow.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "6. The market"
+title = "Specification §6: the market"
+bridge = "The mechanics of virtual bidding, the measured facts, credit and eligibility, the information timeline, and the risk that MISO's public reports end."
+
+[[part.include]]
+source = "docs/market_rules.md"
+title = "MISO market rules for virtual trading"
+bridge = "The rules as established from primary documents, with their consequences for the simulator (Part VI)."
+
+[[part.include]]
+source = "docs/explanations/lmp_from_opf.md"
+title = "Locational prices from optimal power flow (O0)"
+bridge = "Why prices differ by location, shown on a three-bus network."
+
+[[part.include]]
+source = "docs/maths.md"
+preamble = true
+title = "Mathematical formulation: purpose and notation"
+bridge = "Every formula in the system is stated with a worked example, the function that implements it and the test that checks it. The sections of the formulation appear beside their topics; the notation is given here."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "2. Why prices differ by location"
+title = "Formulation §2: the DC optimal power flow"
+bridge = "Power transfer distribution factors, the linear program, its duals, and the worked three-bus example."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part IV. Data"
+intro = """
+A trading simulation is only as credible as its data. This part describes:
+- the period of history adopted and the sealed evaluation year;
+- the point-in-time discipline every input obeys;
+- each source, with its format, its coverage and its terms of use;
+- the irregularities found in the data and their treatment;
+- the permission under which MISO's data is reproduced.
+"""
+
+[[part.include]]
+title = "History, point-in-time design and the sealed year"
+text = """
+### Period of history
+- **What the literature does.** The literature reviewed uses three to six years of data with approximately one-year rolling training windows. The minimum backtest length (Bailey et al. 2014) limits the number of independent trials a history can support: 3.2 in-sample years allow about 15 at an annual Sharpe ratio of 1.
+- **What MISO offers.** Its keyless monthly archives extend to the market's first day, 2005-04-01 (obs.).
+- **What was adopted** (round 7): the full history to 2025-09-21, about 20.5 years, for evolution and walk-forward validation.
+
+### The sealed evaluation year
+- **The period.** The twelve months from 2025-09-22 to 2026-09-21 are held out. They cover every season once and include the energy-market disturbance of the 2026 Iran war.
+- **Storage.** The period is stored separately from the evolution data.
+- **Access.** It is opened only by the final-test procedure, once per finished run, and every opening is logged before the data is read. A test fails if any other module refers to it.
+- **The forward period.** Data from 2026-09-22 onward is used for paper trading.
+
+### Consistency
+- **The rule.** Every input must be available for the whole span from a single source and procedure, so that the data introduces no artificial regime breaks.
+- **What it excluded:** MISO's load forecasts, which begin in 2015, and EIA's gas futures prices, which end on 2024-04-05.
+
+### Point-in-time discipline
+- **Decision time.** A strategy decides at 10:30 Eastern time on the day before the operating day D: never later than MISO's actual bid deadline, which has been 10:30 EPT since 2016-11-05 and was 11:00 EST before.
+- **Prices visible at that time:**
+  - day-ahead prices through D−1;
+  - final real-time prices through D−6. Final real-time prices are published about five days late, and preliminary real-time prices are not archived.
+- **Publication lags.** Each series has a documented lag: the Treasury bill rate and the policy and geopolitical indices are usable two days after the observation, gas and oil prices one business day after.
+- **One gate for all reads.** Every feature reads its data through a single access function. A look-ahead test alters all data on or after a decision time and requires that no feature at that time changes.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "7. Data"
+title = "Specification §7: data"
+bridge = "Import status, principles, periods, every source with its location, format and quirks, the location universe, and storage."
+
+[[part.include]]
+source = "docs/data_sources.md"
+title = "Data sources and their terms"
+bridge = "Every source read by the system: its use, its method of retrieval, its terms of use and what may be bundled."
+
+[[part.include]]
+source = "docs/data_coverage.md"
+title = "Coverage of the MISO price archive"
+bridge = "What the MISO archive covers, by day and by file era."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "3. Data series"
+title = "Formulation §3: data series"
+bridge = "The risk-free rate and the hub spread statistics, with worked examples."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "5.4 Data quirks"
+title = "Irregularities in the data and their treatment"
+bridge = "Irregularities found in the source data, each measured and resolved."
+
+[[part.include]]
+title = "Data rights and permission"
+text = """
+- **MISO's Terms of Use** prohibit two things: the publication, reproduction or distribution of the website's content, and the use of "any automated means, including, without limitation, agents, robots, scripts, or spiders, to access, monitor, or copy any part of this Website".
+- **The measures taken when the clause was identified** (round 25):
+  - scripted downloads from MISO's hosts were halted, at 1,119 of the roughly 1,300 planned days of cleared-bid reports;
+  - the archive already obtained was retained for private research use;
+  - a configuration switch, `is_miso_redistribution_allowed`, false by default, was added. It controls whether any MISO-derived file may enter a shareable bundle.
+- **A reading of the terms as restricting only commercial use** was recorded but marked [verify], because the published text contains no such distinction. A similarly worded clause found in searches belonged to an unrelated company of the same name.
+- **Written permission.** On 2026-11-06 MISO's Help Email team confirmed in writing: "We confirm that you can use MISO public trading data in your programming project provided that explicit acknowledgement is made clear of the source and the further conditions of reproduction are elucidated to others."
+- **How the permission is implemented** (round 42):
+  - the project configuration sets the switch to true, with the permission cited beside it;
+  - the hub price table (2005-04-01 to 2025-09-21, and forward days from 2026-09-22), the parsed weather forecasts and the economic series are bundled in `data/bundled/`, accompanied by a notice that meets both conditions: explicit acknowledgement of the source, and the conditions under which others may reproduce the files;
+  - the bundled data is installed automatically on first start, so that a fresh copy of the system runs on real data;
+  - the sealed evaluation year and the raw archive remain excluded;
+  - scripted access to MISO's hosts remains disabled, since the permission concerns use of the data, not automated access.
+"""
+
+[[part.include]]
+source = "data/bundled/NOTICE.md"
+title = "Notice accompanying the bundled data"
+bridge = "The notice distributed with the bundled data: the source, the permission, and the conditions of reproduction."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part V. Inputs: the twenty-five features"
+intro = """
+A strategy reads twenty-five inputs:
+- **prices:** seven price statistics for each location and hour;
+- **places:** the location's type and its hub area;
+- **weather:** seven weather-forecast features, as issued;
+- **capacity:** wind and solar capacity in the area;
+- **fuel and uncertainty:** the natural-gas price, its change and its volatility, and an index of economic policy uncertainty;
+- **calendar:** hour, weekday and holiday.
+
+Each input carries its physical unit, so the formula language rejects dimensionally inconsistent expressions. The exclusions are as deliberate as the inclusions: news text, geopolitical risk, global gas prices and futures prices are excluded, for the reasons given below.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "8. Bot inputs"
+title = "Specification §8: the inputs"
+bridge = "The rules every input obeys, and the table of all twenty-five."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "4.2 What a bot may see"
+title = "Selection of the inputs"
+bridge = "The evidence behind each inclusion and exclusion."
+
+[[part.include]]
+source = "docs/features.md"
+title = "Feature catalogue"
+bridge = "The features as implemented: definitions, units, publication rules and the share of days populated, generated from the code."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part VI. Capital, the market simulator and the career model"
+intro = """
+This part sets out the economics of a strategy's life:
+- **capital and sizing:** a strategy starts with $1.5 million and sizes its bids from its own trailing tail loss;
+- **the simulator:** it clears bids by price, charges MISO's fees with their netting, applies the credit limit, and marks equity daily;
+- **the career model:** a strategy is removed when it can no longer post collateral for the smallest admissible bid, and optional layers model further reasons a real trader stops.
+
+The capital analysis, the formulation of the simulator and of the career, and the configuration reference follow.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "13. Capital and sizing"
+title = "Specification §13: capital and sizing"
+bridge = "Defaults, the sizing rule, the liquidity cap, the reference numbers the implementation reproduces, and the source of each setting."
+
+[[part.include]]
+source = "docs/capital_sizing.md"
+title = "Analysis of starting capital and position sizing"
+bridge = "The capital analysis. Its numbers are reproduced exactly by the implementation's tests (Part XIII)."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "1. Capital and sizing"
+title = "Formulation §1: capital and sizing"
+bridge = "The formulas of the capital analysis, each with a worked example, its function and its test."
+
+[[part.include]]
+source = "docs/config_reference.md"
+title = "Configuration reference"
+bridge = "Every configuration key, with its meaning, unit, default and bounds."
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "10. Career model"
+title = "Specification §10: the career model and fitness"
+bridge = "The default removal rule, the optional career layers, and the fitness by which strategies are ranked."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "4. The market simulator"
+title = "Formulation §4: the market simulator"
+bridge = "Clearing, fees with netting, daily limits and removal."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "5. Career model and fitness"
+title = "Formulation §5: the career model and fitness"
+bridge = "Fitness, the quit hazard fitted by simulated moments, the CUSUM rule and its run length, quitting as optimal stopping, and survival analysis."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part VII. The strategy representation"
+intro = """
+A strategy has three components:
+- a **genome**: strongly typed, unit-checked formula trees and a small set of numeric genes;
+- **source code**: a standalone Python program generated from the genome, which parses back into the same genome and is required by test to bid exactly as the vectorised engine bids;
+- a **life**: an account, a history of bids, offspring and, possibly, a removal.
+
+The representation was chosen against a range of alternatives drawn from the genetic-programming literature, from neural networks to self-replicating machine code. Language-model mutation of source code was rejected because such a model has been trained on text describing the very period being simulated: a hindsight leak.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "9. The bot"
+title = "Specification §9: the strategy"
+bridge = "The genome, the skeleton, the formula language, identity and lineage, the founding strategies, variation, and a size gene considered and not adopted."
+
+[[part.include]]
+source = "docs/design_rationale.md"
+section = "Part A."
+title = "Rationale: representation, initialisation, identity and variation"
+bridge = "The literature behind each element of the representation, with the alternatives considered and the reasons for each choice."
+
+[[part.include]]
+source = "docs/explanations/how_bots_evolve.md"
+title = "Initialisation and evolution of strategies"
+bridge = "The structure of a strategy, the seventy initial strategies, the variation operators, and the measured lineage of the best strategy."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part VIII. The search: quality diversity over twenty years"
+intro = """
+The search is MAP-Elites, a quality-diversity algorithm. It retains the best strategy in each cell of a behavioural map, defined by net trading direction and by selectivity, so that strategies of many kinds are maintained side by side.
+- **Training windows.** Strategies are scored on rolling five-year windows advanced one year at a time. Every retained strategy is re-scored when the window moves, so comparisons always use the same years.
+- **Why five years.** A one-year window gives an annual Sharpe ratio with a standard error of about 1, against about 0.45 on five years.
+- **Selection and variation.** Parents are drawn with adjustable selection pressure, and a multi-armed bandit adapts the choice of variation operator.
+- **Interruption.** Runs can be interrupted and resumed with byte-identical results.
+- **Life mode.** A complementary market-time ecology lets strategies live, reproduce and be removed day by day through the history.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "11. Quality-diversity search"
+title = "Specification §11: the search"
+bridge = "The map, the loop, long runs, reproduction, compute time against market time, the definition of the best strategy, refinement runs, and the reading of the map."
+
+[[part.include]]
+source = "docs/design_rationale.md"
+section = "Part B."
+title = "Rationale: the search and the remaining design questions"
+bridge = "The reasoning behind the search design, including the five-year window and the re-evaluation of retained strategies."
+
+[[part.include]]
+source = "docs/qd_explained.md"
+title = "The search as implemented"
+bridge = "How the search operates in the implementation."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part IX. Evaluation: the deployment gates and the sealed year"
+intro = """
+When tens of thousands of rules are tried, a profitable backtest is to be expected by chance alone. Every candidate is therefore judged by eight gates:
+- **G1:** survival under resampled histories;
+- **G2:** skill relative to the effective number of trials (the deflated Sharpe ratio, with the minimum backtest length);
+- **G3:** the probability of backtest overfitting;
+- **G4:** profitability under doubled costs;
+- **G5:** scale-up;
+- **G6:** an unseen year;
+- **G7:** historical shock periods;
+- **G8:** the sealed final year.
+
+Across strategies, White's Reality Check, Hansen's test of superior predictive ability, the Romano–Wolf step-down procedure and the model confidence set test whether any strategy outperforms inactivity.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "12. Evaluation"
+title = "Specification §12: evaluation"
+bridge = "Baselines, the gates, the lessons of the literature, and the procedure for the sealed year."
+
+[[part.include]]
+source = "docs/report_card.md"
+title = "The report card"
+bridge = "The contents of a strategy's report card and how they are read."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "6. The deployment gates"
+title = "Formulation §6: the gates and inference"
+bridge = "The deflated Sharpe ratio and minimum backtest length, the effective number of trials, the stationary bootstrap, the probability of backtest overfitting, and the multiple-testing procedures."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part X. Operations research and financial engineering"
+intro = """
+Ten modules complement the evolutionary engine:
+- **O0:** optimal power flow;
+- **O1:** stochastic price scenarios;
+- **O2:** an optimisation-based bidder and a published online bidding algorithm;
+- **O3:** portfolios of evolved strategies;
+- **O4:** battery storage;
+- **O5:** risk measurement and its backtesting;
+- **O6:** sequential analysis and survival;
+- **O7:** statistical inference;
+- **O8:** the search treated as a problem of simulation optimisation;
+- **O9:** price impact.
+
+Each module states its model formally, uses only point-in-time information, is solved with open-source solvers, settles through the same simulator, and is ranked on one leaderboard under one protocol. The central comparison is between what formal optimisation finds, what evolution finds, and why the two differ.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "20. The ORFE track"
+exclude = ["20.13 Write-up deliverables"]
+title = "Specification §20: the operations-research modules"
+bridge = "The purpose of the modules, the rules they follow, the design of each, and their dependencies."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "7. The ORFE content"
+title = "Methods by area"
+bridge = "Every method mapped to its area of operations research and financial engineering, and to its implementation."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "7. The ORFE track"
+title = "Formulation §7: the operations-research models"
+bridge = "Scenarios and scoring rules, the CVaR program and the online algorithm, portfolios, the battery, value at risk and its backtests, search as simulation optimisation, price impact, and the location groups of Part XI."
+
+[[part.include]]
+source = "docs/orfe_report/report.md"
+title = "Evaluation report"
+bridge = "The full evaluation: problem, rules, data, models, protocol, results, limitations, and the interpretation of a finding of no demonstrable edge."
+
+[[part.include]]
+source = "docs/explanations/price_impact.md"
+title = "Price impact (O9)"
+bridge = "Whether the strategies' bids move prices: the estimate, its limitations and a sensitivity analysis."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part XI. Scaling from the trading hubs to every location"
+intro = """
+The search was first conducted on MISO's eight trading hubs and then extended in three ways:
+- **every location:** about 2,600 a year, held in a memory-mapped store that was verified against the hub data on more than one million hub-hours;
+- **yearly groups:** locations whose prices move together, identified point in time by correlation clustering, so that a search can cover the market's distinct price patterns at a fraction of the cost;
+- **gate G5:** every candidate is now re-scored on every location before it can be called deployable.
+"""
+
+[[part.include]]
+source = "docs/rounds/round40_m8_scale_up.md"
+title = "Implementation and results of the scale-up"
+bridge = "The stores, the location groups, the benchmark against the hub search, and the first evaluation of G5 on every location."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part XII. Implementation and product"
+intro = """
+The system is delivered in four forms:
+- **a local application,** started with a single action, which installs its own data and runs offline in a web browser;
+- **a public website,** which runs the same Python code inside the visitor's browser on real MISO prices;
+- **standalone strategy files:** any strategy can be exported as one standard-library Python program, verified to bid exactly as the engine does;
+- **paper trading** on data published after the sealed year.
+
+Every metric in the application carries a one-line plain-language description, and every result page opens with a generated account of what happened. This part gives the engineering standards, the application design, the visual design, the architecture, the guides and the dependencies.
+"""
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "9. The finished product"
+title = "Deliverables"
+bridge = "The application, the command line, the website and the release procedure."
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "14. Engineering standards"
+title = "Specification §14: engineering standards"
+bridge = "Naming, documentation, efficiency, offline operation, an editable interface, single-file deliverables, and the definition of done."
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "15. The app"
+title = "Specification §15: the application"
+bridge = "The application's architecture, pages and actions, and the explanation of results."
+
+[[part.include]]
+source = "docs/design_rationale.md"
+section = "Part E."
+title = "Visual design"
+bridge = "The visual design: the reference adopted, the departures from it, and the colour and typography tokens."
+
+[[part.include]]
+source = "docs/architecture.md"
+title = "Application architecture"
+bridge = "How a page is assembled and where each kind of element resides."
+
+[[part.include]]
+source = "docs/how_to/index.md"
+title = "Procedures for common changes"
+bridge = "Short procedures for common modifications."
+
+[[part.include]]
+source = "docs/how_to/change_the_ui.md"
+title = "Modifying the interface"
+bridge = "The single file to edit for each kind of interface change."
+
+[[part.include]]
+source = "docs/tutorial.md"
+title = "Tutorial"
+bridge = "From installation to an evaluated, exported strategy, step by step."
+
+[[part.include]]
+source = "docs/dependencies.md"
+title = "Dependencies"
+bridge = "Every library, with its licence and purpose."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part XIII. Methodology and verification"
+intro = """
+This part describes how the system was specified, recorded and verified:
+- **decision records:** the options considered, the evidence and the rationale behind each decision;
+- **evidence conventions:** every factual statement carries its provenance;
+- **verification:** primary sources for market rules and literature, and exact reproduction of the reference calculations;
+- **the implementation plan and its milestones;**
+- **the register of design decisions taken during implementation;**
+- **the bibliography.**
+"""
+
+[[part.include]]
+title = "Development methodology"
+text = """
+### Decision records
+- **What is recorded.** Every substantive design decision was recorded with the options considered, the evidence for each, the choice made and its rationale.
+- **Where:**
+  - a design-rationale document holds the literature and the alternatives behind each decision, and marks each one as kept, changed or superseded;
+  - a change ledger records every change with its reason, the files affected and the decision it implements. A test requires every design iteration to appear in it.
+
+### Evidence conventions
+- **Provenance.** Every factual statement carries one: **(obs.)** for values measured or computed in the project, with the producing script named, and **[verify]** for statements not yet confirmed against a primary source.
+- **The marker register.** A generated register lists every [verify] marker by group, and a test fails when the register is out of date.
+- **Measured and assumed quantities** are reported separately at the end of every analysis.
+
+### Engineering standards
+- **Names.** Identifiers are full words, with units in names (`_usd`, `_mw`, `_fraction`), enforced by a linter and a naming test.
+- **Formulas.** Every formula is linked three ways: to its statement with a worked example, to the function that implements it, and to the test that checks it. The worked examples in the documentation run as tests.
+- **Readable reference, fast version.** Performance-critical code exists in two forms, a readable reference and a fast version, with a test that they agree on random inputs.
+- **No network.** The test suite runs with network access blocked. Browser tests block every non-local request and fail on any console error.
+- **Determinism.**
+  - A run that is interrupted and resumed is byte-identical to an uninterrupted one.
+  - Any strategy can be regenerated exactly from its parents, its variation operator and its random seed.
+- **Scale.** The suite comprises more than 470 automated tests, including tests of look-ahead, determinism, equivalence between engine and generated code, the seal on the final year, and offline operation.
+"""
+
+[[part.include]]
+title = "Verification of facts, data and calibration"
+text = """
+### Market rules
+The market rules (Part III) were established from thirteen primary documents:
+- MISO's tariff (Attachment L, versions 56.0.0 and 57.0.0);
+- Business Practices Manuals, obtained as copies filed with state commissions;
+- the Independent Market Monitor's annual reports;
+- MISO's *Minimum Participation Requirements*.
+
+The items resolved this way include:
+- the bid deadline by era;
+- the absence of an archive of preliminary real-time prices;
+- the mechanics of fees and uplift, including their netting, and three historical regimes of RSG uplift;
+- the collateral formula and its $12/MWh floor;
+- the minimum capitalisation for non-FTR participants.
+
+### Literature
+- **Scripted checks.** 77 references were first checked by script against Crossref and arXiv: 66 verified, 2 partially verified and 9 not found. The nine were later resolved against named primary records.
+- **Stored evidence.** Abstracts are stored with the project, and claims about each paper's content are marked by the evidence on which they rest: the abstract, the paper, or recollection marked [verify].
+
+### Full verification (round 27)
+Every [verify] marker in the project (112 at the time) was checked against a primary source. The corrections included:
+- a study on crossover and mutation that its authors later described as "marred by statistical flaws", replaced by their revision;
+- a cited title with no bibliographic record, replaced by the same author's verifiable paper;
+- the finding that the geopolitical risk index archives every daily vintage, whereas the policy-uncertainty index revises the previous thirty days and keeps no vintages. The policy-uncertainty history therefore contains revised values, which the hindsight check of Part IX addresses;
+- a battery round-trip efficiency of 82 %, the measured US fleet average for 2019, replacing an assumed 85 %;
+- the population behind a cited survival rate of day traders (all traders, not only losing ones);
+- the scope of a cited claim about genetic-programming trading models (robustness, not out-of-sample profit).
+
+### A method that could not be reproduced
+- **The attempt.** MISO's published collateral price difference (MPD) was tested against the tariff's wording on the full archive.
+- **The result:** $4.87 for 2021 against MISO's $4.89, but $18.54 for 2006 against $13.33. The 2021 agreement is therefore coincidental.
+- **The consequence.** The simulator uses the tariff's $12/MWh floor, labelled as an estimate.
+
+### Reproduction of the reference calculations
+The capital and sizing analysis of Part VI was reproduced exactly from the raw archive:
+- all 176 hub price statistics;
+- the point-in-time tail-loss estimate on every one of 2,456 days, to the dollar;
+- every full-size benchmark figure. For example, the always-INC 1-in-100-day loss is $27,897, and its worst day is $492,173, on 2022-12-23.
+
+133 tests check these values. The raw archive and the reference sample are thereby shown to be the same data, and the sizing rules are fixed independently of the original calculation.
+"""
+
+[[part.include]]
+source = "docs/design_spec.md"
+section = "16. Milestones"
+title = "Implementation plan"
+bridge = "The milestones M0–M9 and the operations-research track, with the completion criterion for each."
+
+[[part.include]]
+source = "docs/design_rationale.md"
+section = "Part D."
+title = "Register of the design decisions of rounds 17–28"
+bridge = "The decisions taken during implementation, with their rationale."
+
+[[part.include]]
+source = "docs/references.md"
+title = "Bibliography"
+bridge = "The literature, with the method by which each citation was verified."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part XIV. Results and limitations"
+intro = """
+This part reports every result, with the file that holds it:
+- the calibration and the planted-signal test;
+- the evolutionary runs, the best evolved strategy and its full evaluation;
+- the scale-up to every location;
+- the leaderboard of strategy classes;
+- the results of the operations-research modules.
+
+It closes with the system's limitations and the quantities that remain estimated.
+"""
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "8. Results"
+title = "Results"
+bridge = "Every result, with its source file."
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "10. Limitations"
+title = "Limitations"
+bridge = "The quantities that remain estimated, unmeasured or open."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Part XV. Public policy: collateral, margin, crowding and default resources"
+intro = """
+Every result of the system depends on MISO's rules: uplift, fees, collateral, the bid deadline and eligibility. Because those rules are implemented as tested code, with the dates on which each changed, the simulator can serve as a laboratory for the rules themselves. This part gives:
+- the literature that links virtual trading to market rules, credit and consumers, and ten proposed policy modules;
+- the first module built, P2: MISO's collateral for virtual bids, backtested as a risk model against the clearing-house standard of 99 % coverage;
+- P9: the anti-procyclicality margin tools of EU law, applied to that collateral;
+- P8: whether trading algorithms selected by backtest on the same history converge and fail together;
+- P10: whether a default fund sized to the two largest defaults (Cover 2) survives the storms that followed, with crowded and diverse memberships;
+- the formulation of each.
+"""
+
+[[part.include]]
+source = "docs/policy_track_proposal.md"
+title = "The policy track: literature and proposed modules"
+bridge = "The research that connects virtual trading to public policy, what the system adds to it, and the modules P1–P10."
+
+[[part.include]]
+source = "docs/policy/credit_laboratory.md"
+title = "The credit laboratory (P2)"
+bridge = "Method, results on twenty years of hub prices, and limits."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "8. The public-policy track"
+title = "Formulation §8: collateral as a risk model"
+bridge = "Exposure blocks, breaches, unsecured losses, the risk-based MPD, the shortfall test and the frontier, with a worked example."
+
+[[part.include]]
+source = "docs/policy/margin_dampeners.md"
+title = "Margin dampeners (P9)"
+bridge = "The anti-procyclicality tools that EU law requires of clearing houses, applied to MISO's collateral: method, results over twenty years, and limits."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "10. Margin dampeners"
+title = "Formulation §10: margin dampeners"
+bridge = "The buffer, the stressed weight, the ten-year floor, the ten-year yearly rule and the procyclicality measures, with a worked example."
+
+[[part.include]]
+source = "docs/policy/crowding.md"
+title = "Crowding among selected traders (P8)"
+bridge = "Whether trading algorithms selected by backtest on the same history converge on one position and fail together: method, results over five unseen years, and limits."
+
+[[part.include]]
+source = "docs/policy/cover_two.md"
+title = "Cover 2 under crowding (P10)"
+bridge = "Whether a default fund sized to the two largest defaults in historical scenarios survives the storms of 2020–2025, with crowded and diverse memberships: method, results and limits."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "11. Cover 2"
+title = "Formulation §11: Cover 2"
+bridge = "Exposures beyond collateral, the funds, the stress outcome and its split into severity and breadth, with a worked example."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "9. Crowding among evolved traders"
+title = "Formulation §9: crowding measures"
+bridge = "Correlation, independent strategies, herding, co-crash, co-breach, tail concentration and the bootstrap of the contrasts, with a worked example."
+
+# ----------------------------------------------------------------------------------------
+
+[[part]]
+title = "Appendices"
+intro = """
+- **Appendix A:** the glossary.
+- **Appendix B:** the chronology of the design and implementation iterations.
+- **Appendix C:** a map of the repository and the acknowledgements.
+"""
+
+[[part.include]]
+source = "docs/glossary.md"
+title = "Appendix A. Glossary"
+bridge = "Every term used in this document, with one definition each."
+
+[[part.include]]
+title = "Appendix B. Chronology of iterations"
+text = """
+The design and implementation proceeded in numbered iterations ("rounds"), to which the source documents refer.
+
+| Round | Date | Subject |
+|---|---|---|
+| 1 | 2026-09-26 | objective and scope; own engine; reproducible repository |
+| 2 | 2026-09-26 | deployment levels; interruptible long runs; MAP-Elites adopted |
+| 2–3 | 2026-09-26 | cryptocurrency derivatives, then US energy futures, considered |
+| 3 | 2026-09-26 | deployable-strategy file; career model; fitness as excess log growth; baselines |
+| 4 | 2026-09-26 | electricity virtual bidding selected; strategy output; behavioural map; look-ahead rule |
+| 5 | 2026-09-26 | MISO preferred to CAISO |
+| 6 | 2026-09-26 | staged location universe; sealed evaluation year |
+| 7 | 2026-09-26 | full history from 2005; consistency of inputs |
+| 8 | 2026-09-26 | locations chosen by property; shock indices; weather forecasts; bundled hub prices |
+| 9 | 2026-09-26 | the twenty-five inputs; the strategy skeleton; typed formulas; raw units |
+| 10–12 | 2026-09-26 | feature substitutions (gas volatility, fleet capacity); policy-uncertainty index kept |
+| 13 | 2026-09-27 | the individual-trader career and its calibration |
+| 14–16 | 2026-09-28 | starting capital, position sizing and the liquidity cap; measured clearing; ruin floor; size gene deferred |
+| 17 | 2026-10-23 | implementation begins (milestone M0) |
+| 18 | 2026-10-23 | market rules established from primary documents |
+| 19 | 2026-10-23 | review of the design against twenty questions: the strategy as an organism, the default removal rule, the application |
+| 20 | 2026-10-24 | literature review; search design revised; MISO archive obtained; visual style |
+| 21 | 2026-10-24 | records reconciled; reference calculations reproduced |
+| 22 | 2026-10-24 | capital module rebuilt and verified by 133 tests |
+| 23 | 2026-10-24 | weather offices, cleared-bid data, weather retrieval |
+| 24 | 2026-10-24 | milestone M0 completed |
+| 25–26 | 2026-10-24 | MISO's terms of use; scripted access halted; data builder begun (M1) |
+| 27 | 2026-10-24 | every [verify] marker checked against a primary source |
+| 28 | 2026-10-28 | risk-free rate, holiday rule, battery efficiency, weather towns, publication lags |
+| 29–30 | 2026-10-28 | preview application; website |
+| 31 | 2026-10-28 | weather data completed; hub forecast table |
+| 32 | 2026-11-07 | remaining milestones scheduled |
+| 33 | 2026-11-07 | M2: feature layer |
+| 34 | 2026-11-07 | M3: market simulator |
+| 35 | 2026-11-07 | M4: strategy representation |
+| 36 | 2026-11-07 | M5: career model; O6 |
+| 37 | 2026-11-07 | M6: search; Life mode |
+| 38 | 2026-11-07 | M7: report card; O7 |
+| 39 | 2026-11-07 | M1.5: application; operations-research results |
+| 40 | 2026-11-07 | M8: scale-up to every location |
+| 41 | 2026-11-07 | M9: paper trading, export, packaging, tutorial; evaluation report |
+| 42 | 2026-11-07 | MISO's written permission; bundled data; website on real data |
+"""
+
+[[part.include]]
+source = "docs/project_dossier.md"
+section = "12. Appendices"
+exclude = ["12.2 Key terms"]
+title = "Appendix C. Repository map and acknowledgements"
+bridge = "The location of each document, model, dataset and procedure in the repository, and the acknowledgement of every data source."
+
+# ----------------------------------------------------------------------------------------
+# Replacements: the source documents' wording in an impersonal register. "The design phase"
+# names rounds 1–16, whose calculations were made before the repository existed.
+
+# Everywhere.
+[[replacement]]
+old = "our bids"
+new = "the system's bids"
+
+[[replacement]]
+old = "our 5 MW cap"
+new = "the 5 MW cap"
+
+[[replacement]]
+old = "**Your choice**"
+new = '**"Your choice"**'
+
+[[replacement]]
+pattern = '\(my decision, (rounds?) ([^)]*)\)'
+new = '(decided in \1 \2)'
+
+# docs/design_rationale.md: the decision registers.
+[[replacement]]
+source = "docs/design_rationale.md"
+pattern = '^\| D-7[36] \|'
+remove_line = true
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "| Claude, pending Areeb |"
+new = "| kept; scripted access stays off after round 42 |"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+pattern = '\| (Areeb|Claude|delegated)(?= \||;| \(|,)'
+new = "| decided"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "delegated r20"
+new = "decided r20"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "| 8 (delegated) |"
+new = "| 8 |"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "Areeb's goal (Q1)"
+new = "the project objective (Q1)"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "| Areeb's choice |"
+new = "| selected as the central method |"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "| Areeb's instruction |"
+new = "| needed for the later location stages (Part XI) |"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "the current briefing"
+new = "the current specification"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "gives more offspring to better traders, as asked,"
+new = "gives more offspring to better traders, as the objective requires,"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "the realism check Areeb asked for"
+new = "the realism check the objective requires"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "Areeb reads the fine print as restricting only commercial use; the pasted Terms of Use don't say so"
+new = "the fine print was read as restricting only commercial use; the recorded Terms of Use don't say so"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "downloaded by Areeb (28)"
+new = "downloaded by hand (28)"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "the briefing's \"lag 1 day\""
+new = "the earlier specification's \"lag 1 day\""
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "the briefing's own MinBTL table (Claude Science reimplementation,"
+new = "the specification's MinBTL table (a reimplementation,"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "The briefing's loop compares"
+new = "The specification's original loop compares"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "**Areeb's direction:**"
+new = "**Direction adopted:**"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "**What we take from it:**"
+new = "**What is taken from it:**"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "**What we change:**"
+new = "**What is changed:**"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "code you can open with a button?"
+new = "code that can be opened with a button?"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "You may edit a trader's file (or write one), and if it passes"
+new = "A trader's file may be edited (or a new one written), and if it passes"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "plus `founder:human` traders if you write any;"
+new = "plus any traders written by hand, labelled `founder:human`;"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "which our clearing thresholds make unusable"
+new = "which the clearing thresholds of this market make unusable"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "badges: Your choice / From market data / From the trader's account"
+new = "badges: \"Your choice\", \"From market data\", \"From the trader's account\""
+
+# docs/design_spec.md.
+[[replacement]]
+source = "docs/design_spec.md"
+old = "### 6.2 Facts measured in Claude Science (obs.)"
+new = "### 6.2 Facts measured in the design phase (obs.)"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "**Check against Claude Science (obs., round 21,"
+new = "**Check against the design-phase calculations (obs., round 21,"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "Claude Science used the bias-corrected sample estimate"
+new = "the design-phase calculation used the bias-corrected sample estimate"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "returned HTTP 403 in Claude Science,"
+new = "returned HTTP 403 when requested in the design phase,"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "Explored in Claude Science and then **dropped** (don't download)"
+new = "Explored in the design phase and then **dropped** (not downloaded)"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "were **not** verified in Claude Science. One was flagged as unsupported by the reviewer. Verify them or drop them."
+new = "were **not** verified in the design phase, and one was flagged as unsupported in review. Neither is relied on."
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "this briefing's MinBTL table"
+new = "this specification's MinBTL table"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = " unless I supply such a source."
+new = " unless such a source is found."
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "(round 10, my point)"
+new = "(round 10)"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "each feature tagged with its unit (my decision)."
+new = "each feature tagged with its unit."
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "We calibrate the direction and speed of quitting"
+new = "The calibration targets the direction and speed of quitting"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "| Where you see it |"
+new = "| Where it is shown |"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "I can edit a trader's file, or write one;"
+new = "A trader's file can be edited, or a new one written;"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "traders you write or edit (§9.1)"
+new = "traders written or edited by hand (§9.1)"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "whose traders interact (ours don't)"
+new = "whose traders interact (those of evobots do not)"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "**What it tells you:**"
+new = "**What it shows:**"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "separate matplotlib `report.html`; confirm with me."
+new = "separate matplotlib `report.html`."
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "(my reimplementation of Bailey et al. 2014"
+new = "(a reimplementation of Bailey et al. 2014"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "**Lessons from the 11 papers in my folder**"
+new = "**Lessons from the 11 papers of the initial survey**"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "I'm applying to study Operations Research and Financial Engineering (ORFE), and this project is my portfolio piece."
+new = "The project is intended to demonstrate the methods of Operations Research and Financial Engineering (ORFE)."
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "**Prefer your own short implementations**"
+new = "**Short implementations written for the project are preferred**"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "in our data:"
+new = "in the project's data:"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "your own **NSGA-II**"
+new = "a project-written **NSGA-II**"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "- **Targets** (proposed; confirm with me):"
+new = "- **Targets** (proposed):"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "### 14.5 UI you (I) can easily edit"
+new = "### 14.5 An easily editable interface"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "### 14.6 Single-file deliverables (proposed; needs my confirmation)"
+new = "### 14.6 Single-file deliverables"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "- Record my four decisions."
+new = "- Record the four open decisions."
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "(or each remaining one is explicitly accepted by me)"
+new = "(or each remaining one is explicitly accepted)"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "Needs M1 and my UI decision."
+new = "Needs M1 and the interface decision."
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "- **Done when:** I change a colour and a label myself and see both change."
+new = "- **Done when:** a colour and a label can be changed by hand, and both changes appear."
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "Check in with me before treating it as meaningful."
+new = "It is reviewed before it is treated as meaningful."
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "the offline bundle if I choose it;"
+new = "the optional offline bundle;"
+
+[[replacement]]
+source = "docs/design_spec.md"
+old = "is **not planned** unless I reopen it."
+new = "is **not planned**."
+
+# docs/market_rules.md.
+[[replacement]]
+source = "docs/market_rules.md"
+old = "Status: draft for the end-of-M0 check-in (round 18)."
+new = "Status: compiled in round 18."
+
+[[replacement]]
+source = "docs/market_rules.md"
+old = "measured in Claude Science."
+new = "measured in the design phase."
+
+[[replacement]]
+source = "docs/market_rules.md"
+old = "Our traders bid one block"
+new = "The system's traders bid one block"
+
+[[replacement]]
+source = "docs/market_rules.md"
+old = "Our cap (≤ 5 MW per hub-hour)"
+new = "The system's cap (≤ 5 MW per hub-hour)"
+
+[[replacement]]
+source = "docs/market_rules.md"
+old = "This is a design point for Areeb (§7)."
+new = "Option A was adopted in round 20."
+
+[[replacement]]
+source = "docs/market_rules.md"
+old = "- Claude Science saw a 5-day lag on 2026-09-26; today's probe saw 4 days."
+new = "- A 5-day lag was observed on 2026-09-26, and a 4-day lag in round 18."
+
+[[replacement]]
+source = "docs/market_rules.md"
+old = "**Ask Areeb to download it in a browser** into `data/inbox/` (§7)."
+new = "It is to be **downloaded by hand in a browser** into `data/inbox/` (§7)."
+
+[[replacement]]
+source = "docs/market_rules.md"
+old = "an attempt to compute the MPD history ourselves"
+new = "an attempt to compute the MPD history independently"
+
+[[replacement]]
+source = "docs/market_rules.md"
+old = "**The medians of our yearly values**"
+new = "**The medians of the yearly values computed here**"
+
+[[replacement]]
+source = "docs/market_rules.md"
+old = "pending Areeb's confirmation"
+new = "pending confirmation"
+
+[[replacement]]
+source = "docs/market_rules.md"
+old = "**resolved for our purposes**"
+new = "**resolved for the purposes of the project**"
+
+[[replacement]]
+source = "docs/market_rules.md"
+old = "### What Areeb can unblock"
+new = "### Documents to be obtained by hand"
+
+# docs/data_sources.md.
+[[replacement]]
+source = "docs/data_sources.md"
+old = "don't claim it as your own;"
+new = "do not claim it as one's own;"
+
+[[replacement]]
+source = "docs/data_sources.md"
+old = "pasted by Areeb because the page refuses scripts"
+new = "recorded by hand because the page refuses scripts"
+
+[[replacement]]
+source = "docs/data_sources.md"
+old = "Your own offline bundle is unaffected."
+new = "A user's own offline bundle is unaffected."
+
+[[replacement]]
+source = "docs/data_sources.md"
+old = "the MISO Help Email team wrote to Areeb (text supplied by Areeb, received Fri 6 Nov 2026 04:05):"
+new = "the MISO Help Email team replied to the project's request (received Fri 6 Nov 2026 04:05):"
+
+[[replacement]]
+source = "docs/data_sources.md"
+old = "No further scripted request is made to any MISO host until Areeb decides."
+new = "No further scripted request is made to any MISO host."
+
+[[replacement]]
+source = "docs/data_sources.md"
+pattern = '^- \*\*Decided by Areeb \(round 26\):\*\*.*$'
+new = "- **Decided in round 26:** everything already downloaded is kept, for private use only, on the reading that the terms restrict only commercial use."
+
+[[replacement]]
+source = "docs/data_sources.md"
+old = "The Terms of Use text Areeb pasted in round 25"
+new = "The Terms of Use text recorded in round 25"
+
+[[replacement]]
+source = "docs/data_sources.md"
+old = " Areeb may paste or link it."
+new = ""
+
+[[replacement]]
+source = "docs/data_sources.md"
+old = "until that source is recorded, or Areeb explicitly says to resume."
+new = "until that source is recorded."
+
+[[replacement]]
+source = "docs/data_sources.md"
+pattern = '^- \*\*Areeb.s note \(round 32\):\*\*.*$'
+new = "- **A further reading (round 32):** MISO's conditions allow non-commercial use of its data provided that credit is given."
+
+[[replacement]]
+source = "docs/data_sources.md"
+old = "MISO files that Areeb saves into `data/inbox/` by hand"
+new = "MISO files saved into `data/inbox/` by hand"
+
+[[replacement]]
+source = "docs/data_sources.md"
+old = "(full text, supplied by Areeb)"
+new = "(full text, recorded by hand)"
+
+[[replacement]]
+source = "docs/data_sources.md"
+old = "(obs., text supplied by Areeb)"
+new = "(obs., text recorded by hand)"
+
+# data/bundled/NOTICE.md.
+[[replacement]]
+source = "data/bundled/NOTICE.md"
+old = "**If you reproduce, share or reuse these MISO files:**"
+new = "**Conditions for reproducing, sharing or reusing these MISO files:**"
+
+[[replacement]]
+source = "data/bundled/NOTICE.md"
+old = "so ask MISO for permission for your own use."
+new = "so any other use requires MISO's own permission."
+
+# docs/project_dossier.md.
+[[replacement]]
+source = "docs/project_dossier.md"
+old = "The question Areeb raised: how should"
+new = "The question: how should"
+
+[[replacement]]
+source = "docs/project_dossier.md"
+old = "(round 10, Areeb's point)"
+new = "(round 10)"
+
+[[replacement]]
+source = "docs/project_dossier.md"
+old = "Areeb asked about new projects. EIA-860M"
+new = "New generation projects were considered. EIA-860M"
+
+[[replacement]]
+source = "docs/project_dossier.md"
+old = "two inputs Areeb found unclear"
+new = "two inputs judged unclear"
+
+[[replacement]]
+source = "docs/project_dossier.md"
+old = "A Windows start-script bug was found by Areeb and fixed."
+new = "A Windows start-script bug was found in use and fixed."
+
+[[replacement]]
+source = "docs/project_dossier.md"
+old = "(Areeb's decision; once per run)"
+new = "(reserved: opened once per finished run)"
+
+[[replacement]]
+source = "docs/project_dossier.md"
+old = "; Areeb is to download it by hand."
+new = "; it is to be downloaded by hand."
+
+[[replacement]]
+source = "docs/project_dossier.md"
+old = "the handoff briefing with all round notes"
+new = "the design specification with all round notes"
+
+# docs/config_reference.md: the badge names.
+[[replacement]]
+source = "docs/config_reference.md"
+old = "| your choice"
+new = "| \"Your choice\""
+
+# docs/capital_sizing.md: written as a reply; put into the impersonal register.
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "**Your placeholders.** The request left the data path and the sizing rule open, and you delegated both. I built the"
+new = "**Choices made in this analysis.** The data path and the sizing rule were left open by the requirements. The"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "sample above, and chose the sizing rule in section 4."
+new = "sample above was built for this analysis, and the sizing rule was chosen in section 4."
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "I attributed a bid to a hub when"
+new = "A bid was attributed to a hub when"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "| our cap, MW |"
+new = "| cap, MW |"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "so it is the number I use."
+new = "so it is the number used."
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "## 4. The sizing rule (chosen, since you delegated it)"
+new = "## 4. The sizing rule"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "the original figure was stored inside Claude Science and did not travel."
+new = "the original figure was not preserved with the design-phase records."
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "- I keep **2 %** as the default"
+new = "- **2 %** is kept as the default"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "That 0.25 was **my assumption**, not measured from your data."
+new = "That 0.25 was **an assumption**, not measured from the data."
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "**$0.146/MWh**, as you calculated."
+new = "**$0.146/MWh**, as an independent check calculation also found."
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "| (1)–(4), your four |"
+new = "| (1)–(4), the four original conditions |"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "under your four conditions alone, $1.5M is not the lowest step under either interpretation. I was wrong"
+new = "under the four original conditions alone, $1.5M is not the lowest step under either interpretation. An earlier"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "to say it was. $1.05M meets them"
+new = "version of this analysis said it was. $1.05M meets them"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "I recommend it over $1.40M for three reasons:"
+new = "It is recommended over $1.40M for three reasons:"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "- If you prefer the minimum that the data supports,"
+new = "- If the minimum that the data supports is preferred,"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "floor if you set one."
+new = "floor if one is set."
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "would remove the question you asked for"
+new = "would remove the question under study"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "You are keeping $1.5M, and that value does not"
+new = "$1.5M is kept, and that value does not"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "If you set the absolute $1M floor, $1.5M still passes"
+new = "With the absolute $1M floor set, $1.5M still passes"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "Keeping the two apart lets you ask"
+new = "Keeping the two apart allows the question"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "You can pass any other `{name: (first, last)}` windows."
+new = "Any other `{name: (first, last)}` windows can be passed."
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "With a gene, I would change `p99_bot` to the larger of:"
+new = "With a gene, `p99_bot` would become the larger of:"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "**What I would test before adding it.**"
+new = "**What would be tested before adding it.**"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "among weak bots. I would run MAP-Elites with and without it"
+new = "among weak bots. MAP-Elites would be run with and without it"
+
+[[replacement]]
+source = "docs/capital_sizing.md"
+old = "on synthetic data first and add it only if the"
+new = "on synthetic data first, and the gene added only if the"
+
+# The remaining documents.
+[[replacement]]
+source = "docs/tutorial.md"
+old = "what it does and what you should see. Steps 1–6 work on synthetic demo data with no downloads, so you can try everything first. Steps 7–10 use real MISO data you download yourself."
+new = "what it does and what should appear. Steps 1–6 work on synthetic demo data with no downloads, so everything can be tried first. Steps 7–10 use real MISO data, downloaded by hand."
+
+[[replacement]]
+source = "docs/tutorial.md"
+old = "Your browser opens at"
+new = "The browser opens at"
+
+[[replacement]]
+source = "docs/tutorial.md"
+old = "and your email in `config/local.toml`"
+new = "and a contact email in `config/local.toml`"
+
+[[replacement]]
+source = "docs/maths.md"
+old = "it reproduces Claude Science's values exactly"
+new = "it reproduces the design-phase values exactly"
+
+[[replacement]]
+source = "docs/maths.md"
+old = "of our own position of q MW"
+new = "of the system's own position of q MW"
+
+[[replacement]]
+source = "docs/explanations/price_impact.md"
+old = "**Small at our size.**"
+new = "**Small at the system's size.**"
+
+[[replacement]]
+source = "docs/rounds/round40_m8_scale_up.md"
+old = "## Decisions taken under delegation"
+new = "## Design choices made during the scale-up"
+
+[[replacement]]
+source = "docs/rounds/round40_m8_scale_up.md"
+old = "extending it is Areeb's call"
+new = "extending it is left open"
+
+[[replacement]]
+source = "docs/data_coverage.md"
+old = "(check against Claude Science)"
+new = "(check against the design-phase calculations)"
+
+[[replacement]]
+source = "docs/data_coverage.md"
+old = "(obs. in Claude Science)"
+new = "(obs. in the design phase)"
+
+[[replacement]]
+source = "docs/orfe_report/summary.md"
+old = "our own bets are too small"
+new = "the system's own bets are too small"
+
+[[replacement]]
+source = "docs/explanations/how_bots_evolve.md"
+old = "You can't add °F to $/MWh"
+new = "°F cannot be added to $/MWh"
+
+[[replacement]]
+source = "docs/orfe_report/report.md"
+old = "virtual bidding we read in full"
+new = "virtual bidding read in full"
+
+[[replacement]]
+source = "docs/how_to/index.md"
+old = "Keep the count at 25 unless Areeb agrees to a swap (§17.2)."
+new = "Keep the count at 25; a swap is a recorded design change (§17.2)."
+
+[[replacement]]
+source = "docs/orfe_report/summary.md"
+old = "## The honest result"
+new = "## The result"
+
+[[replacement]]
+source = "docs/orfe_report/summary.md"
+old = "That is the point:"
+new = "This outcome is the system working as designed:"
+
+[[replacement]]
+source = "docs/project_dossier.md"
+old = "or an honest \"do nothing\""
+new = "or an explicit \"do nothing\""
+
+# Register rows overtaken by MISO's written permission (round 42); these follow the
+# generic register rule above, so they match its output.
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "(24–25) | decided (25) |"
+new = "(24–25) | decided (25); superseded in round 42 by MISO's written permission |"
+
+[[replacement]]
+source = "docs/design_rationale.md"
+old = "private use (26) | decided |"
+new = "private use (26) | decided; superseded in round 42 by MISO's written permission |"
+
+# Contractions, last, so that the rules above match the source text as written.
+[[replacement]]
+pattern = "\\b([Cc])an't\\b"
+new = "\\1annot"
+
+[[replacement]]
+pattern = "\\b([Dd])on't\\b"
+new = "\\1o not"
+
+[[replacement]]
+pattern = "\\b([Dd])oesn't\\b"
+new = "\\1oes not"
+
+[[replacement]]
+pattern = "\\b([Dd])idn't\\b"
+new = "\\1id not"
+
+[[replacement]]
+pattern = "\\b([Ii])sn't\\b"
+new = "\\1s not"
+
+[[replacement]]
+pattern = "\\b([Aa])ren't\\b"
+new = "\\1re not"
+
+[[replacement]]
+pattern = "\\b([Ww])asn't\\b"
+new = "\\1as not"
+
+[[replacement]]
+pattern = "\\b([Ww])eren't\\b"
+new = "\\1ere not"
+
+[[replacement]]
+pattern = "\\b([Ss])houldn't\\b"
+new = "\\1hould not"
+
+[[replacement]]
+pattern = "\\b([Ii])t's\\b"
+new = "\\1t is"
+
+[[replacement]]
+source = "docs/project_dossier.md"
+old = "rounds 1–42, with who decided;"
+new = "rounds 1–42, with the basis of each decision;"
+
+[[replacement]]
+source = "docs/project_dossier.md"
+old = "### 12.1 Where things are"
+new = "### C.1 Repository map"
+
+[[replacement]]
+source = "docs/project_dossier.md"
+old = "### 12.3 Acknowledgements"
+new = "### C.2 Acknowledgements"

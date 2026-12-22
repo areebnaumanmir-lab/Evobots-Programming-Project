@@ -341,9 +341,9 @@ With R the (T × m) matrix of the elites' daily returns and w ≥ 0, Σw = 1:
 - **Cornish–Fisher:** z_CF = z + (z² − 1)S/6 + (z³ − 3z)K/24 − (2z³ − 5z)S²/36, with S the skewness and K the excess kurtosis. It stops being monotone in z at extreme K; the 2022–2025 failure in the results is that breakdown.
 - **Kupiec:** LR = −2 ln[(1 − p)^{T−x}p^x / ((1 − x/T)^{T−x}(x/T)^x)] ~ χ²₁, with x breaches in T days.
 - **Christoffersen independence:** a likelihood ratio of a two-state Markov chain of breaches against independence, χ²₁. Conditional coverage adds Kupiec, χ²₂.
-- **Acerbi–Székely Z₂:** Z₂ = Σ_t L_t·1{L_t > VaR_t}/(T(1 − p)·ES_t) − 1. Its significance is simulated under the estimated tail.
+- **Acerbi–Székely Z₂:** Z₂ = Σ_t L_t·1{L_t > VaR_t}/(T(1 − p)·ES_t) − 1, with losses positive. It is near 0 when VaR and ES are right, positive when the tail beyond VaR is worse than forecast, and −1 with no breach. Its significance is one-sided: the share of statistics simulated under the forecast tail (breaches at rate 1 − p, each VaR plus an exponential excess of mean ES − VaR) at least as large as the observed one, so a small value means the tail is under-forecast. Days without a finite VaR and a finite, positive ES are left out (an EVT tail with shape ≥ 1 has no finite ES). The direction was corrected in round 43; before, the lower-tail share was reported.
 - **Worked example:** 2 breaches in 100 days at p = 0.01 give Kupiec significance 0.376 (the `risk` module doctest).
-- **Function:** `evobots.orfe.risk`. **Tests:** `tests/test_orfe.py::test_kupiec_and_estimators_on_normal_losses`, `::test_evt_tail_on_pareto_losses`.
+- **Function:** `evobots.orfe.risk`. **Tests:** `tests/test_orfe.py::test_kupiec_and_estimators_on_normal_losses`, `::test_shortfall_test_rejects_an_under_forecast_tail_and_only_that`, `::test_evt_tail_on_pareto_losses`.
 
 ### 7.6 The search as an OR problem (O8)
 - **Successive halving:** at each rung keep ⌈η⁻¹·n⌉ candidates; cost = Σ_rungs n_r × fidelity_r (trader-years).
@@ -362,3 +362,88 @@ With R the (T × m) matrix of the elites' daily returns and w ≥ 0, Σw = 1:
 ### 7.8 Stage D groups (M8)
 Spearman correlation ρ of the daily mean spreads over the 365 visible days before a year; average-linkage clustering on 1 − ρ, cut at 0.25; one representative per group of at least 2 (a trading hub if there is one, else last year's representative, else the medoid argmax_i mean_j ρ_ij).
 - **Function:** `evobots.data.clusters`. **Test:** `tests/test_scale_up.py::test_clusters_find_the_groups_point_in_time_and_prefer_hubs`.
+
+## 8. The public-policy track (P2: collateral as a risk model)
+
+Results: [policy/credit_laboratory.md](policy/credit_laboratory.md), computed by `evobots policy credit` into [data/policy/credit.json](data/policy/credit.json).
+
+- **Exposure blocks:** a trader's study days are cut into consecutive blocks b of W days, with W = VMEW = 2 under the tariff. A final partial block is dropped, and so is a block without bids.
+- **Collateral:** C_b = max_{d∈b} M_d × MPD_b × W, with M_d the MWh submitted on day d (what the Virtual MWh Limit counts) and MPD_b the MPD in force on the block's first day.
+- **Loss and breach:** L_b = −Σ_{d∈b} π_d, with π_d the day's P&L after fees. A breach is 1{L_b > C_b}. The breach rate is tested against 1 − 0.99 by Kupiec and Christoffersen (§7.5).
+- **Unsecured loss:** U_b(K) = max(0, L_b − C_b − K), with K the trader's other loss-absorbing capital (0, or the $1M net-worth route). It is reported per year and per GWh submitted.
+- **Risk-based MPD:**
+  - **Reference losses:** each reference position j is INC or DEC at one hub, with daily loss per MWh ℓ_{j,d} = ±mean_h(RT − DA) over the day's hours with both prices.
+  - **Rolling block losses:** S_{j,t} = Σ_{k=0}^{W−1} ℓ_{j,t−k}.
+  - **The MPD:** MPD = max(floor, max_j Q_q(S_j) / W), where Q_q(S_j) is the q-quantile of S_{j,t} over the estimation window.
+  - **The window, reset yearly:** blocks ending April 1 of year Y−1 … March 31 of year Y, applied May 1 of year Y … April 30 of year Y+1.
+  - **The window, updated daily:** blocks ending d − 6 − 364 … d − 6.
+  - **The tail forecast,** per MWh-day: ES = mean{S_{j*,t} ≥ Q_q(S_{j*})} / W, for j* the position that sets the MPD.
+- **Acerbi–Székely Z₂** for a risk-based rule: Z₂ = Σ_b L_b·1{L_b > C_b}/(B(1 − q)·ES_b) − 1, with ES_b = M_b × ES × W. It is positive when losses beyond the collateral are worse than forecast. The laboratory's significance is the share of simulated statistics at least as large.
+- **Procyclicality:** max_d MPD_d / MPD_{d−30}.
+- **Frontier:** with c the mean of C_b / max_d M_d (collateral per MWh of limit) and u the unsecured loss per GWh, a rule r is efficient when no rule s has c_s ≤ c_r and u_s ≤ u_r, one of them strictly.
+- **Worked example** (the module doctest):
+  - Setup: daily P&L −10, −40, +5, −100 on 1 MWh a day, at $12 × 2 days.
+  - Collateral: C = $24 in each block.
+  - Losses: L = 50 and 95, so both blocks breach.
+  - Unsecured: U(0) = 26 and 71; U(60) = 0 and 11.
+- **Function:** `evobots.policy.credit_laboratory`. **Tests:** `tests/test_credit_laboratory.py::test_blocks_breaches_and_unsecured_losses_by_hand`, `::test_todays_rule_reproduces_the_simulators_collateral`, `::test_risk_based_mpd_is_point_in_time`, `::test_annual_reset_holds_from_may_to_april_and_floors_apply`, `::test_a_higher_floor_asks_more_and_leaves_less_unsecured`.
+
+## 9. Crowding among evolved traders (P8)
+
+Results: [policy/crowding.md](policy/crowding.md), computed by `evobots policy crowding` into [data/policy/crowding.json](data/policy/crowding.json).
+
+- **Populations.** One run selects on data up to its last window. Three populations of the same size N come from it:
+  - the **archive**: one elite per map cell;
+  - the **profit-ranked** traders: the highest fitness on the final training window, one per behaviour id;
+  - **random** traders.
+
+  Each trader is settled alone over the test period: the days after the last window, through 2025-09-21. Its daily P&L is π_{i,d}, and its net cleared position is n_{i,d} = DEC MWh − INC MWh.
+- **Mean pairwise correlation:** ρ̄ = (Σ_{i≠j} ρ_ij) / (N_a(N_a − 1)) over the N_a traders whose P&L varies.
+- **Independent strategies:** N_eff = (Σλ)² / Σλ², with λ the eigenvalues of the P&L correlation matrix (`assess.statistics.effective_trial_count`). It is reported as N_eff / N_a: 1 when all are uncorrelated, 1/N_a when all are identical.
+- **Herding:** H = mean_d |Σ_i sign n_{i,d}| / #{i : n_{i,d} ≠ 0}, over days with at least 5 traders holding a position. It is 1 when everyone is on the same side, and about √(2/(πk)) for k independent coin-flip sides.
+- **Co-crash:** W_i is the set of trader i's worst ⌈0.01·T⌉ days. The measure is max_d #{i : d ∈ W_i} / N_a. Independence gives about 1 %.
+- **Co-breach:** the largest share, over 2-day blocks, of active traders whose block loss exceeds $12 × max MWh × 2 (§8).
+- **Tail concentration:** C = −min_d Σ_i π_{i,d} / Σ_i (−min_d π_{i,d}). It is 1 when every trader's worst day is the same day.
+- **Inference:** the difference D = measure(profit-ranked) − measure(archive) is recomputed on stationary-bootstrap resamples of the test days. Both populations use the same resampled days, with the Politis–White mean block length on the populations' mean P&L. The 5th and 95th percentiles of D give the 90 % interval.
+- **Worked example** (the module doctest): four identical traders and one mirror image give N_eff = 25/25 = 1, so N_eff / N_a = 0.2, and herding |4 − 1| / 5 = 0.6.
+- **Function:** `evobots.policy.crowding`. **Tests:** `tests/test_crowding.py::test_identical_traders_are_fully_crowded`, `::test_independent_traders_are_not`, `::test_half_long_half_short_every_day_is_no_herding`, `::test_simultaneous_breach_counts_collateral_breaches_in_one_block`, `::test_bootstrap_separates_crowded_from_independent`.
+
+## 10. Margin dampeners (P9)
+
+Results: [policy/margin_dampeners.md](policy/margin_dampeners.md), computed by `evobots policy margin` into [data/policy/margin.json](data/policy/margin.json).
+
+- **Base model:** B_d = max(floor, max_j Q_0.99(S_j over blocks ending d − 6 − 364 … d − 6) / W), the daily risk-based MPD of §8. A rule's `lookback_days` sets the window: 365 here, 3,650 for the ten-year rules.
+- **(a) Buffer** (Article 28(1)(a)): M_d = max(B_d, min((1 + b)·B_d, g·M_{d−1})), with b = 0.25 and g = (1 + b)^{1/30}. The buffer absorbs a rise until M_d reaches B_d, then refills by at most g per day.
+- **(b) Stressed weighting** (Article 28(1)(b)): M_d = (1 − w)·B_d + w·max_{t≤d} B_t, with w = 0.25.
+- **(c) Ten-year floor** (Article 28(1)(c)): M_d = max(B_d, B_d^{10y}), with B^{10y} the same quantile over ten years of visible blocks.
+- **Ten-year yearly rule:** the §8 yearly reset with the estimation window April 1 of year Y − 10 to March 31 of year Y, applied May 1 of year Y to April 30 of year Y + 1.
+- **Peak-to-trough:** max_d M_d / min_d M_d.
+- **n-day procyclicality:** max_d M_d / M_{d−n}, for n = 1, 5 and 30.
+- **Call after a shock** [f, l]: M_{l+5} / M_{f−1}.
+- **Largest 30-day call:** 936 MWh × W × max_d (M_d − M_{d−30}), in USD for a full-size trader.
+- **Frontier:** a rule is efficient when no other rule has a lower or equal breach rate, largest 30-day rise and collateral per MWh of limit, with at least one strictly lower.
+- **Worked example** (the module doctest):
+  - **Buffer:** a base of 10, 10, 30, 30, 30 with a 2-day refill gives 12.5, 12.5, 30, 33.54 and 37.5. The rise is absorbed in part, then the buffer refills.
+  - **Stressed weighting:** a base of 10, 30, 10, 10 gives 10, 30, 15 and 15.
+- **Function:** `evobots.policy.margin_dampeners`. **Tests:** `tests/test_margin_dampeners.py::test_buffer_absorbs_a_small_rise_and_only_part_of_a_large_one`, `::test_stressed_weight_and_floor`, `::test_procyclicality_measures_by_hand`, `::test_every_dampened_margin_is_point_in_time`, `::test_the_ten_year_yearly_rule_resets_only_on_may_first`.
+
+## 11. Cover 2 (P10)
+
+Results: [policy/cover_two.md](policy/cover_two.md), computed by `evobots policy cover2` into [data/policy/cover2.json](data/policy/cover2.json).
+
+- **Exposure:** E_{i,b} = max(0, L_{i,b} − C_{i,b}) for member i in 2-day block b, with L and C as in §8. A block without bids has E = 0.
+- **Funds sized on the sizing blocks S:** with E_{(1),b} ≥ E_{(2),b} ≥ … the exposures of block b in decreasing order,
+  - Cover 1 = max_{b∈S} E_{(1),b};
+  - Cover 2 = max_{b∈S} (E_{(1),b} + E_{(2),b});
+  - cover-all = max_{b∈S} Σ_i E_{i,b}.
+- **Test on the unseen blocks T:**
+  - the realised mutualised loss is R_b = Σ_i E_{i,b};
+  - the worst block is b* = argmax_{b∈T} R_b;
+  - the multiple is M = R_{b*} / Cover 2.
+- **Decomposition:** M = severity × breadth, with severity = (E_{(1),b*} + E_{(2),b*}) / Cover 2 and breadth = R_{b*} / (E_{(1),b*} + E_{(2),b*}).
+- **The boundary:** sizing blocks end on or before the run's last seen day, and test blocks start after it. A block that straddles the boundary is dropped.
+- **Worked example** (the `stress_outcome` doctest):
+  - Setup: a Cover 2 fund of 10; the storm block has exposures 30, 20, 20 and 10.
+  - The multiple is M = 80 / 10 = 8.
+  - Severity = (30 + 20) / 10 = 5, and breadth = 80 / 50 = 1.6.
+- **Function:** `evobots.policy.cover_two`. **Tests:** `tests/test_cover_two.py::test_exposures_are_losses_beyond_collateral`, `::test_funds_and_their_scenarios`, `::test_the_multiple_splits_into_severity_and_breadth`, `::test_sizing_sees_only_seen_days_and_the_test_only_unseen_ones`.
