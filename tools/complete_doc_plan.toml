@@ -964,6 +964,21 @@ source = "docs/rounds/round48_policy_arbitrage_regimes.md"
 bridge = "How P1 was built at the hubs with labelled RSG estimates, and what waits for the Rates Factors file and the nodal store."
 
 [[part.include]]
+source = "docs/policy/transmission_baseline.md"
+title = "Policy track P6: a pre-registered transmission baseline"
+bridge = "Congestion separation between MISO's hubs over 2005–2025, sealed with a fixed analysis plan before the new transmission lines are in service."
+
+[[part.include]]
+source = "docs/maths.md"
+section = "13. A pre-registered transmission baseline"
+title = "Maths §13: a pre-registered transmission baseline (P6)"
+bridge = "Separation, relative separation, the placebo changes, the decision rule and the seal."
+
+[[part.include]]
+source = "docs/rounds/round49_policy_transmission_baseline.md"
+bridge = "How P6 was built and sealed at the hubs, and what the nodal half needs."
+
+[[part.include]]
 source = "docs/project_dossier.md"
 section = "11. A map for the reviewer"
 title = "Dossier: a map for the reviewer"

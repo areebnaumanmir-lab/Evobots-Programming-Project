@@ -22,6 +22,7 @@ Example:
 import csv
 import datetime
 import json
+import math
 import pickle
 import re
 import subprocess
@@ -2612,11 +2613,185 @@ def arbitrage_page(title, description, data):
     return {"title": title, "description": description, "sections": sections}
 
 
+def baseline_story(data):
+    """The "what happened" paragraph of the P6 page, written from its numbers."""
+    sealed = data["sealed"]
+    rows = sealed["baseline"]["hubs"]
+    core = [row["panels"]["midwest_core"] for row in rows]
+    reference = core[-5:]
+    mean_relative = sum(row["relative_separation"] for row in reference) / len(reference)
+    mean_usd = sum(row["separation_usd_per_mwh"] for row in reference) / len(reference)
+    threshold = sealed["baseline"]["placebo"]["threshold_change"]
+    widest = max(zip(rows, core), key=lambda pair: pair[1]["relative_separation"])
+    narrowest = min(zip(rows, core), key=lambda pair: pair[1]["relative_separation"])
+    window = sealed["plan"]["evaluation_window"]
+    nodal = data["nodal"]
+    return " ".join(
+        [
+            f"Over the last five baseline years ({rows[-5]['year']} → {rows[-1]['year']}), the "
+            "congestion part of the day-ahead price gaps between the Illinois, Michigan and "
+            f"Minnesota hubs averaged ${mean_usd:.2f}/MWh, {mean_relative:.1%} of the price.",
+            f"Over all {len(rows)} baseline years it ranged from "
+            f"{narrowest[1]['relative_separation']:.1%} ({narrowest[0]['year']}) to "
+            f"{widest[1]['relative_separation']:.1%} ({widest[0]['year']}).",
+            "The plan, sealed with this baseline, counts Tranche 1 as having narrowed the gaps "
+            f"if, in {window['first_day']} → {window['last_day']}, the measure falls below "
+            f"{mean_relative * math.exp(threshold):.1%} (a log change of "
+            f"{threshold:+.2f}, the 5th percentile of the "
+            f"{len(sealed['baseline']['placebo']['changes'])} comparable windows inside the "
+            "baseline) and falls by more than in MISO South.",
+            "The nodal half is sealed too."
+            if "sha256" in nodal
+            else "The nodal half is not computed yet: the store of every location is not on "
+            "the machine that computed this.",
+        ]
+    ).strip()
+
+
+def baseline_page(title, description, data):
+    """The transmission baseline page (P6)."""
+    sealed = data["sealed"]
+    rows = sealed["baseline"]["hubs"]
+    plan = sealed["plan"]
+
+    def value(row, panel, measure, form):
+        number = row["panels"].get(panel, {}).get(measure)
+        return "–" if number is None else form.format(number)
+
+    year_rows = [
+        [
+            row["year"],
+            value(row, "midwest_core", "separation_usd_per_mwh", "${:.2f}"),
+            value(row, "midwest_core", "relative_separation", "{:.1%}"),
+            value(row, "midwest_core", "congestion_share_mean", "{:.1%}"),
+            value(row, "midwest_core", "separated_hour_share", "{:.0%}"),
+            value(row, "south", "relative_separation", "{:.1%}"),
+            f"{row['panels']['all_hubs']['price_groups']} of "
+            f"{row['panels']['all_hubs']['location_count']}",
+        ]
+        for row in rows
+    ]
+    placebo = sealed["baseline"]["placebo"]
+    placebo_rows = [
+        [row["reference"], row["window"], f"{row['change']:+.3f}"] for row in placebo["changes"]
+    ]
+    core_line = [
+        (row["year"], row["panels"]["midwest_core"]["relative_separation"]) for row in rows
+    ]
+    south_line = [
+        (row["year"], row["panels"]["south"].get("relative_separation") or float("nan"))
+        for row in rows
+    ]
+    window = plan["evaluation_window"]
+    nodal = data["nodal"]
+    sections = [
+        section("What happened", sealed["question"], "text", paragraphs=[baseline_story(data)]),
+        section(
+            "The seal",
+            "The baseline and the plan below are hashed together; any change to a number or a "
+            "word of the plan changes the hash.",
+            "metrics",
+            items=[
+                ("SHA-256", data["sha256"][:16] + "…", data["sha256"]),
+                (
+                    "Baseline",
+                    f"{sealed['baseline']['first_day']} → {sealed['baseline']['last_day']}",
+                    f"{len(rows)} years, 22 Sep → 21 Sep; the sealed year is not read",
+                ),
+                (
+                    "Evaluation window",
+                    f"{window['first_day']} → {window['last_day']}",
+                    "or the first 22 Sep after every Tranche 1 project is in service",
+                ),
+                (
+                    "Threshold",
+                    f"{placebo['threshold_change']:+.3f}",
+                    "log change of relative separation; 5th percentile of the placebos",
+                ),
+            ],
+        ),
+        section(
+            "Relative separation, Midwest core and South",
+            "Congestion separation ÷ mean DA price, per year. Black: Illinois, Michigan and "
+            "Minnesota hubs; grey: Arkansas, Louisiana and Texas hubs (MISO South, from 2014).",
+            "chart",
+            svg=charts.line_chart(core_line, "Midwest core", unit="", series={"South": south_line}),
+        ),
+        section(
+            "The baseline, year by year",
+            "Separation: mean |difference of the DA congestion component| over hub pairs and "
+            "hours. Relative: ÷ the panel's mean DA price. Share: mean |MCC| ÷ mean DA price. "
+            "Separated hours: the hubs' congestion components span more than $5/MWh. Groups: "
+            "Stage D's grouping of every priced hub's daily congestion component.",
+            "table",
+            headers=[
+                "Year",
+                "Separation",
+                "Relative",
+                "Congestion share",
+                "Separated hours",
+                "South relative",
+                "Hub groups",
+            ],
+            rows=year_rows,
+        ),
+        section(
+            "Placebo evaluations inside the baseline",
+            "The same statistic for every two-year window against the five years ending five "
+            "years before it: how large a change arises without a new portfolio of lines.",
+            "table",
+            headers=["Reference years", "Window", "Log change"],
+            rows=placebo_rows,
+        ),
+        section(
+            "The analysis plan",
+            plan["hypothesis"],
+            "list",
+            items=[
+                f"Primary measure: {plan['primary_measure']}.",
+                f"Window: {window['rule']}",
+                f"Decision rule: {plan['decision_rule']}",
+                "Controls named in advance: " + "; ".join(plan["controls_named_in_advance"]) + ".",
+                f"Run once: {plan['run_once']}",
+            ],
+        ),
+        section(
+            "The nodal half",
+            "Congestion shares at every location and the Stage D group counts, by the same plan.",
+            "text",
+            paragraphs=[
+                f"Sealed: SHA-256 {nodal['sha256']}."
+                if "sha256" in nodal
+                else nodal["status"][:1].upper() + nodal["status"][1:] + "."
+            ],
+        ),
+        section(
+            "How to read it",
+            " ".join(sealed["anchors"]),
+            "list",
+            items=sealed["assumptions"],
+        ),
+        section(
+            "Computed",
+            f"{data.get('computed_on')} from {sealed['source']} by `evobots policy baseline`. "
+            "Method: docs/policy/transmission_baseline.md.",
+            "text",
+            paragraphs=[],
+        ),
+    ]
+    return {"title": title, "description": description, "sections": sections}
+
+
 POLICY_PAGES = {
     "arbitrage": (
         "Arbitrage by RSG regime",
         "P1: how much of the day-ahead premium did each uplift regime leave?",
         "Run `uv run evobots policy arbitrage --workers 4` (about 25 minutes on the hub data).",
+    ),
+    "transmission": (
+        "Transmission baseline",
+        "P6: a sealed baseline of congestion, before MISO's new transmission lines.",
+        "Run `uv run evobots policy baseline` (a few seconds on the hub data).",
     ),
     "credit": (
         "Credit lab",
@@ -2662,6 +2837,8 @@ def policy_page(section_name):
         return cover_two_page(title, description, data)
     if section_name == "arbitrage":
         return arbitrage_page(title, description, data)
+    if section_name == "transmission":
+        return baseline_page(title, description, data)
     current = next(row for row in data["rules"] if row["is_current"])
     shell = current["unsecured"]["0"]
     references = [row for row in current.get("traders", []) if row["group"] == "reference"]

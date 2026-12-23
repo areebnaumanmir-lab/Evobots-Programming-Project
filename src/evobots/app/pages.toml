@@ -43,6 +43,7 @@ page = [
 name = "Policy"
 page = [
   { title = "Arbitrage by RSG regime", path = "/policy/arbitrage" },
+  { title = "Transmission baseline", path = "/policy/transmission" },
   { title = "Credit lab", path = "/policy/credit" },
   { title = "Margin dampeners", path = "/policy/margin" },
   { title = "Crowding", path = "/policy/crowding" },

@@ -100,3 +100,7 @@ The project's dictionary: one word per idea (`docs/design_spec.md` §14.1). Code
 | structural break | a date at which a series' mean shifts; P1 finds them with the Bai–Perron test instead of assuming them |
 | counterfactual rule | in P1, a strategy re-scored under another regime's fees with prices unchanged (partial equilibrium) |
 | severity, breadth | P10's split of how far a storm exceeds a Cover 2 fund: severity = its two largest defaults ÷ the fund; breadth = all its defaults ÷ the two largest |
+| pre-registration | a baseline and an analysis plan fixed and published before the outcome can be seen; in P6, sealed with a SHA-256 |
+| congestion separation | in P6, the mean absolute difference of the DA congestion component between pairs of hubs; relative separation divides it by the mean DA price |
+| placebo evaluation | in P6, the pre-registered comparison applied to windows inside the baseline, where no new portfolio of lines arrived, to see how large a change arises by chance |
+| LRTP | MISO's Long Range Transmission Planning; Tranche 1 (approved 2022) and Tranche 2.1 (approved 2024) are its first two portfolios of new lines |

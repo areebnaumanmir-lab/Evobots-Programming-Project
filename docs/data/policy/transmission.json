@@ -1,0 +1,2402 @@
+{
+ "sealed": {
+  "module": "P6",
+  "question": "When MISO's Long Range Transmission Planning Tranche 1 portfolio is in service, will congestion-driven price separation in the Midwest fall, relative to its own history and to MISO South?",
+  "anchors": [
+   "MISO's board approved LRTP Tranche 1 in July 2022: 18 projects in the Midwest subregion, about $10.3 billion, planned in service by 2030 [verify: current in-service dates].",
+   "Tranche 2.1 (24 projects, about $21.8 billion, approved December 2024) is planned in service from 2032 to 2034 [verify]; the primary evaluation window ends before it.",
+   "Mercadal (2022) defines MISO's markets by clustering nodal price correlations; the price groups here follow the same idea with Stage D's method."
+  ],
+  "assumptions": [
+   "The hubs only for now: the Stage C store of every location is not on this machine. The nodal measures are fixed in the plan and are sealed separately when computed.",
+   "A hub's congestion component is MISO's published DA MCC; the losses component is left out.",
+   "Evaluation years run 22 September → 21 September; the baseline ends 2025-09-21 and the sealed year is never read.",
+   "The plan names its controls in advance; it cannot rule out every other change by 2030."
+  ],
+  "source": "MISO",
+  "panels": {
+   "midwest_core": [
+    "ILLINOIS.HUB",
+    "MICHIGAN.HUB",
+    "MINN.HUB"
+   ],
+   "south": [
+    "ARKANSAS.HUB",
+    "LOUISIANA.HUB",
+    "TEXAS.HUB"
+   ]
+  },
+  "parameters": {
+   "separation_threshold_usd_per_mwh": 5.0,
+   "minimum_coverage": 0.9,
+   "cluster_distance_threshold": 0.25,
+   "reference_years": 5,
+   "window_years": 2,
+   "gap_years": 5,
+   "placebo_percentile": 5.0
+  },
+  "plan": {
+   "hypothesis": "H1: in the evaluation window, relative congestion separation in the Midwest core panel is lower than in its last five baseline years, by more than chance variation in the baseline, and falls by more than in MISO South.",
+   "primary_measure": "midwest_core / relative_separation",
+   "secondary_measures": [
+    "midwest_core / separation_usd_per_mwh",
+    "midwest_core / congestion_share_mean",
+    "midwest_core / separated_hour_share",
+    "all_hubs / price_groups (reported; the three core hubs have formed three groups in every baseline year)",
+    "nodes / relative_separation, congestion_share_median, congestion_share_p90, price_groups (Stage D rule) — when the nodal half is sealed",
+    "Stage D groups per calendar year (the clusters file) — when the nodal half is sealed"
+   ],
+   "years": "22 September → 21 September, as the sealed year",
+   "reference_years": "the last 5 baseline years (2020–21 → 2024–25)",
+   "evaluation_window": {
+    "first_day": "2030-09-22",
+    "last_day": "2032-09-21",
+    "years": 2,
+    "rule": "The window starts on the first 22 September on which MISO's published status shows every Tranche 1 project in service, and not before 2030-09-22; it lasts 2 years. If Tranche 2.1 projects enter service inside it, the evaluation is still run and the overlap is reported."
+   },
+   "statistics": {
+    "change": "log(mean of the window's yearly values) − log(mean of the reference years)",
+    "difference_in_differences": "the Midwest core change minus the South change, over the same years"
+   },
+   "placebo": "every 2-year window of the baseline against the 5 years that end 5 years before it, the spacing of the real evaluation (2025–26 → 2029–30 lie between the reference and the window)",
+   "decision_rule": "H1 is supported when the change is below the 5th percentile of the baseline's placebo changes and the difference in differences is below zero. Both numbers are reported whatever they show. MISO South has too few baseline years for a placebo of the difference in differences.",
+   "controls_named_in_advance": [
+    "fuel prices: the primary measure divides by the panel's mean DA price; Henry Hub gas is reported beside it",
+    "MISO South as the comparison panel (no Tranche 1 line there)",
+    "wind and solar capacity in MISO (EIA-860M), reported for each year",
+    "Tranche 2.1 and other new lines in service in the window, reported",
+    "changes to hub definitions or to how MISO computes the congestion component"
+   ],
+   "run_once": "`transmission_baseline.evaluate` on the window's hub prices, once; the result is logged and published whatever it shows."
+  },
+  "baseline": {
+   "first_day": "2005-09-22",
+   "last_day": "2025-09-21",
+   "hubs": [
+    {
+     "year": "2005–06",
+     "first_day": "2005-09-22",
+     "last_day": "2006-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 46.2109,
+       "congestion_share_mean": 0.08987,
+       "congestion_share_median": 0.05789,
+       "congestion_share_p90": 0.14383,
+       "separation_usd_per_mwh": 6.955,
+       "relative_separation": 0.15051,
+       "separated_hour_share": 0.53014,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.05789,
+        "MICHIGAN.HUB": 0.0464,
+        "MINN.HUB": 0.16531
+       }
+      },
+      "south": {
+       "location_count": 0,
+       "complete": false
+      },
+      "midwest_all": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 46.2109,
+       "congestion_share_mean": 0.08987,
+       "congestion_share_median": 0.05789,
+       "congestion_share_p90": 0.14383,
+       "separation_usd_per_mwh": 6.955,
+       "relative_separation": 0.15051,
+       "separated_hour_share": 0.53014,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.05789,
+        "MICHIGAN.HUB": 0.0464,
+        "MINN.HUB": 0.16531
+       }
+      },
+      "all_hubs": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 46.2109,
+       "congestion_share_mean": 0.08987,
+       "congestion_share_median": 0.05789,
+       "congestion_share_p90": 0.14383,
+       "separation_usd_per_mwh": 6.955,
+       "relative_separation": 0.15051,
+       "separated_hour_share": 0.53014,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.05789,
+        "MICHIGAN.HUB": 0.0464,
+        "MINN.HUB": 0.16531
+       }
+      }
+     }
+    },
+    {
+     "year": "2006–07",
+     "first_day": "2006-09-22",
+     "last_day": "2007-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 47.0586,
+       "congestion_share_mean": 0.10816,
+       "congestion_share_median": 0.07752,
+       "congestion_share_p90": 0.1693,
+       "separation_usd_per_mwh": 9.0242,
+       "relative_separation": 0.19177,
+       "separated_hour_share": 0.604,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.07752,
+        "MICHIGAN.HUB": 0.05472,
+        "MINN.HUB": 0.19225
+       }
+      },
+      "south": {
+       "location_count": 0,
+       "complete": false
+      },
+      "midwest_all": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 47.0586,
+       "congestion_share_mean": 0.10816,
+       "congestion_share_median": 0.07752,
+       "congestion_share_p90": 0.1693,
+       "separation_usd_per_mwh": 9.0242,
+       "relative_separation": 0.19177,
+       "separated_hour_share": 0.604,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.07752,
+        "MICHIGAN.HUB": 0.05472,
+        "MINN.HUB": 0.19225
+       }
+      },
+      "all_hubs": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 47.0586,
+       "congestion_share_mean": 0.10816,
+       "congestion_share_median": 0.07752,
+       "congestion_share_p90": 0.1693,
+       "separation_usd_per_mwh": 9.0242,
+       "relative_separation": 0.19177,
+       "separated_hour_share": 0.604,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.07752,
+        "MICHIGAN.HUB": 0.05472,
+        "MINN.HUB": 0.19225
+       }
+      }
+     }
+    },
+    {
+     "year": "2007–08",
+     "first_day": "2007-09-22",
+     "last_day": "2008-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 50.8897,
+       "congestion_share_mean": 0.07975,
+       "congestion_share_median": 0.06457,
+       "congestion_share_p90": 0.11392,
+       "separation_usd_per_mwh": 6.4745,
+       "relative_separation": 0.12723,
+       "separated_hour_share": 0.53131,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06457,
+        "MICHIGAN.HUB": 0.04843,
+        "MINN.HUB": 0.12625
+       }
+      },
+      "south": {
+       "location_count": 0,
+       "complete": false
+      },
+      "midwest_all": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 50.8897,
+       "congestion_share_mean": 0.07975,
+       "congestion_share_median": 0.06457,
+       "congestion_share_p90": 0.11392,
+       "separation_usd_per_mwh": 6.4745,
+       "relative_separation": 0.12723,
+       "separated_hour_share": 0.53131,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06457,
+        "MICHIGAN.HUB": 0.04843,
+        "MINN.HUB": 0.12625
+       }
+      },
+      "all_hubs": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 50.8897,
+       "congestion_share_mean": 0.07975,
+       "congestion_share_median": 0.06457,
+       "congestion_share_p90": 0.11392,
+       "separation_usd_per_mwh": 6.4745,
+       "relative_separation": 0.12723,
+       "separated_hour_share": 0.53131,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06457,
+        "MICHIGAN.HUB": 0.04843,
+        "MINN.HUB": 0.12625
+       }
+      }
+     }
+    },
+    {
+     "year": "2008–09",
+     "first_day": "2008-09-22",
+     "last_day": "2009-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 29.9293,
+       "congestion_share_mean": 0.09467,
+       "congestion_share_median": 0.09151,
+       "congestion_share_p90": 0.12707,
+       "separation_usd_per_mwh": 4.5788,
+       "relative_separation": 0.15299,
+       "separated_hour_share": 0.51484,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.09151,
+        "MICHIGAN.HUB": 0.05655,
+        "MINN.HUB": 0.13596
+       }
+      },
+      "south": {
+       "location_count": 0,
+       "complete": false
+      },
+      "midwest_all": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 29.9293,
+       "congestion_share_mean": 0.09467,
+       "congestion_share_median": 0.09151,
+       "congestion_share_p90": 0.12707,
+       "separation_usd_per_mwh": 4.5788,
+       "relative_separation": 0.15299,
+       "separated_hour_share": 0.51484,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.09151,
+        "MICHIGAN.HUB": 0.05655,
+        "MINN.HUB": 0.13596
+       }
+      },
+      "all_hubs": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 29.9293,
+       "congestion_share_mean": 0.09467,
+       "congestion_share_median": 0.09151,
+       "congestion_share_p90": 0.12707,
+       "separation_usd_per_mwh": 4.5788,
+       "relative_separation": 0.15299,
+       "separated_hour_share": 0.51484,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.09151,
+        "MICHIGAN.HUB": 0.05655,
+        "MINN.HUB": 0.13596
+       }
+      }
+     }
+    },
+    {
+     "year": "2009–10",
+     "first_day": "2009-09-22",
+     "last_day": "2010-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 32.337,
+       "congestion_share_mean": 0.09371,
+       "congestion_share_median": 0.08741,
+       "congestion_share_p90": 0.11591,
+       "separation_usd_per_mwh": 4.9354,
+       "relative_separation": 0.15262,
+       "separated_hour_share": 0.54989,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.08741,
+        "MICHIGAN.HUB": 0.07068,
+        "MINN.HUB": 0.12303
+       }
+      },
+      "south": {
+       "location_count": 0,
+       "complete": false
+      },
+      "midwest_all": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 32.337,
+       "congestion_share_mean": 0.09371,
+       "congestion_share_median": 0.08741,
+       "congestion_share_p90": 0.11591,
+       "separation_usd_per_mwh": 4.9354,
+       "relative_separation": 0.15262,
+       "separated_hour_share": 0.54989,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.08741,
+        "MICHIGAN.HUB": 0.07068,
+        "MINN.HUB": 0.12303
+       }
+      },
+      "all_hubs": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 32.337,
+       "congestion_share_mean": 0.09371,
+       "congestion_share_median": 0.08741,
+       "congestion_share_p90": 0.11591,
+       "separation_usd_per_mwh": 4.9354,
+       "relative_separation": 0.15262,
+       "separated_hour_share": 0.54989,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.08741,
+        "MICHIGAN.HUB": 0.07068,
+        "MINN.HUB": 0.12303
+       }
+      }
+     }
+    },
+    {
+     "year": "2010–11",
+     "first_day": "2010-09-22",
+     "last_day": "2011-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 31.5474,
+       "congestion_share_mean": 0.12437,
+       "congestion_share_median": 0.1064,
+       "congestion_share_p90": 0.16775,
+       "separation_usd_per_mwh": 6.2948,
+       "relative_separation": 0.19954,
+       "separated_hour_share": 0.68893,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.1064,
+        "MICHIGAN.HUB": 0.08363,
+        "MINN.HUB": 0.18309
+       }
+      },
+      "south": {
+       "location_count": 0,
+       "complete": false
+      },
+      "midwest_all": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 31.5474,
+       "congestion_share_mean": 0.12437,
+       "congestion_share_median": 0.1064,
+       "congestion_share_p90": 0.16775,
+       "separation_usd_per_mwh": 6.2948,
+       "relative_separation": 0.19954,
+       "separated_hour_share": 0.68893,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.1064,
+        "MICHIGAN.HUB": 0.08363,
+        "MINN.HUB": 0.18309
+       }
+      },
+      "all_hubs": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 31.5474,
+       "congestion_share_mean": 0.12437,
+       "congestion_share_median": 0.1064,
+       "congestion_share_p90": 0.16775,
+       "separation_usd_per_mwh": 6.2948,
+       "relative_separation": 0.19954,
+       "separated_hour_share": 0.68893,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.1064,
+        "MICHIGAN.HUB": 0.08363,
+        "MINN.HUB": 0.18309
+       }
+      }
+     }
+    },
+    {
+     "year": "2011–12",
+     "first_day": "2011-09-22",
+     "last_day": "2012-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 27.8084,
+       "congestion_share_mean": 0.10847,
+       "congestion_share_median": 0.09259,
+       "congestion_share_p90": 0.13114,
+       "separation_usd_per_mwh": 4.8822,
+       "relative_separation": 0.17557,
+       "separated_hour_share": 0.5781,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.09205,
+        "MICHIGAN.HUB": 0.09259,
+        "MINN.HUB": 0.14078
+       }
+      },
+      "south": {
+       "location_count": 0,
+       "complete": false
+      },
+      "midwest_all": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 28.2122,
+       "congestion_share_mean": 0.09989,
+       "congestion_share_median": 0.09232,
+       "congestion_share_p90": 0.12632,
+       "separation_usd_per_mwh": 4.1519,
+       "relative_separation": 0.14717,
+       "separated_hour_share": 0.60178,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.09205,
+        "INDIANA.HUB": 0.07415,
+        "MICHIGAN.HUB": 0.09259,
+        "MINN.HUB": 0.14078
+       }
+      },
+      "all_hubs": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 28.2122,
+       "congestion_share_mean": 0.09989,
+       "congestion_share_median": 0.09232,
+       "congestion_share_p90": 0.12632,
+       "separation_usd_per_mwh": 4.1519,
+       "relative_separation": 0.14717,
+       "separated_hour_share": 0.60178,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.09205,
+        "INDIANA.HUB": 0.07415,
+        "MICHIGAN.HUB": 0.09259,
+        "MINN.HUB": 0.14078
+       }
+      }
+     }
+    },
+    {
+     "year": "2012–13",
+     "first_day": "2012-09-22",
+     "last_day": "2013-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 30.4901,
+       "congestion_share_mean": 0.07974,
+       "congestion_share_median": 0.09031,
+       "congestion_share_p90": 0.09121,
+       "separation_usd_per_mwh": 3.8949,
+       "relative_separation": 0.12774,
+       "separated_hour_share": 0.43231,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.09144,
+        "MICHIGAN.HUB": 0.05748,
+        "MINN.HUB": 0.09031
+       }
+      },
+      "south": {
+       "location_count": 0,
+       "complete": false
+      },
+      "midwest_all": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 30.7723,
+       "congestion_share_mean": 0.07426,
+       "congestion_share_median": 0.07406,
+       "congestion_share_p90": 0.0911,
+       "separation_usd_per_mwh": 3.3544,
+       "relative_separation": 0.10901,
+       "separated_hour_share": 0.46861,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.09144,
+        "INDIANA.HUB": 0.0578,
+        "MICHIGAN.HUB": 0.05748,
+        "MINN.HUB": 0.09031
+       }
+      },
+      "all_hubs": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 30.7723,
+       "congestion_share_mean": 0.07426,
+       "congestion_share_median": 0.07406,
+       "congestion_share_p90": 0.0911,
+       "separation_usd_per_mwh": 3.3544,
+       "relative_separation": 0.10901,
+       "separated_hour_share": 0.46861,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.09144,
+        "INDIANA.HUB": 0.0578,
+        "MICHIGAN.HUB": 0.05748,
+        "MINN.HUB": 0.09031
+       }
+      }
+     }
+    },
+    {
+     "year": "2013–14",
+     "first_day": "2013-09-22",
+     "last_day": "2014-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 38.3123,
+       "congestion_share_mean": 0.15006,
+       "congestion_share_median": 0.13967,
+       "congestion_share_p90": 0.18479,
+       "separation_usd_per_mwh": 8.9585,
+       "relative_separation": 0.23383,
+       "separated_hour_share": 0.5976,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.11444,
+        "MICHIGAN.HUB": 0.13967,
+        "MINN.HUB": 0.19607
+       }
+      },
+      "south": {
+       "location_count": 0,
+       "complete": false
+      },
+      "midwest_all": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 38.6155,
+       "congestion_share_mean": 0.13252,
+       "congestion_share_median": 0.12706,
+       "congestion_share_p90": 0.17915,
+       "separation_usd_per_mwh": 7.2434,
+       "relative_separation": 0.18758,
+       "separated_hour_share": 0.60925,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.11444,
+        "INDIANA.HUB": 0.07989,
+        "MICHIGAN.HUB": 0.13967,
+        "MINN.HUB": 0.19607
+       }
+      },
+      "all_hubs": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 38.6155,
+       "congestion_share_mean": 0.13252,
+       "congestion_share_median": 0.12706,
+       "congestion_share_p90": 0.17915,
+       "separation_usd_per_mwh": 7.2434,
+       "relative_separation": 0.18758,
+       "separated_hour_share": 0.60925,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.11444,
+        "INDIANA.HUB": 0.07989,
+        "MICHIGAN.HUB": 0.13967,
+        "MINN.HUB": 0.19607
+       }
+      }
+     }
+    },
+    {
+     "year": "2014–15",
+     "first_day": "2014-09-22",
+     "last_day": "2015-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 28.2919,
+       "congestion_share_mean": 0.09126,
+       "congestion_share_median": 0.07826,
+       "congestion_share_p90": 0.12665,
+       "separation_usd_per_mwh": 4.0072,
+       "relative_separation": 0.14164,
+       "separated_hour_share": 0.46712,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.07826,
+        "MICHIGAN.HUB": 0.05678,
+        "MINN.HUB": 0.13875
+       }
+      },
+      "south": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 30.3248,
+       "congestion_share_mean": 0.13392,
+       "congestion_share_median": 0.14239,
+       "congestion_share_p90": 0.14287,
+       "separation_usd_per_mwh": 2.8284,
+       "relative_separation": 0.09327,
+       "separated_hour_share": 0.21838,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ARKANSAS.HUB",
+        "LOUISIANA.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.11639,
+        "LOUISIANA.HUB": 0.14299,
+        "TEXAS.HUB": 0.14239
+       }
+      },
+      "midwest_all": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 28.9455,
+       "congestion_share_mean": 0.08391,
+       "congestion_share_median": 0.07005,
+       "congestion_share_p90": 0.1206,
+       "separation_usd_per_mwh": 3.4732,
+       "relative_separation": 0.11999,
+       "separated_hour_share": 0.49543,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.07826,
+        "INDIANA.HUB": 0.06184,
+        "MICHIGAN.HUB": 0.05678,
+        "MINN.HUB": 0.13875
+       }
+      },
+      "all_hubs": {
+       "location_count": 7,
+       "mean_da_lmp_usd_per_mwh": 29.5367,
+       "congestion_share_mean": 0.10534,
+       "congestion_share_median": 0.11639,
+       "congestion_share_p90": 0.14263,
+       "separation_usd_per_mwh": 4.3316,
+       "relative_separation": 0.14665,
+       "separated_hour_share": 0.71998,
+       "price_groups": 7,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 7,
+       "locations": [
+        "ARKANSAS.HUB",
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "LOUISIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.11639,
+        "ILLINOIS.HUB": 0.07826,
+        "INDIANA.HUB": 0.06184,
+        "LOUISIANA.HUB": 0.14299,
+        "MICHIGAN.HUB": 0.05678,
+        "MINN.HUB": 0.13875,
+        "TEXAS.HUB": 0.14239
+       }
+      }
+     }
+    },
+    {
+     "year": "2015–16",
+     "first_day": "2015-09-22",
+     "last_day": "2016-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 24.1298,
+       "congestion_share_mean": 0.10433,
+       "congestion_share_median": 0.08622,
+       "congestion_share_p90": 0.14935,
+       "separation_usd_per_mwh": 3.8418,
+       "relative_separation": 0.15922,
+       "separated_hour_share": 0.43978,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.08622,
+        "MICHIGAN.HUB": 0.06164,
+        "MINN.HUB": 0.16513
+       }
+      },
+      "south": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 24.5679,
+       "congestion_share_mean": 0.12221,
+       "congestion_share_median": 0.12372,
+       "congestion_share_p90": 0.13171,
+       "separation_usd_per_mwh": 2.4667,
+       "relative_separation": 0.1004,
+       "separated_hour_share": 0.1801,
+       "price_groups": 2,
+       "group_sizes": [
+        2,
+        1
+       ],
+       "singletons": 1,
+       "locations": [
+        "ARKANSAS.HUB",
+        "LOUISIANA.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.10921,
+        "LOUISIANA.HUB": 0.12372,
+        "TEXAS.HUB": 0.13371
+       }
+      },
+      "midwest_all": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 24.6801,
+       "congestion_share_mean": 0.09638,
+       "congestion_share_median": 0.07937,
+       "congestion_share_p90": 0.14146,
+       "separation_usd_per_mwh": 3.3547,
+       "relative_separation": 0.13593,
+       "separated_hour_share": 0.48805,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.08622,
+        "INDIANA.HUB": 0.07252,
+        "MICHIGAN.HUB": 0.06164,
+        "MINN.HUB": 0.16513
+       }
+      },
+      "all_hubs": {
+       "location_count": 7,
+       "mean_da_lmp_usd_per_mwh": 24.632,
+       "congestion_share_mean": 0.10745,
+       "congestion_share_median": 0.10921,
+       "congestion_share_p90": 0.14628,
+       "separation_usd_per_mwh": 3.6903,
+       "relative_separation": 0.14982,
+       "separated_hour_share": 0.64458,
+       "price_groups": 6,
+       "group_sizes": [
+        2,
+        1,
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 5,
+       "locations": [
+        "ARKANSAS.HUB",
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "LOUISIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.10921,
+        "ILLINOIS.HUB": 0.08622,
+        "INDIANA.HUB": 0.07252,
+        "LOUISIANA.HUB": 0.12372,
+        "MICHIGAN.HUB": 0.06164,
+        "MINN.HUB": 0.16513,
+        "TEXAS.HUB": 0.13371
+       }
+      }
+     }
+    },
+    {
+     "year": "2016–17",
+     "first_day": "2016-09-22",
+     "last_day": "2017-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 26.4407,
+       "congestion_share_mean": 0.09605,
+       "congestion_share_median": 0.05811,
+       "congestion_share_p90": 0.15821,
+       "separation_usd_per_mwh": 3.386,
+       "relative_separation": 0.12806,
+       "separated_hour_share": 0.37763,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.05811,
+        "MICHIGAN.HUB": 0.04681,
+        "MINN.HUB": 0.18323
+       }
+      },
+      "south": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 30.8806,
+       "congestion_share_mean": 0.11656,
+       "congestion_share_median": 0.12772,
+       "congestion_share_p90": 0.13715,
+       "separation_usd_per_mwh": 3.9226,
+       "relative_separation": 0.12702,
+       "separated_hour_share": 0.2839,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ARKANSAS.HUB",
+        "LOUISIANA.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.08246,
+        "LOUISIANA.HUB": 0.12772,
+        "TEXAS.HUB": 0.1395
+       }
+      },
+      "midwest_all": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 27.2617,
+       "congestion_share_mean": 0.08894,
+       "congestion_share_median": 0.06287,
+       "congestion_share_p90": 0.14855,
+       "separation_usd_per_mwh": 3.2157,
+       "relative_separation": 0.11796,
+       "separated_hour_share": 0.44429,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.05811,
+        "INDIANA.HUB": 0.06762,
+        "MICHIGAN.HUB": 0.04681,
+        "MINN.HUB": 0.18323
+       }
+      },
+      "all_hubs": {
+       "location_count": 7,
+       "mean_da_lmp_usd_per_mwh": 28.8127,
+       "congestion_share_mean": 0.10078,
+       "congestion_share_median": 0.08246,
+       "congestion_share_p90": 0.15699,
+       "separation_usd_per_mwh": 4.3422,
+       "relative_separation": 0.15071,
+       "separated_hour_share": 0.66758,
+       "price_groups": 7,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 7,
+       "locations": [
+        "ARKANSAS.HUB",
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "LOUISIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.08246,
+        "ILLINOIS.HUB": 0.05811,
+        "INDIANA.HUB": 0.06762,
+        "LOUISIANA.HUB": 0.12772,
+        "MICHIGAN.HUB": 0.04681,
+        "MINN.HUB": 0.18323,
+        "TEXAS.HUB": 0.1395
+       }
+      }
+     }
+    },
+    {
+     "year": "2017–18",
+     "first_day": "2017-09-22",
+     "last_day": "2018-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 28.5813,
+       "congestion_share_mean": 0.08911,
+       "congestion_share_median": 0.068,
+       "congestion_share_p90": 0.12142,
+       "separation_usd_per_mwh": 3.4405,
+       "relative_separation": 0.12037,
+       "separated_hour_share": 0.3258,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06455,
+        "MICHIGAN.HUB": 0.068,
+        "MINN.HUB": 0.13477
+       }
+      },
+      "south": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 31.0972,
+       "congestion_share_mean": 0.11729,
+       "congestion_share_median": 0.09859,
+       "congestion_share_p90": 0.15044,
+       "separation_usd_per_mwh": 3.807,
+       "relative_separation": 0.12242,
+       "separated_hour_share": 0.23687,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ARKANSAS.HUB",
+        "LOUISIANA.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.08987,
+        "LOUISIANA.HUB": 0.1634,
+        "TEXAS.HUB": 0.09859
+       }
+      },
+      "midwest_all": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 29.4039,
+       "congestion_share_mean": 0.08253,
+       "congestion_share_median": 0.06627,
+       "congestion_share_p90": 0.11474,
+       "separation_usd_per_mwh": 3.1764,
+       "relative_separation": 0.10803,
+       "separated_hour_share": 0.38801,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06455,
+        "INDIANA.HUB": 0.06279,
+        "MICHIGAN.HUB": 0.068,
+        "MINN.HUB": 0.13477
+       }
+      },
+      "all_hubs": {
+       "location_count": 7,
+       "mean_da_lmp_usd_per_mwh": 30.1296,
+       "congestion_share_mean": 0.09742,
+       "congestion_share_median": 0.08987,
+       "congestion_share_p90": 0.14622,
+       "separation_usd_per_mwh": 4.3887,
+       "relative_separation": 0.14566,
+       "separated_hour_share": 0.58413,
+       "price_groups": 7,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 7,
+       "locations": [
+        "ARKANSAS.HUB",
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "LOUISIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.08987,
+        "ILLINOIS.HUB": 0.06455,
+        "INDIANA.HUB": 0.06279,
+        "LOUISIANA.HUB": 0.1634,
+        "MICHIGAN.HUB": 0.068,
+        "MINN.HUB": 0.13477,
+        "TEXAS.HUB": 0.09859
+       }
+      }
+     }
+    },
+    {
+     "year": "2018–19",
+     "first_day": "2018-09-22",
+     "last_day": "2019-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 27.6798,
+       "congestion_share_mean": 0.05711,
+       "congestion_share_median": 0.04685,
+       "congestion_share_p90": 0.08277,
+       "separation_usd_per_mwh": 2.4751,
+       "relative_separation": 0.08942,
+       "separated_hour_share": 0.24418,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.03273,
+        "MICHIGAN.HUB": 0.04685,
+        "MINN.HUB": 0.09175
+       }
+      },
+      "south": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 28.4924,
+       "congestion_share_mean": 0.09879,
+       "congestion_share_median": 0.10607,
+       "congestion_share_p90": 0.10698,
+       "separation_usd_per_mwh": 2.3604,
+       "relative_separation": 0.08284,
+       "separated_hour_share": 0.18721,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ARKANSAS.HUB",
+        "LOUISIANA.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.08309,
+        "LOUISIANA.HUB": 0.1072,
+        "TEXAS.HUB": 0.10607
+       }
+      },
+      "midwest_all": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 28.177,
+       "congestion_share_mean": 0.05115,
+       "congestion_share_median": 0.04006,
+       "congestion_share_p90": 0.07828,
+       "separation_usd_per_mwh": 2.1099,
+       "relative_separation": 0.07488,
+       "separated_hour_share": 0.26404,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.03273,
+        "INDIANA.HUB": 0.03327,
+        "MICHIGAN.HUB": 0.04685,
+        "MINN.HUB": 0.09175
+       }
+      },
+      "all_hubs": {
+       "location_count": 8,
+       "mean_da_lmp_usd_per_mwh": 28.2328,
+       "congestion_share_mean": 0.07297,
+       "congestion_share_median": 0.08295,
+       "congestion_share_p90": 0.10641,
+       "separation_usd_per_mwh": 2.9136,
+       "relative_separation": 0.1032,
+       "separated_hour_share": 0.49692,
+       "price_groups": 8,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 8,
+       "locations": [
+        "ARKANSAS.HUB",
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "LOUISIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB",
+        "MS.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.08309,
+        "ILLINOIS.HUB": 0.03273,
+        "INDIANA.HUB": 0.03327,
+        "LOUISIANA.HUB": 0.1072,
+        "MICHIGAN.HUB": 0.04685,
+        "MINN.HUB": 0.09175,
+        "MS.HUB": 0.0828,
+        "TEXAS.HUB": 0.10607
+       }
+      }
+     }
+    },
+    {
+     "year": "2019–20",
+     "first_day": "2019-09-22",
+     "last_day": "2020-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 21.3377,
+       "congestion_share_mean": 0.09454,
+       "congestion_share_median": 0.06973,
+       "congestion_share_p90": 0.13407,
+       "separation_usd_per_mwh": 3.2018,
+       "relative_separation": 0.15005,
+       "separated_hour_share": 0.34631,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06973,
+        "MICHIGAN.HUB": 0.06374,
+        "MINN.HUB": 0.15015
+       }
+      },
+      "south": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 21.1791,
+       "congestion_share_mean": 0.1281,
+       "congestion_share_median": 0.11277,
+       "congestion_share_p90": 0.1536,
+       "separation_usd_per_mwh": 1.9628,
+       "relative_separation": 0.09268,
+       "separated_hour_share": 0.12113,
+       "price_groups": 2,
+       "group_sizes": [
+        2,
+        1
+       ],
+       "singletons": 1,
+       "locations": [
+        "ARKANSAS.HUB",
+        "LOUISIANA.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.11277,
+        "LOUISIANA.HUB": 0.10773,
+        "TEXAS.HUB": 0.1638
+       }
+      },
+      "midwest_all": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 21.8309,
+       "congestion_share_mean": 0.08376,
+       "congestion_share_median": 0.06673,
+       "congestion_share_p90": 0.12602,
+       "separation_usd_per_mwh": 2.7163,
+       "relative_separation": 0.12443,
+       "separated_hour_share": 0.37067,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06973,
+        "INDIANA.HUB": 0.05141,
+        "MICHIGAN.HUB": 0.06374,
+        "MINN.HUB": 0.15015
+       }
+      },
+      "all_hubs": {
+       "location_count": 8,
+       "mean_da_lmp_usd_per_mwh": 21.4207,
+       "congestion_share_mean": 0.10307,
+       "congestion_share_median": 0.1065,
+       "congestion_share_p90": 0.15424,
+       "separation_usd_per_mwh": 3.0494,
+       "relative_separation": 0.14236,
+       "separated_hour_share": 0.54201,
+       "price_groups": 6,
+       "group_sizes": [
+        3,
+        1,
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 5,
+       "locations": [
+        "ARKANSAS.HUB",
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "LOUISIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB",
+        "MS.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.11277,
+        "ILLINOIS.HUB": 0.06973,
+        "INDIANA.HUB": 0.05141,
+        "LOUISIANA.HUB": 0.10773,
+        "MICHIGAN.HUB": 0.06374,
+        "MINN.HUB": 0.15015,
+        "MS.HUB": 0.10526,
+        "TEXAS.HUB": 0.1638
+       }
+      }
+     }
+    },
+    {
+     "year": "2020–21",
+     "first_day": "2020-09-22",
+     "last_day": "2021-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 31.1145,
+       "congestion_share_mean": 0.07933,
+       "congestion_share_median": 0.06008,
+       "congestion_share_p90": 0.12362,
+       "separation_usd_per_mwh": 4.0297,
+       "relative_separation": 0.12951,
+       "separated_hour_share": 0.35411,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06008,
+        "MICHIGAN.HUB": 0.03842,
+        "MINN.HUB": 0.1395
+       }
+      },
+      "south": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 32.9009,
+       "congestion_share_mean": 0.15559,
+       "congestion_share_median": 0.1325,
+       "congestion_share_p90": 0.19562,
+       "separation_usd_per_mwh": 4.9627,
+       "relative_separation": 0.15084,
+       "separated_hour_share": 0.14589,
+       "price_groups": 2,
+       "group_sizes": [
+        2,
+        1
+       ],
+       "singletons": 1,
+       "locations": [
+        "ARKANSAS.HUB",
+        "LOUISIANA.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.1325,
+        "LOUISIANA.HUB": 0.12286,
+        "TEXAS.HUB": 0.2114
+       }
+      },
+      "midwest_all": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 31.5104,
+       "congestion_share_mean": 0.07192,
+       "congestion_share_median": 0.05489,
+       "congestion_share_p90": 0.11568,
+       "separation_usd_per_mwh": 3.5068,
+       "relative_separation": 0.11129,
+       "separated_hour_share": 0.39726,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06008,
+        "INDIANA.HUB": 0.0497,
+        "MICHIGAN.HUB": 0.03842,
+        "MINN.HUB": 0.1395
+       }
+      },
+      "all_hubs": {
+       "location_count": 8,
+       "mean_da_lmp_usd_per_mwh": 31.906,
+       "congestion_share_mean": 0.10884,
+       "congestion_share_median": 0.11955,
+       "congestion_share_p90": 0.16107,
+       "separation_usd_per_mwh": 5.1049,
+       "relative_separation": 0.16,
+       "separated_hour_share": 0.58208,
+       "price_groups": 5,
+       "group_sizes": [
+        4,
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ARKANSAS.HUB",
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "LOUISIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB",
+        "MS.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.1325,
+        "ILLINOIS.HUB": 0.06008,
+        "INDIANA.HUB": 0.0497,
+        "LOUISIANA.HUB": 0.12286,
+        "MICHIGAN.HUB": 0.03842,
+        "MINN.HUB": 0.1395,
+        "MS.HUB": 0.11624,
+        "TEXAS.HUB": 0.2114
+       }
+      }
+     }
+    },
+    {
+     "year": "2021–22",
+     "first_day": "2021-09-22",
+     "last_day": "2022-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 58.4176,
+       "congestion_share_mean": 0.11712,
+       "congestion_share_median": 0.06637,
+       "congestion_share_p90": 0.20834,
+       "separation_usd_per_mwh": 10.4146,
+       "relative_separation": 0.17828,
+       "separated_hour_share": 0.73893,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06637,
+        "MICHIGAN.HUB": 0.04116,
+        "MINN.HUB": 0.24383
+       }
+      },
+      "south": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 58.9869,
+       "congestion_share_mean": 0.11,
+       "congestion_share_median": 0.11054,
+       "congestion_share_p90": 0.11185,
+       "separation_usd_per_mwh": 2.2638,
+       "relative_separation": 0.03838,
+       "separated_hour_share": 0.1782,
+       "price_groups": 1,
+       "group_sizes": [
+        3
+       ],
+       "singletons": 0,
+       "locations": [
+        "ARKANSAS.HUB",
+        "LOUISIANA.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.11218,
+        "LOUISIANA.HUB": 0.10728,
+        "TEXAS.HUB": 0.11054
+       }
+      },
+      "midwest_all": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 60.8885,
+       "congestion_share_mean": 0.10729,
+       "congestion_share_median": 0.07207,
+       "congestion_share_p90": 0.19401,
+       "separation_usd_per_mwh": 9.3589,
+       "relative_separation": 0.15371,
+       "separated_hour_share": 0.80674,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06637,
+        "INDIANA.HUB": 0.07778,
+        "MICHIGAN.HUB": 0.04116,
+        "MINN.HUB": 0.24383
+       }
+      },
+      "all_hubs": {
+       "location_count": 8,
+       "mean_da_lmp_usd_per_mwh": 59.8998,
+       "congestion_share_mean": 0.10734,
+       "congestion_share_median": 0.10343,
+       "congestion_share_p90": 0.15168,
+       "separation_usd_per_mwh": 8.0239,
+       "relative_separation": 0.13396,
+       "separated_hour_share": 0.90731,
+       "price_groups": 5,
+       "group_sizes": [
+        4,
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ARKANSAS.HUB",
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "LOUISIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB",
+        "MS.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.11218,
+        "ILLINOIS.HUB": 0.06637,
+        "INDIANA.HUB": 0.07778,
+        "LOUISIANA.HUB": 0.10728,
+        "MICHIGAN.HUB": 0.04116,
+        "MINN.HUB": 0.24383,
+        "MS.HUB": 0.09958,
+        "TEXAS.HUB": 0.11054
+       }
+      }
+     }
+    },
+    {
+     "year": "2022–23",
+     "first_day": "2022-09-22",
+     "last_day": "2023-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 34.445,
+       "congestion_share_mean": 0.11658,
+       "congestion_share_median": 0.07368,
+       "congestion_share_p90": 0.18612,
+       "separation_usd_per_mwh": 6.0688,
+       "relative_separation": 0.17619,
+       "separated_hour_share": 0.51929,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.07368,
+        "MICHIGAN.HUB": 0.06184,
+        "MINN.HUB": 0.21423
+       }
+      },
+      "south": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 35.8487,
+       "congestion_share_mean": 0.15106,
+       "congestion_share_median": 0.15502,
+       "congestion_share_p90": 0.15549,
+       "separation_usd_per_mwh": 2.378,
+       "relative_separation": 0.06633,
+       "separated_hour_share": 0.17363,
+       "price_groups": 1,
+       "group_sizes": [
+        3
+       ],
+       "singletons": 0,
+       "locations": [
+        "ARKANSAS.HUB",
+        "LOUISIANA.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.1556,
+        "LOUISIANA.HUB": 0.14256,
+        "TEXAS.HUB": 0.15502
+       }
+      },
+      "midwest_all": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 36.1565,
+       "congestion_share_mean": 0.11303,
+       "congestion_share_median": 0.08803,
+       "congestion_share_p90": 0.18068,
+       "separation_usd_per_mwh": 6.1196,
+       "relative_separation": 0.16925,
+       "separated_hour_share": 0.59989,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.07368,
+        "INDIANA.HUB": 0.10238,
+        "MICHIGAN.HUB": 0.06184,
+        "MINN.HUB": 0.21423
+       }
+      },
+      "all_hubs": {
+       "location_count": 8,
+       "mean_da_lmp_usd_per_mwh": 35.8354,
+       "congestion_share_mean": 0.13099,
+       "congestion_share_median": 0.1426,
+       "congestion_share_p90": 0.17319,
+       "separation_usd_per_mwh": 5.9708,
+       "relative_separation": 0.16662,
+       "separated_hour_share": 0.76039,
+       "price_groups": 5,
+       "group_sizes": [
+        4,
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ARKANSAS.HUB",
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "LOUISIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB",
+        "MS.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.1556,
+        "ILLINOIS.HUB": 0.07368,
+        "INDIANA.HUB": 0.10238,
+        "LOUISIANA.HUB": 0.14256,
+        "MICHIGAN.HUB": 0.06184,
+        "MINN.HUB": 0.21423,
+        "MS.HUB": 0.14263,
+        "TEXAS.HUB": 0.15502
+       }
+      }
+     }
+    },
+    {
+     "year": "2023–24",
+     "first_day": "2023-09-22",
+     "last_day": "2024-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 28.5753,
+       "congestion_share_mean": 0.09368,
+       "congestion_share_median": 0.06937,
+       "congestion_share_p90": 0.13384,
+       "separation_usd_per_mwh": 4.0616,
+       "relative_separation": 0.14214,
+       "separated_hour_share": 0.42805,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06937,
+        "MICHIGAN.HUB": 0.0617,
+        "MINN.HUB": 0.14995
+       }
+      },
+      "south": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 25.92,
+       "congestion_share_mean": 0.20182,
+       "congestion_share_median": 0.20044,
+       "congestion_share_p90": 0.20665,
+       "separation_usd_per_mwh": 1.3839,
+       "relative_separation": 0.05339,
+       "separated_hour_share": 0.09483,
+       "price_groups": 1,
+       "group_sizes": [
+        3
+       ],
+       "singletons": 0,
+       "locations": [
+        "ARKANSAS.HUB",
+        "LOUISIANA.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.20821,
+        "LOUISIANA.HUB": 0.19681,
+        "TEXAS.HUB": 0.20044
+       }
+      },
+      "midwest_all": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 29.3811,
+       "congestion_share_mean": 0.0914,
+       "congestion_share_median": 0.07696,
+       "congestion_share_p90": 0.13033,
+       "separation_usd_per_mwh": 3.8602,
+       "relative_separation": 0.13138,
+       "separated_hour_share": 0.47393,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06937,
+        "INDIANA.HUB": 0.08456,
+        "MICHIGAN.HUB": 0.0617,
+        "MINN.HUB": 0.14995
+       }
+      },
+      "all_hubs": {
+       "location_count": 8,
+       "mean_da_lmp_usd_per_mwh": 27.5347,
+       "congestion_share_mean": 0.14592,
+       "congestion_share_median": 0.17315,
+       "congestion_share_p90": 0.20277,
+       "separation_usd_per_mwh": 4.7874,
+       "relative_separation": 0.17387,
+       "separated_hour_share": 0.73509,
+       "price_groups": 5,
+       "group_sizes": [
+        4,
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ARKANSAS.HUB",
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "LOUISIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB",
+        "MS.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.20821,
+        "ILLINOIS.HUB": 0.06937,
+        "INDIANA.HUB": 0.08456,
+        "LOUISIANA.HUB": 0.19681,
+        "MICHIGAN.HUB": 0.0617,
+        "MINN.HUB": 0.14995,
+        "MS.HUB": 0.19634,
+        "TEXAS.HUB": 0.20044
+       }
+      }
+     }
+    },
+    {
+     "year": "2024–25",
+     "first_day": "2024-09-22",
+     "last_day": "2025-09-21",
+     "panels": {
+      "midwest_core": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 37.5669,
+       "congestion_share_mean": 0.0961,
+       "congestion_share_median": 0.0716,
+       "congestion_share_p90": 0.13476,
+       "separation_usd_per_mwh": 5.56,
+       "relative_separation": 0.148,
+       "separated_hour_share": 0.5218,
+       "price_groups": 3,
+       "group_sizes": [
+        1,
+        1,
+        1
+       ],
+       "singletons": 3,
+       "locations": [
+        "ILLINOIS.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06615,
+        "MICHIGAN.HUB": 0.0716,
+        "MINN.HUB": 0.15055
+       }
+      },
+      "south": {
+       "location_count": 3,
+       "mean_da_lmp_usd_per_mwh": 33.9593,
+       "congestion_share_mean": 0.22818,
+       "congestion_share_median": 0.22411,
+       "congestion_share_p90": 0.23607,
+       "separation_usd_per_mwh": 3.1653,
+       "relative_separation": 0.09321,
+       "separated_hour_share": 0.18299,
+       "price_groups": 1,
+       "group_sizes": [
+        3
+       ],
+       "singletons": 0,
+       "locations": [
+        "ARKANSAS.HUB",
+        "LOUISIANA.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.22411,
+        "LOUISIANA.HUB": 0.23906,
+        "TEXAS.HUB": 0.22139
+       }
+      },
+      "midwest_all": {
+       "location_count": 4,
+       "mean_da_lmp_usd_per_mwh": 38.1244,
+       "congestion_share_mean": 0.08719,
+       "congestion_share_median": 0.06888,
+       "congestion_share_p90": 0.12687,
+       "separation_usd_per_mwh": 4.5948,
+       "relative_separation": 0.12052,
+       "separated_hour_share": 0.54167,
+       "price_groups": 4,
+       "group_sizes": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ILLINOIS.HUB": 0.06615,
+        "INDIANA.HUB": 0.06045,
+        "MICHIGAN.HUB": 0.0716,
+        "MINN.HUB": 0.15055
+       }
+      },
+      "all_hubs": {
+       "location_count": 8,
+       "mean_da_lmp_usd_per_mwh": 35.8163,
+       "congestion_share_mean": 0.15685,
+       "congestion_share_median": 0.18597,
+       "congestion_share_p90": 0.22859,
+       "separation_usd_per_mwh": 6.7607,
+       "relative_separation": 0.18876,
+       "separated_hour_share": 0.77546,
+       "price_groups": 5,
+       "group_sizes": [
+        4,
+        1,
+        1,
+        1,
+        1
+       ],
+       "singletons": 4,
+       "locations": [
+        "ARKANSAS.HUB",
+        "ILLINOIS.HUB",
+        "INDIANA.HUB",
+        "LOUISIANA.HUB",
+        "MICHIGAN.HUB",
+        "MINN.HUB",
+        "MS.HUB",
+        "TEXAS.HUB"
+       ],
+       "congestion_share_by_location": {
+        "ARKANSAS.HUB": 0.22411,
+        "ILLINOIS.HUB": 0.06615,
+        "INDIANA.HUB": 0.06045,
+        "LOUISIANA.HUB": 0.23906,
+        "MICHIGAN.HUB": 0.0716,
+        "MINN.HUB": 0.15055,
+        "MS.HUB": 0.22145,
+        "TEXAS.HUB": 0.22139
+       }
+      }
+     }
+    }
+   ],
+   "placebo": {
+    "changes": [
+     {
+      "reference": "2005–06 → 2009–10",
+      "window": "2015–16 → 2016–17",
+      "change": -0.07627
+     },
+     {
+      "reference": "2006–07 → 2010–11",
+      "window": "2016–17 → 2017–18",
+      "change": -0.2829
+     },
+     {
+      "reference": "2007–08 → 2011–12",
+      "window": "2017–18 → 2018–19",
+      "change": -0.4321
+     },
+     {
+      "reference": "2008–09 → 2012–13",
+      "window": "2018–19 → 2019–20",
+      "change": -0.30041
+     },
+     {
+      "reference": "2009–10 → 2013–14",
+      "window": "2019–20 → 2020–21",
+      "change": -0.24093
+     },
+     {
+      "reference": "2010–11 → 2014–15",
+      "window": "2020–21 → 2021–22",
+      "change": -0.1323
+     },
+     {
+      "reference": "2011–12 → 2015–16",
+      "window": "2021–22 → 2022–23",
+      "change": 0.0559
+     },
+     {
+      "reference": "2012–13 → 2016–17",
+      "window": "2022–23 → 2023–24",
+      "change": 0.00673
+     },
+     {
+      "reference": "2013–14 → 2017–18",
+      "window": "2023–24 → 2024–25",
+      "change": -0.07663
+     }
+    ],
+    "threshold_change": -0.37942
+   }
+  }
+ },
+ "sha256": "3a3db9c564347a1b02c6d4b92e1efe1640e1ad06e8b15126c0dca4a0985953f5",
+ "nodal": {
+  "status": "not computed: the Stage C store of every location is not on this machine (`evobots data build --stage C`, then `--stage D`, from the raw MISO archive)"
+ },
+ "computed_on": "2026-12-23"
+}
