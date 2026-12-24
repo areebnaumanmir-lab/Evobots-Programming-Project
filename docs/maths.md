@@ -461,3 +461,22 @@ Results: [policy/arbitrage_regimes.md](policy/arbitrage_regimes.md), computed by
 - **Counterfactual rules:** the top 10 elites of block B are re-scored on all of B with the rates of each regime r′ in every month, prices unchanged. The rule effect is the change in P&L per cleared MWh.
 - **Worked example** (the module doctest): a series at 2 for 60 weeks and −1 for 60, with noise of standard deviation 0.3; one break with segments of at least 20 weeks is found at week 60.
 - **Function:** `evobots.policy.arbitrage_regimes`. **Tests:** `tests/test_arbitrage_regimes.py`.
+
+## 13. A pre-registered transmission baseline (P6)
+
+Results: [policy/transmission_baseline.md](policy/transmission_baseline.md), computed by `evobots policy baseline` into [data/policy/transmission.json](data/policy/transmission.json).
+
+- **Years** y run 22 September → 21 September; the baseline holds y = 2005–06 … 2024–25 (2005-09-22 → 2025-09-21). H_y is the set of the year's hours.
+- **Panels:** P = Midwest core {Illinois, Michigan, Minnesota}; S = South {Arkansas, Louisiana, Texas}. A location enters a year's measures when it is priced in at least 90 % of the year's hours.
+- **Separation:** with c_{h,k} the DA congestion component of hub k in hour h and n the panel's size, G_y = mean_{h ∈ H_y} [ (n(n − 1)/2)⁻¹ Σ_{i<j} |c_{h,i} − c_{h,j}| ], $/MWh. Computed by the sorted-order identity Σ_{i<j} |x_i − x_j| = Σ_k (2k − n − 1) x_(k).
+- **Relative separation** (primary): R_y = G_y / p̄_y, with p̄_y the panel's mean DA LMP over H_y.
+- **Congestion share** of hub k: mean_h |c_{h,k}| / mean_h p_{h,k}, when the mean price exceeds $1/MWh.
+- **Separated hours:** the share of h ∈ H_y with max_k c_{h,k} − min_k c_{h,k} > $5/MWh.
+- **Price groups:** §7.8's grouping (Spearman ρ of daily mean c, average linkage, cut at 1 − ρ ≤ 0.25) of the year's locations; at the hubs groups of one count, at the nodes they are dropped.
+- **Change** of a window W of two years against reference years F: Δ = ln(mean_{y∈W} R_y) − ln(mean_{y∈F} R_y). The real evaluation: F = 2020–21 … 2024–25, W = 2030–31, 2031–32, five years after F ends.
+- **Placebos:** Δ for every W = (t, t + 1) inside the baseline with F = (t − 10, …, t − 6), the same gap; the threshold τ is their 5th percentile (linear interpolation).
+- **Difference in differences:** D = Δ_P − Δ_S over the same F and W.
+- **Decision rule:** H1 is supported when Δ_P < τ and D < 0.
+- **Seal:** SHA-256 of the UTF-8 JSON of the baseline and the plan with sorted keys and no spaces.
+- **Worked example** (the tests): congestion components 0, 4 and 0 at three hubs in every hour give G = (4 + 0 + 4)/3 = 2.67 $/MWh; at a price of $40, R = 6.7 %. Reference values R = 0.2 for five years and a window at 0.1 give Δ = ln 0.5 = −0.69; with South unchanged D = −0.69, and against τ = −0.3 H1 is supported.
+- **Function:** `evobots.policy.transmission_baseline`. **Tests:** `tests/test_transmission_baseline.py`.

@@ -213,6 +213,11 @@ def main(argv=None):
     )
     arbitrage.add_argument("--output", type=Path, default=Path("docs/data/policy/arbitrage.json"))
     arbitrage.add_argument("--demo", action="store_true", help="synthetic demo data")
+    baseline = policy_commands.add_parser(
+        "baseline", help="P6: a sealed baseline of congestion before MISO's new transmission"
+    )
+    baseline.add_argument("--output", type=Path, default=Path("docs/data/policy/transmission.json"))
+    baseline.add_argument("--demo", action="store_true", help="synthetic demo data")
     crowding = policy_commands.add_parser(
         "crowding", help="P8: do traders picked by backtest on the same history fail together?"
     )
@@ -454,6 +459,8 @@ def run_policy(arguments):
         return run_cover_two(arguments)
     if arguments.policy_command == "arbitrage":
         return run_arbitrage(arguments)
+    if arguments.policy_command == "baseline":
+        return run_transmission_baseline(arguments)
     from evobots.policy.credit_laboratory import run_credit_laboratory
 
     evaluator = evaluator_for(arguments.demo)
@@ -568,6 +575,63 @@ def run_arbitrage(arguments):
             f"PBO {block['pbo'] if block['pbo'] is None else round(block['pbo'], 2)}  "
             f"unseen-year P&L {block['top']['mean_unseen_pnl_per_mwh']:+.2f} $/MWh (top elites)"
         )
+    return 0
+
+
+def run_transmission_baseline(arguments):
+    """`policy baseline`: P6, the sealed congestion baseline, written once.
+
+    A file that already holds a seal is never overwritten with different numbers: the hub
+    half must reproduce its SHA-256 exactly, and a sealed nodal half is kept as it is.
+    """
+    import json
+
+    from evobots.data.clusters import read_clusters
+    from evobots.data.location_store import LocationStore
+    from evobots.policy.transmission_baseline import run_baseline_study
+    from evobots.simulate.market import read_miso_hub_market, synthetic_hub_market
+
+    if arguments.demo:
+        print("Using synthetic demo data over 2005-09-22 → 2025-09-21.")
+        market, store, clusters = synthetic_hub_market(days=7305), None, None
+    else:
+        market = read_miso_hub_market(
+            Path("data/store/hub_prices.csv.gz"), Path("data/store/hub_arrays.npz")
+        )
+        if market is None:
+            raise SystemExit("No MISO hub table here: run `evobots data build` first.")
+        store, clusters = LocationStore(), read_clusters()
+    study = run_baseline_study(market, store, clusters)
+    output = arguments.output
+    if output.exists():
+        existing = json.loads(output.read_text(encoding="utf-8"))
+        if existing.get("sha256") and existing["sha256"] != study["sha256"]:
+            raise SystemExit(
+                f"{output} is sealed with {existing['sha256']}; this computation gives "
+                f"{study['sha256']}. The seal is not overwritten; find what changed."
+            )
+        if "sha256" in existing.get("nodal", {}) and "sha256" not in study["nodal"]:
+            study["nodal"] = existing["nodal"]  # sealed elsewhere; kept as it is
+        elif "sha256" in existing.get("nodal", {}):
+            if existing["nodal"]["sha256"] != study["nodal"]["sha256"]:
+                raise SystemExit(f"{output}'s nodal half is sealed with different numbers.")
+        study["computed_on"] = existing.get("computed_on", datetime.date.today().isoformat())
+    else:
+        study["computed_on"] = datetime.date.today().isoformat()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(study, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    sealed = study["sealed"]
+    print(f"wrote {output}: SHA-256 {study['sha256']}")
+    print(f"nodal half: {study['nodal'].get('sha256') or study['nodal']['status']}")
+    for row in sealed["baseline"]["hubs"]:
+        core = row["panels"]["midwest_core"]
+        print(
+            f"{row['year']}  Midwest core separation "
+            f"${core.get('separation_usd_per_mwh') or 0:5.2f}/MWh, "
+            f"relative {core.get('relative_separation') or 0:.3f}, "
+            f"share {core.get('congestion_share_mean') or 0:.3f}"
+        )
+    print(f"placebo threshold (log change): {sealed['baseline']['placebo']['threshold_change']}")
     return 0
 
 

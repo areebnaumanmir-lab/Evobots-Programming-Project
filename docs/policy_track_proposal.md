@@ -223,6 +223,8 @@ Each module reuses existing code wherever possible. **Effort:** S = a round or t
 - **Threat:** price-taker valuation overstates large fleets (Sioshansi et al. 2009).
 
 ### P6. A pre-registered baseline for MISO's transmission expansion
+**Built in round 49:** [policy/transmission_baseline.md](policy/transmission_baseline.md); the app's **Policy → Transmission baseline** page. The hub half is sealed (SHA-256 `3a3db9c5…`); the nodal half has its plan fixed and waits for the Stage C store.
+
 - **Question:** When LRTP Tranche 1 is in service (assumed by 2030), will congestion-driven price separation fall?
 - **Method:** apply the sealed-year discipline to policy evaluation.
   1. Compute now, from 2005–2025:

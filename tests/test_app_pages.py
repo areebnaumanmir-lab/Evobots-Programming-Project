@@ -49,6 +49,7 @@ PAGES = (
         "/policy/crowding",
         "/policy/cover2",
         "/policy/arbitrage",
+        "/policy/transmission",
     ]
 )
 

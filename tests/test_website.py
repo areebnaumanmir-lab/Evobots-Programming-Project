@@ -42,6 +42,7 @@ def test_policy_pages_are_written_as_static_pages(tmp_path):
     written = build.render_static_pages(tmp_path)
     assert written == [
         "policy/arbitrage/",
+        "policy/transmission/",
         "policy/credit/",
         "policy/margin/",
         "policy/crowding/",
